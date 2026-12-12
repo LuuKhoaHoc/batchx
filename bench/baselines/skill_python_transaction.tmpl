@@ -1,0 +1,32 @@
+import difflib, shlex
+from pathlib import Path
+from hermes_tools import terminal  # execute_code; in a heredoc use subprocess.run
+
+W = Path(@@ROOT@@)
+@@PLAN@@
+
+staged: dict[Path, str] = {}
+errors: list[str] = []
+for path, ops in PLAN.items():
+    with open(path, encoding="utf-8", newline="") as f:
+        text = f.read()
+    for old, new, expected in ops:
+        if not old or old == new:
+            errors.append(f"{path.name}: empty or no-op replacement")
+            continue
+        count = text.count(old)
+        if count != expected:
+            first = old.splitlines()[0].strip()
+            near = difflib.get_close_matches(first, [l.strip() for l in text.splitlines()], n=1, cutoff=0.55) \
+                or [l.strip()[:160] for l in text.splitlines() if first[:25] in l][:1]  # anchor is a fragment of a long line
+            errors.append(f"{path.name}: expected {expected}, got {count} | head={old[:70]!r} | near={near}")
+        else:
+            text = text.replace(old, new)
+    staged[path] = text
+assert not errors, "Anchor check failed (0 files written):\n" + "\n".join(errors)
+
+for path, text in staged.items():
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+touched = " ".join(shlex.quote(str(p)) for p in staged)
+print(terminal(f"cd {shlex.quote(str(W))} || exit 1; @@VERIFY@@")["output"])

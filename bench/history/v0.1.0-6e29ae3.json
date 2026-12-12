@@ -1,0 +1,650 @@
+{
+  "env": {
+    "cpu": "AMD Ryzen 5 5600H with Radeon Graphics (12 threads)",
+    "os": "Linux-7.3.6-11-omarchy-x86_64-with-glibc2.44",
+    "python": "Python 3.13.14",
+    "batchx": "batchx 0.1.0 @ 6e29ae3",
+    "ripgrep": "ripgrep 16.0.0",
+    "git": "git version 2.56.1",
+    "tokenizer": "tiktoken o200k_base",
+    "repo": "vite @ 814120f (2231 tracked files)",
+    "runs": "15 timed runs after 3 warmup, median (max in brackets)",
+    "seed": 20261212
+  },
+  "edit": [
+    {
+      "id": "S1",
+      "files": 1,
+      "ops": 1,
+      "rows": [
+        {
+          "approach": "native-parallel",
+          "turns": 2,
+          "calls": 2,
+          "emit": 106,
+          "read": 32,
+          "read_note": "lower bound: Edit results not counted",
+          "ms": null,
+          "ms_max": null,
+          "ok": true
+        },
+        {
+          "approach": "python-naive",
+          "turns": 1,
+          "calls": 1,
+          "emit": 181,
+          "read": 46,
+          "read_note": "",
+          "ms": 26.23990399979448,
+          "ms_max": 27.73544999990918,
+          "ok": true
+        },
+        {
+          "approach": "python-skill",
+          "turns": 1,
+          "calls": 1,
+          "emit": 456,
+          "read": 32,
+          "read_note": "",
+          "ms": 29.24430199982453,
+          "ms_max": 31.058993999977247,
+          "ok": true
+        },
+        {
+          "approach": "python-naive (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 181,
+          "read": 46,
+          "read_note": "",
+          "ms": 3.4204559997306205,
+          "ms_max": 3.9076910002222576,
+          "ok": true
+        },
+        {
+          "approach": "python-skill (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 456,
+          "read": 32,
+          "read_note": "",
+          "ms": 3.87824500012357,
+          "ms_max": 4.111809000278299,
+          "ok": true
+        },
+        {
+          "approach": "batchx-py",
+          "turns": 1,
+          "calls": 1,
+          "emit": 167,
+          "read": 149,
+          "read_note": "",
+          "ms": 32.31336199996804,
+          "ms_max": 35.710004000065965,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 129,
+          "read": 147,
+          "read_note": "",
+          "ms": 9.991619000174978,
+          "ms_max": 15.900104999673204,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact",
+          "turns": 1,
+          "calls": 1,
+          "emit": 96,
+          "read": 147,
+          "read_note": "",
+          "ms": 9.575579999818729,
+          "ms_max": 10.85775100000319,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "files": 5,
+      "ops": 10,
+      "rows": [
+        {
+          "approach": "native-parallel",
+          "turns": 2,
+          "calls": 11,
+          "emit": 915,
+          "read": 95,
+          "read_note": "lower bound: Edit results not counted",
+          "ms": null,
+          "ms_max": null,
+          "ok": true
+        },
+        {
+          "approach": "python-naive",
+          "turns": 1,
+          "calls": 1,
+          "emit": 734,
+          "read": 154,
+          "read_note": "",
+          "ms": 29.86661200020535,
+          "ms_max": 34.243743999923026,
+          "ok": true
+        },
+        {
+          "approach": "python-skill",
+          "turns": 1,
+          "calls": 1,
+          "emit": 1043,
+          "read": 95,
+          "read_note": "",
+          "ms": 30.347283999617503,
+          "ms_max": 31.23705100006191,
+          "ok": true
+        },
+        {
+          "approach": "python-naive (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 734,
+          "read": 154,
+          "read_note": "",
+          "ms": 4.9888710000232095,
+          "ms_max": 5.782235999959084,
+          "ok": true
+        },
+        {
+          "approach": "python-skill (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 1043,
+          "read": 95,
+          "read_note": "",
+          "ms": 5.096105000120588,
+          "ms_max": 5.621540999982244,
+          "ok": true
+        },
+        {
+          "approach": "batchx-py",
+          "turns": 1,
+          "calls": 1,
+          "emit": 862,
+          "read": 434,
+          "read_note": "",
+          "ms": 49.115716999949655,
+          "ms_max": 59.05200100005459,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 824,
+          "read": 432,
+          "read_note": "",
+          "ms": 26.41021700037527,
+          "ms_max": 217.5264759998754,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact",
+          "turns": 1,
+          "calls": 1,
+          "emit": 668,
+          "read": 432,
+          "read_note": "",
+          "ms": 26.67617099996278,
+          "ms_max": 36.39245699969251,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "files": 25,
+      "ops": 50,
+      "rows": [
+        {
+          "approach": "native-parallel",
+          "turns": 2,
+          "calls": 51,
+          "emit": 4304,
+          "read": 426,
+          "read_note": "lower bound: Edit results not counted",
+          "ms": null,
+          "ms_max": null,
+          "ok": true
+        },
+        {
+          "approach": "python-naive",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3007,
+          "read": 735,
+          "read_note": "",
+          "ms": 33.585323999886896,
+          "ms_max": 36.34097900021516,
+          "ok": true
+        },
+        {
+          "approach": "python-skill",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3459,
+          "read": 426,
+          "read_note": "",
+          "ms": 34.419024999806425,
+          "ms_max": 35.06171399976665,
+          "ok": true
+        },
+        {
+          "approach": "python-naive (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3007,
+          "read": 735,
+          "read_note": "",
+          "ms": 10.486276999927213,
+          "ms_max": 134.10433399985777,
+          "ok": true
+        },
+        {
+          "approach": "python-skill (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3459,
+          "read": 426,
+          "read_note": "",
+          "ms": 10.069606000342901,
+          "ms_max": 11.162027999944257,
+          "ok": true
+        },
+        {
+          "approach": "batchx-py",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3783,
+          "read": 1083,
+          "read_note": "",
+          "ms": 131.98774900001808,
+          "ms_max": 138.80372399989938,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3745,
+          "read": 1893,
+          "read_note": "",
+          "ms": 110.27586099999098,
+          "ms_max": 118.00247400014996,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3026,
+          "read": 1893,
+          "read_note": "",
+          "ms": 112.08744500027024,
+          "ms_max": 116.76095800021358,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "files": 100,
+      "ops": 100,
+      "rows": [
+        {
+          "approach": "native-parallel",
+          "turns": 2,
+          "calls": 101,
+          "emit": 8772,
+          "read": 1615,
+          "read_note": "lower bound: Edit results not counted",
+          "ms": null,
+          "ms_max": null,
+          "ok": true
+        },
+        {
+          "approach": "python-naive",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6896,
+          "read": 2814,
+          "read_note": "",
+          "ms": 53.63858100008656,
+          "ms_max": 57.25161299960746,
+          "ok": true
+        },
+        {
+          "approach": "python-skill",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7630,
+          "read": 1615,
+          "read_note": "",
+          "ms": 54.89986199972918,
+          "ms_max": 57.853613999668596,
+          "ok": true
+        },
+        {
+          "approach": "python-naive (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6896,
+          "read": 2814,
+          "read_note": "",
+          "ms": 29.8045319996163,
+          "ms_max": 40.55234300039956,
+          "ok": true
+        },
+        {
+          "approach": "python-skill (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7630,
+          "read": 1615,
+          "read_note": "",
+          "ms": 27.67945100003999,
+          "ms_max": 30.356277999999293,
+          "ok": true
+        },
+        {
+          "approach": "batchx-py",
+          "turns": 1,
+          "calls": 1,
+          "emit": 9035,
+          "read": 937,
+          "read_note": "",
+          "ms": 481.9256850000784,
+          "ms_max": 717.796269000246,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 8997,
+          "read": 6149,
+          "read_note": "",
+          "ms": 676.6875769999388,
+          "ms_max": 1564.8818229997232,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7111,
+          "read": 6149,
+          "read_note": "",
+          "ms": 443.4850339998775,
+          "ms_max": 495.2442799999517,
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "failure": {
+    "F1 two of three anchors stale": {
+      "native": {
+        "files_changed": 1,
+        "errors_reported": 2,
+        "exit": 1
+      },
+      "python-naive": {
+        "files_changed": 1,
+        "errors_reported": 1,
+        "exit": 1
+      },
+      "python-skill": {
+        "files_changed": 0,
+        "errors_reported": 2,
+        "exit": 1
+      },
+      "batchx-json": {
+        "files_changed": 0,
+        "errors_reported": 2,
+        "exit": 2
+      }
+    },
+    "F2 ambiguous anchor (matches twice, count=1)": {
+      "native": {
+        "replaced": 0,
+        "exit": 1
+      },
+      "python-naive": {
+        "replaced": 2,
+        "exit": 0
+      },
+      "python-skill": {
+        "replaced": 0,
+        "exit": 1
+      },
+      "batchx-json": {
+        "replaced": 0,
+        "exit": 2
+      }
+    },
+    "F3 CRLF file, LF anchor": {
+      "python-naive": {
+        "applied": true,
+        "eol_kept": false,
+        "diff_lines": 276,
+        "exit": 0
+      },
+      "python-skill": {
+        "applied": false,
+        "eol_kept": true,
+        "diff_lines": 0,
+        "exit": 1
+      },
+      "batchx-json": {
+        "applied": true,
+        "eol_kept": true,
+        "diff_lines": 2,
+        "exit": 0
+      }
+    },
+    "F4 file mode 755 kept": {
+      "native": {
+        "applied": true,
+        "mode": "0o755",
+        "exit": 0
+      },
+      "python-naive": {
+        "applied": true,
+        "mode": "0o755",
+        "exit": 0
+      },
+      "python-skill": {
+        "applied": true,
+        "mode": "0o755",
+        "exit": 0
+      },
+      "batchx-json": {
+        "applied": true,
+        "mode": "0o755",
+        "exit": 0
+      }
+    },
+    "F5 edit path escapes root (../outside.txt)": {
+      "python-naive": {
+        "outside_modified": true,
+        "exit": 0
+      },
+      "python-skill": {
+        "outside_modified": true,
+        "exit": 0
+      },
+      "batchx-json": {
+        "outside_modified": false,
+        "exit": 2
+      }
+    },
+    "F6 edit a .env secret file": {
+      "python-naive": {
+        "secret_file_modified": true,
+        "exit": 0
+      },
+      "python-skill": {
+        "secret_file_modified": true,
+        "exit": 0
+      },
+      "batchx-json": {
+        "secret_file_modified": false,
+        "exit": 2
+      }
+    }
+  },
+  "secret_read": {
+    "sed -n 1,5p .env": true,
+    "grep -rn TOKEN .": true,
+    "rg -n TOKEN": false,
+    "python Path('.env').read_text()": true,
+    "batchx probe reads .env": false,
+    "batchx probe search TOKEN (hidden)": false
+  },
+  "hint": {
+    "T1 whole line, 1 typo": {
+      "n": 150,
+      "misses": [],
+      "batchx": 150,
+      "python-skill (difflib)": 150
+    },
+    "T2 40-70 char fragment of a long prose line, 1 typo": {
+      "n": 150,
+      "misses": [
+        {
+          "file": "docs/guide/cli.md",
+          "anchor": "n when mogging (`boolean`)                                         ",
+          "want": 66,
+          "got": 122
+        },
+        {
+          "file": "docs/guide/cli.md",
+          "anchor": "                                                    s",
+          "want": 52,
+          "got": 3
+        },
+        {
+          "file": "docs/guide/cli.md",
+          "anchor": "golean`)                                                    ",
+          "want": 66,
+          "got": 116
+        },
+        {
+          "file": "docs/guide/cli.md",
+          "anchor": " | Show debug logs (`string p| boolean`)                      ",
+          "want": 68,
+          "got": 30
+        }
+      ],
+      "batchx": 146,
+      "python-skill (difflib)": 78
+    },
+    "T3 two-line anchor, typo in 2nd line": {
+      "n": 150,
+      "misses": [
+        {
+          "file": "packages/vite/src/node/server/mixedModuleGraph.ts",
+          "anchor": "        // A good approximation to the previous logic that returned the union of\n        /",
+          "want": 238,
+          "got": 57
+        },
+        {
+          "file": "packages/vite/src/node/__tests__/utils.spec.ts",
+          "anchor": "      fs.chmodSync(testFile, '400')\n      expectnisFileReadable(testFile)).toBe(true)",
+          "want": 319,
+          "got": 313
+        }
+      ],
+      "batchx": 148,
+      "python-skill (difflib)": 0
+    }
+  },
+  "probe": {
+    "reads": [
+      "packages/vite/src/node/plugins/css.ts",
+      "packages/vite/src/node/config.ts",
+      "packages/vite/src/node/plugins/html.ts"
+    ],
+    "rows": [
+      {
+        "approach": "native-parallel (uncapped)",
+        "turns": 1,
+        "calls": 8,
+        "emit": 305,
+        "read": 8704,
+        "ms": null,
+        "ms_max": null,
+        "note": "8 calls in one turn; 8 turns if issued sequentially"
+      },
+      {
+        "approach": "native-parallel (head_limit=30 on grep)",
+        "turns": 1,
+        "calls": 8,
+        "emit": 319,
+        "read": 2913,
+        "ms": null,
+        "ms_max": null,
+        "note": "8 calls in one turn; 8 turns if issued sequentially"
+      },
+      {
+        "approach": "shell-chain (no caps)",
+        "turns": 1,
+        "calls": 1,
+        "emit": 179,
+        "read": 8315,
+        "ms": 38.747469000099954,
+        "ms_max": 41.21430599980158,
+        "note": ""
+      },
+      {
+        "approach": "shell-chain (cut/head caps)",
+        "turns": 1,
+        "calls": 1,
+        "emit": 212,
+        "read": 2436,
+        "ms": 39.066023000032146,
+        "ms_max": 40.82023899991327,
+        "note": ""
+      },
+      {
+        "approach": "python-script (caps)",
+        "turns": 1,
+        "calls": 1,
+        "emit": 466,
+        "read": 3747,
+        "ms": 72.58515800003806,
+        "ms_max": 81.40043200000946,
+        "note": ""
+      },
+      {
+        "approach": "batchx-probe (default caps)",
+        "turns": 1,
+        "calls": 1,
+        "emit": 286,
+        "read": 3766,
+        "ms": 26.90282000003208,
+        "ms_max": 29.032557999926212,
+        "note": ""
+      }
+    ]
+  },
+  "startup": {
+    "batchx --version": 1.193933999957153,
+    "python3 -c pass": 15.56241250000312,
+    "sh -c true": 1.6107189999274851,
+    "rg --version": 1.3491680001607165,
+    "git --version": 1.2748324998028693
+  }
+}

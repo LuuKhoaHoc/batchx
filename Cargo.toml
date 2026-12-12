@@ -1,6 +1,6 @@
 [package]
 name = "batchx"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.88"
 description = "Transactional probe/edit engine for coding agents (JSON on stdin)"
@@ -8,6 +8,7 @@ license = "MIT"
 authors = ["Lưu Khoa Học"]
 repository = "https://github.com/LuuKhoaHoc/batchx"
 readme = "README.md"
+exclude = ["bench/"]
 keywords = ["agent", "llm", "refactoring", "cli", "transactional"]
 categories = ["command-line-utilities", "development-tools"]
 
