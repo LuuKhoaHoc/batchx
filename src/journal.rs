@@ -39,23 +39,21 @@ pub fn mode(meta: &Metadata) -> u32 {
     u32::from(meta.permissions().readonly())
 }
 
-pub fn permissions(file: &Path, mode: u32) -> std::io::Result<fs::Permissions> {
+/// Permissions to put on a file from a journaled `mode`. `base` must be that file's own current
+/// permissions: Windows has only a read-only flag, and attributes copied from a directory make
+/// `SetFileInformationByHandle` fail with ERROR_INVALID_PARAMETER.
+pub fn permissions(base: &fs::Permissions, mode: u32) -> fs::Permissions {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = file;
-        Ok(fs::Permissions::from_mode(mode & 0o7777))
+        let _ = base;
+        fs::Permissions::from_mode(mode & 0o7777)
     }
     #[cfg(not(unix))]
     {
-        let mut value = fs::metadata(
-            file.parent()
-                .context("no parent directory")
-                .map_err(std::io::Error::other)?,
-        )?
-        .permissions();
+        let mut value = base.clone();
         value.set_readonly(mode != 0);
-        Ok(value)
+        value
     }
 }
 

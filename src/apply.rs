@@ -553,7 +553,8 @@ struct Staged {
     rel: String,
     original: Vec<u8>,
     updated: Option<String>,
-    mode: Option<fs::Permissions>,
+    /// Journal-style mode to put on the written file; `None` keeps the source's permissions.
+    mode: Option<u32>,
     replacements: usize,
     crlf: bool,
     /// `None` means the file is new; undoing it means deleting it.
@@ -831,7 +832,10 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
                         replacements: s.replacements,
                         crlf: s.crlf,
                         source: None,
-                        mode: s.source.as_ref().map(|src| src.metadata.permissions()),
+                        mode: s
+                            .source
+                            .as_ref()
+                            .map(|src| crate::journal::mode(&src.metadata)),
                     });
                     s.replacements = 0;
                 }
@@ -1103,16 +1107,12 @@ pub fn undo(
                 anyhow::ensure!(path_still_new(root, &path), "deleted path is occupied");
                 (None, Vec::new())
             };
-            let mode = entry
-                .mode
-                .map(|mode| crate::journal::permissions(&path, mode))
-                .transpose()?;
             Ok(Staged {
                 path,
                 rel: shown.clone(),
                 original,
                 source,
-                mode,
+                mode: entry.mode,
                 updated: entry.before.clone(),
                 crlf: false,
                 replacements: 0,
@@ -2008,12 +2008,13 @@ fn prepare_temp(s: &Staged, durable: bool) -> io::Result<Option<tempfile::NamedT
         .prefix(".batchx-")
         .tempfile_in(parent)?;
     tmp.write_all(updated.as_bytes())?;
-    if let Some(mode) = s.mode.clone().or_else(|| {
-        s.source
-            .as_ref()
-            .map(|source| source.metadata.permissions())
-    }) {
-        tmp.as_file().set_permissions(mode)?;
+    if let Some(mode) = s.mode {
+        let own = tmp.as_file().metadata()?.permissions();
+        tmp.as_file()
+            .set_permissions(crate::journal::permissions(&own, mode))?;
+    } else if let Some(source) = &s.source {
+        tmp.as_file()
+            .set_permissions(source.metadata.permissions())?;
     } else {
         new_file_mode(tmp.path())?;
     }
