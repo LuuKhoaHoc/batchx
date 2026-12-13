@@ -478,6 +478,10 @@ Two processes edit different lines in the same file, with separate filler files 
 | inode locks | concurrent | false | 20 | 0 | 20 | 0 |
 | inode locks | sequential | true | 5 | 5 | 0 | 0 |
 | inode locks | concurrent | true | 20 | 0 | 20 | 0 |
+| inode locks, 0.4.0 | sequential | false | 5 | 5 | 0 | 0 |
+| inode locks, 0.4.0 | concurrent | false | 20 | 0 | 20 | 0 |
+| inode locks, 0.4.0 | sequential | true | 5 | 5 | 0 | 0 |
+| inode locks, 0.4.0 | concurrent | true | 20 | 0 | 20 | 0 |
 
 Pre-write rechecks alone let both baseline writers pass before either renames. The locked build rejects contested inodes or changed files instead. `durable` is not a concurrency guard.
 
@@ -485,6 +489,7 @@ Run `python3 bench/concurrent_writes.py --binary target/release/batchx --require
 
 - [baseline raw results](concurrent/results.json): batchx 0.3.0 (`4a06e1fa23e3`), Linux-7.3.6-11-omarchy-x86_64-with-glibc2.44.
 - [inode locks raw results](concurrent/locked.json): batchx 0.3.0 (`ce878154d97b`), Linux-7.3.6-11-omarchy-x86_64-with-glibc2.44.
+- [inode locks, 0.4.0 raw results](concurrent/locked-0.4.0.json): batchx 0.4.0 (`0f535b93954f`), same host, release build, `--require-safe` passed. No edit was lost, but the locks refuse the second writer instead of merging: in all 40 concurrent trials one writer got `changed_on_disk` or `file_busy` and has to probe and retry.
 
 ## Rollback after a failed verify (`on_verify_fail`)
 

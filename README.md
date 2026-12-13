@@ -53,16 +53,25 @@ If there is no tagged release yet, use the source install.
 ```json
 {
   "mcpServers": {
-    "batchx": {"command": "batchx", "args": ["mcp", "--root", "/absolute/path/to/worktree"]}
+    "batchx": {"command": "batchx", "args": ["mcp"]}
   }
 }
 ```
 
-The server exposes `probe`, `apply`, and `diff_safe` and takes native JSON arguments. The root is
-fixed at launch, so tool arguments omit `root`. Shell commands in `apply.verify` are rejected by
-default; only use `--allow-verify` for a trusted client/workspace. Keep the client's approvals for
-writes enabled. `batchx init` prints a short Markdown snippet for `AGENTS.md` or `SKILL.md` without
-modifying existing instructions.
+One global entry serves every project. The workspace is the roots the client shares through MCP
+`roots/list` (clients that advertise the `roots` capability), else the directory the client
+started the server in; a home directory or `/` is refused. With several roots, or to work in a
+subdirectory, pass `root` in a tool call: it must be a shared root or a directory inside one.
+`--root /absolute/path` pins one workspace instead (strict: the roots list is ignored, tool
+arguments omit `root`, and a `root` argument is refused).
+
+The server exposes `probe`, `apply`, `diff_safe`, `undo` and `tx_list` with native JSON
+arguments. `apply` with `"journal": true` returns a `tx_id`; `undo` (newest transaction by
+default, or `tx_id`; `dry_run` previews) and `tx_list` only see transactions made under the
+workspace roots. Shell commands in `apply.verify` are rejected by default; only use
+`--allow-verify` for a trusted client/workspace. Keep the client's approvals for writes enabled.
+`batchx init` prints a short Markdown snippet for `AGENTS.md` or `SKILL.md` without modifying
+existing instructions.
 
 ## Quick start
 
@@ -212,8 +221,15 @@ entry with an operation; the tag covers the original file, before any operation 
 
 - With `"hashlines": true` in `probe`, lines are printed as `N:hash|text`. Use
   `{"at_hash":"N:hash","new":"replacement"}` or an inclusive `from_hash` / `to_hash` pair
-  with `new`. Copy the file's `if_match`; put non-overlapping hashline ops first, bottom to top.
+  with `new`. `{"at_hash":"N:hash","insert_after":"text"}` and `insert_before` add whole lines
+  beside the named line without retyping it. Copy the file's `if_match`.
   A nonempty replacement keeps the final line terminator; an empty replacement removes the lines.
+  All hashline ops of one file address the probed snapshot and run before the file's other ops,
+  so list them in any order, top to bottom included. Two ops that touch the same lines (a range
+  and an insertion inside it, two replacements of one line) abort with `hashline_overlap`; insertions
+  at one point keep their request order. A wrong tag returns `hashline_mismatch` with what the
+  named line holds now and, when the same content sits elsewhere, its line (`matches_at`) and
+  the corrected tag.
 - A regex op uses `{"old":"foo[0-9]+","new":"bar","regex":true,"count":2}`. Supply exactly
   one positive bound: `count` for an exact match count or `max_matches` for `1..=max_matches`.
   Zero-width matches are refused; `new` is literal, even if it contains `$1`.
@@ -223,7 +239,11 @@ entry with an operation; the tag covers the original file, before any operation 
   update imports in the same batch. They can all be tested via `dry_run` first.
 - Set `"journal": true` to receive a `tx_id`. `batchx undo <tx_id>` reverses that transaction
   only if every path still matches the recorded result (identity, bytes, and mode for existing
-  files). Conflicts leave everything untouched. Journal entries contain original file content,
+  files). Conflicts leave everything untouched. `batchx undo --last` takes the newest
+  transaction, `--list` prints recent ones as JSON, `--dry-run` runs every check and lists the
+  files it would restore without writing, and `--root DIR` limits `--last` and `--list` to
+  transactions made under `DIR`. An undo writes new files, so an older transaction that touched
+  the same file can no longer be undone afterwards. Journal entries contain original file content,
   opt-in only, compressed, under `$XDG_STATE_HOME/batchx/undo-private` (default
   `~/.local/state/batchx/undo-private`, or `%LOCALAPPDATA%` on Windows); 32 entries retained
   under normal use. Do not enable it for config files containing embedded secrets.
@@ -272,7 +292,7 @@ Real execution on vite @ 814120f (2231 tracked files). Competitor: patchloom 0.3
 
 **Trade-offs.** Warm Python wins on apply latency in these fixtures. The grouped token win depends on path reuse. Patchloom also supports AST-aware edits. [Model-in-the-loop results](bench/README.md#model-in-the-loop) do not establish an accuracy lead.
 
-**Concurrent writers:** silent lost updates in 40/40 baseline trials and 0/40 trials with inode locks (default and durable combined). [Reproducer and results by mode](bench/README.md#concurrent-writers).
+**Concurrent writers:** silent lost updates in 40/40 baseline trials and 0/40 trials with inode locks (default and durable combined), re-run on 0.4.0 with the same result. The locks refuse the second writer rather than merge: all 40 concurrent trials report a conflict to retry. [Reproducer and results by mode](bench/README.md#concurrent-writers).
 
 [Method, controls and full tables](bench/README.md) · [Grouped raw data](bench/grouped/) · [Community research](docs/plans/research/261213-1246-agent-batching.md)
 

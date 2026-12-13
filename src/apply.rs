@@ -292,6 +292,8 @@ struct ReplaceOp {
     at_hash: Option<String>,
     from_hash: Option<String>,
     to_hash: Option<String>,
+    insert_before: Option<String>,
+    insert_after: Option<String>,
     #[serde(default)]
     regex: bool,
     max_matches: Option<usize>,
@@ -320,7 +322,7 @@ enum Resolved {
     Hash {
         from: String,
         to: String,
-        new: String,
+        action: crate::hashline::Action,
     },
     Regex {
         pattern: String,
@@ -332,7 +334,11 @@ enum Resolved {
 }
 
 fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
-    let positional = op.at_hash.is_some() || op.from_hash.is_some() || op.to_hash.is_some();
+    let positional = op.at_hash.is_some()
+        || op.from_hash.is_some()
+        || op.to_hash.is_some()
+        || op.insert_before.is_some()
+        || op.insert_after.is_some();
     if positional || op.regex || op.max_matches.is_some() {
         if op.before.is_some()
             || op.after.is_some()
@@ -353,18 +359,30 @@ fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
             && op.count.is_none()
             && op.max_matches.is_none()
         {
-            return match (&op.at_hash, &op.from_hash, &op.to_hash, &op.new) {
-                (Some(at), None, None, Some(new)) => Ok(Resolved::Hash {
+            use crate::hashline::Action;
+            let action =
+                match (&op.new, &op.insert_before, &op.insert_after) {
+                    (Some(new), None, None) => Action::Replace(new.clone()),
+                    (None, Some(text), None) => Action::InsertBefore(text.clone()),
+                    (None, None, Some(text)) => Action::InsertAfter(text.clone()),
+                    _ => return Err(
+                        "a hashline op needs exactly one of `new`, `insert_before`, `insert_after`",
+                    ),
+                };
+            return match (&op.at_hash, &op.from_hash, &op.to_hash, &action) {
+                (Some(at), None, None, _) => Ok(Resolved::Hash {
                     from: at.clone(),
                     to: at.clone(),
-                    new: new.clone(),
+                    action,
                 }),
-                (None, Some(from), Some(to), Some(new)) => Ok(Resolved::Hash {
+                (None, Some(from), Some(to), Action::Replace(_)) => Ok(Resolved::Hash {
                     from: from.clone(),
                     to: to.clone(),
-                    new: new.clone(),
+                    action,
                 }),
-                _ => Err("hashline op needs `at_hash` or `from_hash` + `to_hash`, and `new`"),
+                _ => Err(
+                    "a hashline op needs `at_hash` (replace or insert) or `from_hash` + `to_hash` (replace)",
+                ),
             };
         }
         if op.regex && !positional {
@@ -1007,11 +1025,31 @@ fn save_record(
     )
 }
 
-pub fn undo(id: &str, out: &mut dyn Write) -> Result<ExitCode> {
+/// Undo a journaled transaction: `id`, or the newest one inside `scope` when `None`. With
+/// `scope`, a transaction whose root lies outside it is refused. `dry_run` runs every check and
+/// reports the files it would restore, without writing or consuming the journal entry.
+pub fn undo(
+    id: Option<&str>,
+    dry_run: bool,
+    scope: Option<&[PathBuf]>,
+    out: &mut dyn Write,
+) -> Result<ExitCode> {
     use crate::journal::{Fingerprint, Loaded};
+    let id = match id {
+        Some(id) => id.to_owned(),
+        None => crate::journal::recent(scope, 1)?
+            .pop()
+            .map(|s| s.tx_id)
+            .context("no journaled transaction to undo (apply with `journal: true` first)")?,
+    };
+    let id = id.as_str();
     let loaded = Loaded::open(id)?;
     let record = &loaded.record;
     let root = &record.root;
+    anyhow::ensure!(
+        scope.is_none_or(|roots| roots.iter().any(|r| root.starts_with(r))),
+        "transaction belongs to a different workspace root"
+    );
     anyhow::ensure!(
         root.is_absolute() && root.canonicalize()? == *root && root.is_dir(),
         "journal root moved"
@@ -1094,6 +1132,14 @@ pub fn undo(id: &str, out: &mut dyn Write) -> Result<ExitCode> {
             serde_json::json!({"status":"undo_aborted", "files_written":0, "not_reverted":conflicts}),
         )?;
         return Ok(ExitCode::from(2));
+    }
+    if dry_run {
+        let files: Vec<&str> = staged.iter().map(|s| s.rel.as_str()).collect();
+        print_json(
+            out,
+            serde_json::json!({"status":"undo_dry_run_ok", "tx_id":id, "files_written":0, "files":files}),
+        )?;
+        return Ok(ExitCode::SUCCESS);
     }
     let written = match write_all(root, &staged, false) {
         Ok(w) => w,
@@ -1307,13 +1353,45 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
     let mut cur = text;
     let mut errs = Vec::new();
     let mut replacements = 0;
-    let mut hash_ceiling = cur.len();
-    let mut positional = true;
-    for (i, op) in g.ops.iter().enumerate() {
-        let resolved = resolve_op(op);
-        if !matches!(&resolved, Ok(Resolved::Hash { .. })) {
-            positional = false;
+    let resolved: Vec<_> = g.ops.iter().map(resolve_op).collect();
+    // Hashline ops address the probed snapshot, so they resolve together against it, first, and
+    // in any listed order. The remaining ops then run in order on the result.
+    let hash_ops: Vec<crate::hashline::Op> = resolved
+        .iter()
+        .enumerate()
+        .filter_map(|(index, r)| match r {
+            Ok(Resolved::Hash { from, to, action }) => Some(crate::hashline::Op {
+                index,
+                from: from.clone(),
+                to: to.clone(),
+                action: action.clone(),
+            }),
+            _ => None,
+        })
+        .collect();
+    if g.if_match.is_none() {
+        errs.extend(hash_ops.iter().map(|h| OpError {
+            op: Some(h.index),
+            ..file_error(
+                &g.rel,
+                "hashline_requires_snapshot",
+                Some("copy the file's `if_match` from the same probe as the tags".into()),
+            )
+        }));
+    } else if !hash_ops.is_empty() {
+        match crate::hashline::edit(&cur, crlf, &hash_ops) {
+            Ok((next, applied)) => {
+                cur = next;
+                replacements += applied;
+            }
+            Err(failures) => errs.extend(failures.into_iter().map(|f| OpError {
+                op: Some(f.op),
+                matches_at: f.matches_at,
+                ..file_error(&g.rel, f.kind, Some(f.hint))
+            })),
         }
+    }
+    for (i, (op, resolved)) in g.ops.iter().zip(resolved).enumerate() {
         let count = op.count.unwrap_or(1);
         let (old_raw, new_raw) = match resolved {
             Ok(Resolved::Anchor { old, new }) => (old, new),
@@ -1336,21 +1414,7 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
                 }
                 continue;
             }
-            Ok(Resolved::Hash { from, to, new }) => {
-                let result = if g.if_match.is_none() {
-                    Err("hashline_requires_snapshot")
-                } else if !positional {
-                    Err("hashline_order")
-                } else {
-                    crate::hashline::edit(&cur, crlf, &from, &to, &new, hash_ceiling)
-                };
-                match result {
-                    Ok((next, ceiling)) => { cur = next; hash_ceiling = ceiling; replacements += 1; }
-                    Err(kind) => errs.push(OpError { op: Some(i), ..file_error(&g.rel, kind,
-                        Some("copy probe tags and if_match; put non-overlapping hashline ops first, bottom to top".into())) }),
-                }
-                continue;
-            }
+            Ok(Resolved::Hash { .. }) => continue,
             Ok(Resolved::Regex {
                 pattern,
                 replacement,

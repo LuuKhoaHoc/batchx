@@ -1758,7 +1758,13 @@ fn mcp_stdout_contains_only_protocol_and_edits_real_files() {
         .collect();
     assert_eq!(v.len(), 7);
     assert_eq!(v[0]["result"]["protocolVersion"], "2025-11-25");
-    assert_eq!(v[1]["result"]["tools"].as_array().unwrap().len(), 3);
+    let tools = v[1]["result"]["tools"].as_array().unwrap();
+    let names: Vec<_> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["probe", "apply", "diff_safe", "undo", "tx_list"]);
+    // Strict `--root`: no tool offers a per-call root.
+    assert!(tools
+        .iter()
+        .all(|t| t["inputSchema"]["properties"].get("root").is_none()));
     assert!(v[2]["result"]["content"][0]["text"]
         .as_str()
         .unwrap()
@@ -1824,4 +1830,466 @@ fn lifecycle_never_clobbers_existing_destination_or_accepts_stale_source() {
     assert_eq!(read(d.path(), "old"), "concurrent edit");
     assert_eq!(read(d.path(), "existing"), "untouched");
     assert!(!d.path().join("new").exists());
+}
+
+fn hashlines(d: &tempfile::TempDir, file: &str) -> (String, Vec<String>) {
+    let probe = serde_json::json!({"root": root(d), "hashlines": true, "reads": [{"file": file}]});
+    let (code, out, err) = batchx(&["probe"], &probe.to_string());
+    assert_eq!(code, 0, "{err}");
+    let snap = out
+        .lines()
+        .next()
+        .unwrap()
+        .split_once("if_match=")
+        .unwrap()
+        .1;
+    let tags = out
+        .lines()
+        .filter_map(|l| l.split_once('|'))
+        .map(|(tag, _)| tag.to_string())
+        .collect();
+    (snap.to_string(), tags)
+}
+
+#[test]
+fn hashline_ops_resolve_on_the_snapshot_in_any_order_with_inserts() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.txt", "one\ntwo\nthree\nfour\nfive\n");
+    let (snap, t) = hashlines(&d, "a.txt");
+    // Top-down, with a literal op listed first: hashline ops still address the probed lines.
+    let (code, v) = apply(
+        json!({"root": root(&d), "edits": [{"file": "a.txt", "if_match": snap, "ops": [
+            {"old": "three", "new": "3"},
+            {"at_hash": t[0], "new": "ONE"},
+            {"at_hash": t[1], "insert_after": "two-and-half\n"},
+            {"at_hash": t[3], "insert_before": "before-four"},
+            {"from_hash": t[3], "to_hash": t[4], "new": "FOURFIVE"}
+        ]}]}),
+    );
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["replacements"], 5);
+    assert_eq!(
+        read(d.path(), "a.txt"),
+        "ONE\ntwo\ntwo-and-half\n3\nbefore-four\nFOURFIVE\n"
+    );
+}
+
+#[test]
+fn hashline_overlap_aborts_and_a_mismatch_points_at_the_moved_line() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    let body = "one\ntwo\nthree\nfour\nfive\n";
+    write(d.path(), "a.txt", body);
+    let (snap, t) = hashlines(&d, "a.txt");
+    let run = |ops: Value| {
+        apply(json!({"root": root(&d), "edits": [{"file": "a.txt", "if_match": snap, "ops": ops}]}))
+    };
+    let (code, v) = run(json!([
+        {"from_hash": t[1], "to_hash": t[2], "new": "x"},
+        {"at_hash": t[2], "new": "y"}
+    ]));
+    assert_eq!(
+        (code, v["errors"][0]["kind"].as_str()),
+        (2, Some("hashline_overlap")),
+        "{v}"
+    );
+    assert_eq!(v["errors"][0]["op"], 1);
+    let (code, v) = run(json!([
+        {"from_hash": t[1], "to_hash": t[3], "new": "x"},
+        {"at_hash": t[2], "insert_after": "y"}
+    ]));
+    assert_eq!(
+        (code, v["errors"][0]["kind"].as_str()),
+        (2, Some("hashline_overlap")),
+        "{v}"
+    );
+    // Right content hash, wrong line number.
+    let moved = format!("2:{}", t[3].split_once(':').unwrap().1);
+    let (code, v) = run(json!([{"at_hash": moved, "new": "x"}]));
+    assert_eq!(
+        (code, v["errors"][0]["kind"].as_str()),
+        (2, Some("hashline_mismatch")),
+        "{v}"
+    );
+    assert_eq!(v["errors"][0]["matches_at"], json!([4]));
+    let hint = v["errors"][0]["hint"].as_str().unwrap();
+    assert!(
+        hint.contains("line 2 is `two`") && hint.contains(&format!("use `{}`", t[3])),
+        "{hint}"
+    );
+    // No snapshot, no hashline ops.
+    let (code, v) = apply(
+        json!({"root": root(&d), "edits": [{"file": "a.txt", "ops": [{"at_hash": t[0], "new": "x"}]}]}),
+    );
+    assert_eq!(
+        (code, v["errors"][0]["kind"].as_str()),
+        (2, Some("hashline_requires_snapshot")),
+        "{v}"
+    );
+    assert_eq!(read(d.path(), "a.txt"), body);
+}
+
+#[test]
+fn hashline_insert_after_the_last_unterminated_line_keeps_crlf_and_no_final_newline() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.txt", "a\r\nb");
+    let (snap, t) = hashlines(&d, "a.txt");
+    let (code, v) = apply(
+        json!({"root": root(&d), "edits": [{"file": "a.txt", "if_match": snap, "ops": [
+            {"at_hash": t[1], "insert_after": "c\nd"},
+            {"at_hash": t[0], "insert_before": "top"}
+        ]}]}),
+    );
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(read(d.path(), "a.txt"), "top\r\na\r\nb\r\nc\r\nd");
+}
+
+#[test]
+fn undo_last_list_dry_run_and_root_scope() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    let call = |args: &[&str], req: &str| batchx_with_state(args, req, Some(state.path()));
+    let json_out =
+        |out: &str| serde_json::from_str::<Value>(out).unwrap_or_else(|_| panic!("{out}"));
+    write(d.path(), "a", "one\n");
+    write(d.path(), "b", "one\n");
+    let mut ids = Vec::new();
+    for file in ["a", "b"] {
+        let req = json!({"root": root(&d), "journal": true, "edits": [{"file": file, "ops": [{"old": "one", "new": "two"}]}]});
+        let (code, out, err) = call(&["apply"], &req.to_string());
+        assert_eq!(code, 0, "{out}{err}");
+        ids.push(json_out(&out)["tx_id"].as_str().unwrap().to_owned());
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+
+    let (code, out, err) = call(&["undo", "--list"], "");
+    assert_eq!(code, 0, "{err}");
+    let listed = json_out(&out);
+    let txs = listed["transactions"].as_array().unwrap();
+    assert_eq!(txs.len(), 2, "{out}");
+    assert_eq!(
+        (txs[0]["tx_id"].as_str(), txs[1]["tx_id"].as_str()),
+        (Some(&*ids[1]), Some(&*ids[0]))
+    );
+    assert_eq!(txs[0]["files"], json!(["b"]));
+    let (_, out, _) = call(&["undo", "--list", "--root", &root(&other)], "");
+    assert_eq!(json_out(&out)["transactions"], json!([]));
+
+    let (code, out, _) = call(&["undo", "--last", "--root", &root(&other)], "");
+    assert_eq!(code, 1, "{out}");
+    let (code, out, err) = call(&["undo", "--last", "--dry-run"], "");
+    assert_eq!(code, 0, "{out}{err}");
+    let v = json_out(&out);
+    assert_eq!(
+        (v["status"].as_str(), v["tx_id"].as_str()),
+        (Some("undo_dry_run_ok"), Some(&*ids[1])),
+        "{out}"
+    );
+    assert_eq!(v["files"], json!(["b"]));
+    assert_eq!(read(d.path(), "b"), "two\n");
+
+    for (file, id) in [("b", &ids[1]), ("a", &ids[0])] {
+        let (code, out, err) = call(&["undo", "--last", "--root", &root(&d)], "");
+        assert_eq!(code, 0, "{out}{err}");
+        assert_eq!(json_out(&out)["tx_id"].as_str(), Some(id.as_str()));
+        assert_eq!(read(d.path(), file), "one\n");
+    }
+    assert_eq!(call(&["undo", "--last"], "").0, 1);
+    // Exactly one target is required.
+    assert_eq!(call(&["undo"], "").0, 2);
+    assert_eq!(call(&["undo", "--last", "--list"], "").0, 2);
+    assert_eq!(call(&["undo", &ids[0], "--last"], "").0, 2);
+}
+
+#[cfg(unix)]
+fn mcp_session(
+    args: &[&str],
+    frames: &[Value],
+    cwd: Option<&Path>,
+    env: &[(&str, &Path)],
+) -> Vec<Value> {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_batchx"));
+    cmd.args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if let Some(cwd) = cwd {
+        cmd.current_dir(cwd);
+    }
+    for (key, value) in env {
+        cmd.env(key, value);
+    }
+    let mut child = cmd.spawn().unwrap();
+    let raw: String = frames.iter().map(|v| format!("{v}\n")).collect();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(raw.as_bytes())
+        .unwrap();
+    let o = child.wait_with_output().unwrap();
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    String::from_utf8(o.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+fn mcp_frame(id: u32, method: &str, params: Value) -> Value {
+    serde_json::json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
+}
+
+fn mcp_call(id: u32, name: &str, args: Value) -> Value {
+    mcp_frame(
+        id,
+        "tools/call",
+        serde_json::json!({"name": name, "arguments": args}),
+    )
+}
+
+fn mcp_init(id: u32, roots: bool) -> Value {
+    let capabilities = if roots {
+        serde_json::json!({"roots": {}})
+    } else {
+        serde_json::json!({})
+    };
+    mcp_frame(
+        id,
+        "initialize",
+        serde_json::json!({"protocolVersion": "2025-11-25", "capabilities": capabilities}),
+    )
+}
+
+#[cfg(unix)]
+fn mcp_initialized() -> Value {
+    serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"})
+}
+
+#[cfg(unix)]
+fn mcp_roots_reply(n: u32, dirs: &[&str]) -> Value {
+    let roots: Vec<_> = dirs
+        .iter()
+        .map(|d| serde_json::json!({"uri": format!("file://{d}")}))
+        .collect();
+    serde_json::json!({"jsonrpc": "2.0", "id": format!("batchx-roots-{n}"), "result": {"roots": roots}})
+}
+
+fn mcp_text(reply: &Value) -> &str {
+    reply["result"]["content"][0]["text"].as_str().unwrap()
+}
+
+#[test]
+fn mcp_undo_and_tx_list_are_scoped_to_the_root() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "before\n");
+    write(other.path(), "x", "before\n");
+    let req = json!({"root": root(&other), "journal": true, "edits": [{"file": "x", "ops": [{"old": "before", "new": "after"}]}]});
+    let (code, out, err) = batchx_with_state(&["apply"], &req.to_string(), Some(state.path()));
+    assert_eq!(code, 0, "{out}{err}");
+    let foreign = serde_json::from_str::<Value>(&out).unwrap()["tx_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let edit = json!({"journal": true, "edits": [{"file": "a", "ops": [{"old": "before", "new": "after"}]}]});
+    let frames = [
+        mcp_init(1, false),
+        mcp_call(2, "apply", edit),
+        mcp_call(3, "tx_list", json!({})),
+        mcp_call(4, "undo", json!({"tx_id": foreign})),
+        mcp_call(5, "undo", json!({"dry_run": true})),
+        mcp_call(6, "undo", json!({})),
+        mcp_call(7, "tx_list", json!({})),
+        mcp_call(8, "undo", json!({})),
+        mcp_call(9, "undo", json!({"root": "/"})),
+    ];
+    let raw: String = frames.iter().map(|v| format!("{v}\n")).collect();
+    let (code, out, err) =
+        batchx_with_state(&["mcp", "--root", &root(&d)], &raw, Some(state.path()));
+    assert_eq!(code, 0, "{err}");
+    let v: Vec<Value> = out
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let id = v[1]["result"]["structuredContent"]["tx_id"]
+        .as_str()
+        .unwrap();
+    // The list holds this root's transaction only, not the one made under another root.
+    let listed = &v[2]["result"]["structuredContent"]["transactions"];
+    assert_eq!(
+        (
+            listed.as_array().unwrap().len(),
+            listed[0]["tx_id"].as_str()
+        ),
+        (1, Some(id)),
+        "{listed}"
+    );
+    assert_eq!(v[3]["result"]["isError"], true);
+    assert!(
+        mcp_text(&v[3]).contains("different workspace root"),
+        "{}",
+        mcp_text(&v[3])
+    );
+    assert_eq!(
+        v[4]["result"]["structuredContent"]["status"],
+        "undo_dry_run_ok"
+    );
+    assert_eq!(v[5]["result"]["structuredContent"]["status"], "undone");
+    assert_eq!(
+        v[6]["result"]["structuredContent"]["transactions"],
+        json!([])
+    );
+    assert_eq!(v[7]["result"]["isError"], true);
+    assert_eq!(v[8]["result"]["isError"], true);
+    assert_eq!(read(d.path(), "a"), "before\n");
+    assert_eq!(read(other.path(), "x"), "after\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn mcp_uses_client_roots_defers_early_calls_and_refuses_other_directories() {
+    use serde_json::json;
+    let d1 = tempfile::tempdir().unwrap();
+    let d2 = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    write(d1.path(), "a", "alpha\n");
+    write(d1.path(), "sub/s", "sub\n");
+    write(d2.path(), "b", "beta\n");
+    let (r1, r2, out_dir) = (root(&d1), root(&d2), root(&outside));
+    let frames = [
+        mcp_init(1, true),
+        mcp_initialized(),
+        // Sent before the client answers roots/list: held until it does.
+        mcp_call(2, "probe", json!({"reads": [{"file": "a"}]})),
+        mcp_call(3, "probe", json!({"root": r1, "reads": [{"file": "a"}]})),
+        mcp_roots_reply(1, &[&r1, &r2]),
+        mcp_call(4, "probe", json!({"root": r2, "reads": [{"file": "b"}]})),
+        mcp_call(
+            5,
+            "probe",
+            json!({"root": format!("{r1}/sub"), "reads": [{"file": "s"}]}),
+        ),
+        mcp_call(
+            6,
+            "probe",
+            json!({"root": out_dir, "reads": [{"file": "a"}]}),
+        ),
+        mcp_call(
+            7,
+            "probe",
+            json!({"root": "relative", "reads": [{"file": "a"}]}),
+        ),
+        mcp_call(8, "tx_list", json!({})),
+    ];
+    let v = mcp_session(&["mcp"], &frames, None, &[]);
+    assert_eq!(v.len(), 9, "{v:?}");
+    assert_eq!(v[1]["method"], "roots/list");
+    assert_eq!(v[1]["id"], "batchx-roots-1");
+    assert_eq!(
+        (v[2]["id"].as_u64(), v[2]["result"]["isError"].as_bool()),
+        (Some(2), Some(true))
+    );
+    assert!(
+        mcp_text(&v[2]).contains("several workspace roots"),
+        "{}",
+        mcp_text(&v[2])
+    );
+    assert!(mcp_text(&v[3]).contains("1:alpha"), "{}", mcp_text(&v[3]));
+    assert!(mcp_text(&v[4]).contains("1:beta"), "{}", mcp_text(&v[4]));
+    assert!(mcp_text(&v[5]).contains("1:sub"), "{}", mcp_text(&v[5]));
+    assert!(
+        mcp_text(&v[6]).contains("outside the workspace roots"),
+        "{}",
+        mcp_text(&v[6])
+    );
+    assert!(mcp_text(&v[7]).contains("absolute"), "{}", mcp_text(&v[7]));
+    assert_eq!(v[8]["result"]["isError"], false);
+    // A client that shares roots sees an optional per-call root in every tool.
+    let listed = mcp_session(
+        &["mcp"],
+        &[mcp_init(1, false), mcp_frame(2, "tools/list", json!({}))],
+        Some(d1.path()),
+        &[],
+    );
+    for tool in listed[1]["result"]["tools"].as_array().unwrap() {
+        assert!(
+            tool["inputSchema"]["properties"]["root"].is_object(),
+            "{tool}"
+        );
+        let required = tool["inputSchema"]["required"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        assert!(!required.iter().any(|r| r == "root"), "{tool}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn mcp_follows_roots_list_changed_and_falls_back_to_the_working_directory() {
+    use serde_json::json;
+    let d1 = tempfile::tempdir().unwrap();
+    let d2 = tempfile::tempdir().unwrap();
+    write(d1.path(), "a", "alpha\n");
+    write(d2.path(), "b", "beta\n");
+    let (r1, r2) = (root(&d1), root(&d2));
+    let frames = [
+        mcp_init(1, true),
+        mcp_initialized(),
+        mcp_roots_reply(1, &[&r1]),
+        mcp_call(2, "probe", json!({"reads": [{"file": "a"}]})),
+        json!({"jsonrpc": "2.0", "method": "notifications/roots/list_changed"}),
+        mcp_roots_reply(2, &[&r2]),
+        mcp_call(3, "probe", json!({"reads": [{"file": "b"}]})),
+    ];
+    let v = mcp_session(&["mcp"], &frames, None, &[]);
+    assert_eq!(v.len(), 5, "{v:?}");
+    assert_eq!(
+        (v[1]["method"].as_str(), v[1]["id"].as_str()),
+        (Some("roots/list"), Some("batchx-roots-1"))
+    );
+    assert!(mcp_text(&v[2]).contains("1:alpha"), "{}", mcp_text(&v[2]));
+    assert_eq!(v[3]["id"], "batchx-roots-2");
+    assert!(mcp_text(&v[4]).contains("1:beta"), "{}", mcp_text(&v[4]));
+
+    // No roots capability: the server's own working directory is the workspace, and nothing else.
+    let frames = [
+        mcp_init(1, false),
+        mcp_initialized(),
+        mcp_call(2, "probe", json!({"reads": [{"file": "a"}]})),
+        mcp_call(3, "probe", json!({"root": "/", "reads": [{"file": "a"}]})),
+    ];
+    let v = mcp_session(&["mcp"], &frames, Some(d1.path()), &[]);
+    assert_eq!(v.len(), 3, "{v:?}");
+    assert!(mcp_text(&v[1]).contains("1:alpha"), "{}", mcp_text(&v[1]));
+    assert_eq!(v[2]["result"]["isError"], true);
+
+    // A home directory is too broad to adopt; so is a client whose roots/list fails.
+    let frames = [
+        mcp_init(1, true),
+        mcp_initialized(),
+        json!({"jsonrpc": "2.0", "id": "batchx-roots-1", "error": {"code": -32601, "message": "no"}}),
+        mcp_call(2, "probe", json!({"reads": [{"file": "a"}]})),
+    ];
+    let v = mcp_session(&["mcp"], &frames, Some(d1.path()), &[("HOME", d1.path())]);
+    assert_eq!(v.len(), 3, "{v:?}");
+    assert_eq!(v[2]["result"]["isError"], true);
+    assert!(
+        mcp_text(&v[2]).contains("no workspace root"),
+        "{}",
+        mcp_text(&v[2])
+    );
 }

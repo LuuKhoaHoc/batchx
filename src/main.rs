@@ -14,8 +14,8 @@ mod yaml_editing;
 
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
-use std::io::Read;
-use std::path::PathBuf;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 #[derive(Parser)]
@@ -38,10 +38,12 @@ enum ProbeFormat {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Serve probe, apply and diff_safe over MCP stdio
+    /// Serve probe, apply, diff_safe, undo and tx_list over MCP stdio
     Mcp {
+        /// Fixed workspace (strict: a per-call `root` is refused). Without it the workspace is the
+        /// roots the MCP client shares, else the current directory (never a home directory)
         #[arg(long)]
-        root: PathBuf,
+        root: Option<PathBuf>,
         /// Allow apply.verify to run shell commands (trusted workspaces only)
         #[arg(long)]
         allow_verify: bool,
@@ -49,7 +51,23 @@ enum Cmd {
     /// Print a Markdown snippet to add to AGENTS.md or an editing skill
     Init,
     /// Undo a journaled transaction if its paths still match the recorded result
-    Undo { tx_id: String },
+    #[command(group(clap::ArgGroup::new("target").required(true).args(["tx_id", "last", "list"])))]
+    Undo {
+        /// Transaction id printed by `apply` with `journal: true`
+        tx_id: Option<String>,
+        /// Undo the newest journaled transaction
+        #[arg(long)]
+        last: bool,
+        /// List recent journaled transactions (JSON) instead of undoing one
+        #[arg(long, conflicts_with = "dry_run")]
+        list: bool,
+        /// Run every check and report the files that would be restored, without writing
+        #[arg(long)]
+        dry_run: bool,
+        /// Only consider transactions whose root is inside this directory
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
     /// Batch reads, searches, ls and git status in one call (JSON on stdin, capped text out)
     Probe {
         #[arg(long, value_enum, default_value = "text")]
@@ -105,6 +123,24 @@ fn schema(which: &str) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
+fn undo(tx_id: Option<&str>, list: bool, dry_run: bool, root: Option<&Path>) -> Result<ExitCode> {
+    let scope = root
+        .map(|r| {
+            r.canonicalize()
+                .context("--root not found")
+                .map(|p| vec![p])
+        })
+        .transpose()?;
+    let mut out = std::io::stdout().lock();
+    if list {
+        let found = journal::recent(scope.as_deref(), usize::MAX)?;
+        serde_json::to_writer(&mut out, &serde_json::json!({ "transactions": found }))?;
+        writeln!(out)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    apply::undo(tx_id, dry_run, scope.as_deref(), &mut out)
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let res = match cli.command {
@@ -116,9 +152,15 @@ fn main() -> ExitCode {
             }
             Ok(ExitCode::SUCCESS)
         }),
-        Cmd::Undo { tx_id } => apply::undo(&tx_id, &mut std::io::stdout().lock()),
+        Cmd::Undo {
+            tx_id,
+            last: _,
+            list,
+            dry_run,
+            root,
+        } => undo(tx_id.as_deref(), list, dry_run, root.as_deref()),
         Cmd::Apply => read_stdin().and_then(|raw| apply::run(&raw, &mut std::io::stdout().lock())),
-        Cmd::Mcp { root, allow_verify } => mcp::run(&root, allow_verify),
+        Cmd::Mcp { root, allow_verify } => mcp::run(root.as_deref(), allow_verify),
         Cmd::Init => {
             print!("{}", include_str!("agent-rules.md"));
             Ok(ExitCode::SUCCESS)

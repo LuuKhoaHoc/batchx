@@ -73,9 +73,11 @@ pub const APPLY: &str = r##"{
         "old": { "type": "string", "description": "Literal text, or a Rust regex pattern when regex is true" },
         "regex": { "type": "boolean", "description": "Require exactly count or 1..max_matches nonempty matches. Replacement is literal." },
         "max_matches": { "type": "integer", "minimum": 1 },
-        "at_hash": { "type": "string", "description": "Single line token from probe, without the pipe. Requires file if_match." },
+        "at_hash": { "type": "string", "description": "Single line token `N:hash` from probe (hashlines: true), without the pipe. Requires file if_match. All hashline ops of one file address that snapshot and may be listed in any order; ops touching the same lines abort the batch." },
         "from_hash": { "type": "string", "description": "First line token in a range, inclusive" },
         "to_hash": { "type": "string", "description": "Last line token in a range, inclusive" },
+        "insert_before": { "type": "string", "description": "With at_hash: add these whole lines above the named line, which stays untouched. A trailing newline is optional" },
+        "insert_after": { "type": "string", "description": "With at_hash: add these whole lines below the named line, which stays untouched. A trailing newline is optional" },
         "new": { "type": "string", "description": "Replacement for `old`, or for the from..to range" },
         "before": { "type": "string", "description": "Insert this text immediately before `old` (`old` stays untouched)" },
         "after": { "type": "string", "description": "Insert this text immediately after `old` (`old` stays untouched)" },
@@ -91,6 +93,8 @@ pub const APPLY: &str = r##"{
         { "required": ["old", "new"], "properties": {"regex":{"const":false}}, "not":{"required":["max_matches"]} },
         { "required": ["old", "new", "regex"], "properties": {"regex":{"const":true}}, "oneOf":[{"required":["count"]},{"required":["max_matches"]}] },
         { "required": ["at_hash", "new"] },
+        { "required": ["at_hash", "insert_before"] },
+        { "required": ["at_hash", "insert_after"] },
         { "required": ["from_hash", "to_hash", "new"] },
         { "required": ["old", "before"] },
         { "required": ["old", "after"] },
@@ -105,6 +109,19 @@ pub const APPLY: &str = r##"{
 pub const DIFF_SAFE: &str = r##"{
   "type": "object", "additionalProperties": false, "required": ["a", "b"],
   "properties": {"a":{"type":"string"},"b":{"type":"string"},"context":{"type":"integer","minimum":0},"max_bytes":{"type":"integer","minimum":0}}
+}"##;
+
+pub const UNDO: &str = r##"{
+  "type": "object", "additionalProperties": false,
+  "properties": {
+    "tx_id": { "type": "string", "pattern": "^[A-Za-z0-9]{24}$", "description": "Id returned by apply with journal:true. Omit to undo the newest journaled transaction" },
+    "dry_run": { "type": "boolean", "default": false, "description": "Run every check and list the files that would be restored, without writing" }
+  }
+}"##;
+
+pub const TX_LIST: &str = r##"{
+  "type": "object", "additionalProperties": false,
+  "properties": { "limit": { "type": "integer", "minimum": 1, "maximum": 32, "default": 10, "description": "Newest transactions first" } }
 }"##;
 
 pub const PROBE: &str = r##"{

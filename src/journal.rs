@@ -204,6 +204,66 @@ fn prune(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+const LIST_FILES_SHOWN: usize = 10;
+
+/// What `--list` and the MCP `tx_list` tool show: enough to pick a transaction, not its contents.
+#[derive(Serialize)]
+pub struct Summary {
+    pub tx_id: String,
+    pub age_secs: u64,
+    pub root: PathBuf,
+    pub file_count: usize,
+    pub files: Vec<String>,
+}
+
+/// Newest journaled transactions whose root lies inside one of `scope` (any root when `None`).
+/// An entry another process is using, or one that cannot be read, is skipped.
+pub fn recent(scope: Option<&[PathBuf]>, limit: usize) -> Result<Vec<Summary>> {
+    let dir = base()?;
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut files: Vec<_> = fs::read_dir(&dir)?
+        .filter_map(Result::ok)
+        .filter_map(|ent| {
+            let name = ent.file_name();
+            let id = name.to_str()?.strip_suffix(SUFFIX)?.to_owned();
+            let meta = fs::symlink_metadata(ent.path()).ok()?;
+            (valid_id(&id) && meta.is_file()).then(|| (meta.modified().ok(), id))
+        })
+        .collect();
+    files.sort_unstable_by(|a, b| b.cmp(a));
+    let now = std::time::SystemTime::now();
+    let mut found = Vec::new();
+    for (modified, id) in files {
+        if found.len() >= limit {
+            break;
+        }
+        let Ok(loaded) = Loaded::open(&id) else {
+            continue;
+        };
+        let record = &loaded.record;
+        if scope.is_some_and(|roots| !roots.iter().any(|r| record.root.starts_with(r))) {
+            continue;
+        }
+        found.push(Summary {
+            tx_id: id,
+            age_secs: modified
+                .and_then(|m| now.duration_since(m).ok())
+                .map_or(0, |d| d.as_secs()),
+            root: record.root.clone(),
+            file_count: record.entries.len(),
+            files: record
+                .entries
+                .iter()
+                .take(LIST_FILES_SHOWN)
+                .map(|e| e.path.display().to_string())
+                .collect(),
+        });
+    }
+    Ok(found)
+}
+
 pub struct Loaded {
     pub record: Record,
     _lock: File,
