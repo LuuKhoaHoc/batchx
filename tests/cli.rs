@@ -2151,6 +2151,7 @@ fn mcp_text(reply: &Value) -> &str {
 }
 
 #[test]
+#[cfg(unix)]
 fn mcp_core_and_edit_list_a_small_schema_but_accept_every_field() {
     use serde_json::json;
     let d = tempfile::tempdir().unwrap();
