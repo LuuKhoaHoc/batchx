@@ -213,7 +213,7 @@ fn main() -> ExitCode {
             .filter_map(|(on, agent)| on.then_some(agent))
             .collect();
             if agents.is_empty() {
-                print!("{}", include_str!("agent-rules.md"));
+                print!("{}", init::rules_text());
                 Ok(ExitCode::SUCCESS)
             } else {
                 init::run(

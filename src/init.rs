@@ -14,6 +14,12 @@ use std::path::{Path, PathBuf};
 use toml_edit::{value, Array, DocumentMut, Item, Table};
 
 const RULES: &str = include_str!("agent-rules.md");
+
+/// The rules with LF endings. A Windows checkout with `core.autocrlf` stores the file as CRLF, and
+/// `include_str!` embeds it as is, so every use goes through here before choosing a line ending.
+pub fn rules_text() -> String {
+    RULES.replace("\r\n", "\n")
+}
 const START: &str = "<!-- batchx:start -->";
 const END: &str = "<!-- batchx:end -->";
 const CURSOR_HEADER: &str = "---\ndescription: Read and edit files in batches with batchx probe/apply\nalwaysApply: true\n---\n\n";
@@ -358,7 +364,7 @@ fn toml_entry(
 
 fn wire_rules(path: &Path, owned_file: bool, plan: &mut Plan) -> Result<()> {
     let existing = plan.current(path)?;
-    let block = format!("{START}\n{}\n{END}\n", RULES.trim_end());
+    let block = format!("{START}\n{}\n{END}\n", rules_text().trim_end());
     let header = if owned_file { CURSOR_HEADER } else { "" };
     let crlf = existing.as_deref().is_some_and(|t| t.contains("\r\n"));
     let block = if crlf {
@@ -448,6 +454,11 @@ mod tests {
             .get(&path)
             .map(|(_, t)| t.clone())
             .unwrap_or_else(|| existing.unwrap().to_string())
+    }
+
+    #[test]
+    fn rules_text_is_lf_even_when_the_source_file_was_checked_out_as_crlf() {
+        assert!(!rules_text().contains('\r'));
     }
 
     #[test]
