@@ -205,7 +205,7 @@ def not_better() -> list[str]:
         silent = f1pl["files_changed"] > 0 and f1pl["errors_reported"] == 0
         b.append(
             f"**patchloom ({env['patchloom']}) is the same class of tool.** Tokens written at 1 / 100 edits: patchloom {S['S1'][pl]['emit']} / {s4[pl]['emit']} (with its fail-closed flags {S['S1'][pls]['emit']} / {s4[pls]['emit']}), batchx {s1[BX]['emit']} / {s4[BX]['emit']}. "
-            "It also edits JSON/YAML/TOML by selector, markdown by section, code by AST, keeps `.patchloom/` backups for `undo`, and ships an MCP server and a `--contain` sandbox flag; batchx does literal text edits and a read probe only."
+            "It also edits JSON/YAML/TOML by selector, markdown by section, code by AST, keeps `.patchloom/` backups for `undo`, and ships an MCP server and a `--contain` sandbox flag; batchx covers exact text, JSON Pointer edits and a read probe."
         )
         b.append(
             f"**patchloom apply time and output.** 100 files: patchloom {ms(s4[pl]['ms'])} ms (backups included) vs batchx {ms(s4[BX]['ms'])} ms; 1 file: {ms(S['S1'][pl]['ms'])} vs {ms(S['S1'][BX]['ms'])} ms. "
@@ -284,6 +284,10 @@ def bench_readme() -> str:
     w("\nCaps differ between rows (`head -30` caps lines, the others cap matches), so read-token rows are only like-for-like between `python-script` and `batchx-probe`.\n")
     if EACH:
         L.extend(shared_table())
+    if GROUPED:
+        L.extend(grouped_table())
+    if RACE:
+        L.extend(race_table())
     if REV:
         w("## Rollback after a failed verify (`on_verify_fail`)\n")
         w(revert_sentence() + " Script: `revert_bench.py`; fixture is 3 files and a verify command that exits 1.\n")
@@ -303,6 +307,13 @@ def bench_readme() -> str:
             L.extend(llm_tables(m))
             w("")
         w("`wrong but accepted` is an edit the tool applied without complaint that is not what was asked; every approach has them, because a tool cannot know the intent when the model's edit is itself well-formed. Differences of a few trials are inside the intervals.\n")
+        batchx_block, patchloom_block = block_first_try("batchx"), block_first_try("patchloom")
+        if batchx_block and patchloom_block:
+            def before_after(row):
+                return f"{row[0]}/{row[2]} to {row[1]}/{row[2]}"
+
+            w(f"After the optional range guard change, first-try block results moved from {before_after(batchx_block)} for batchx and "
+              f"{before_after(patchloom_block)} for the unchanged Patchloom control. This run-to-run comparison does not isolate an improvement.\n")
     probed = {m: v for m, v in LLM.items() if v.get("review")}
     if probed:
         w("## Diff-echo probe (tried, not built)\n")
@@ -326,7 +337,7 @@ def bench_readme() -> str:
     for x in not_better():
         w(f"- {x}")
     w("\n## Not measured\n")
-    w(f"LLM latency per turn (seconds, it dominates wall time), price per token, model accuracy beyond the {len(LLM)} model(s) and the 6 task kinds above, any model in the loop on a TypeScript monorepo other than vite, any vendor's real edit tool beyond the modelled semantics, concurrent writers during `apply`, repositories much larger than the vite checkout. One machine; the main suite timings are medians of {env['runs'].split(' ')[0]} runs and move with disk and load (fsync-bound rows vary most).\n")
+    w(f"LLM latency per turn (seconds, it dominates wall time), price per token, model accuracy beyond the {len(LLM)} model(s) and the 6 task kinds above, any model in the loop on a TypeScript monorepo other than vite, any vendor's real edit tool beyond the modelled semantics, general concurrent-writer behavior beyond the targeted two-process fixture, repositories much larger than the vite checkout. One machine; the main suite timings are medians of {env['runs'].split(' ')[0]} runs and move with disk and load (fsync-bound rows vary most).\n")
     return "\n".join(L)
 
 
@@ -353,10 +364,10 @@ def load_shared_runs():
 EACH = load_shared_runs()
 
 
-def shared_savings(case, field):
+def shared_savings(case, field, candidate="each"):
     rows = case["rows"]
     baseline = min(rows[name][field] for name in ("tx", "strict"))
-    return 100 * (1 - rows["each"][field] / baseline)
+    return 100 * (1 - rows[candidate][field] / baseline)
 
 
 def shared_summary():
@@ -399,6 +410,67 @@ def shared_table():
         lines.append(f"Run {i}: {e['batchx']} ({e['binary_sha256'][:12]}), {e['patchloom']}, {e['repo']}, {e['tokenizer']}; {e['runs']}; load {e['load_start']:.2f} to {e['load_end']:.2f}, max {e['load_peak']:.2f}." +
                      (f" `each-control` is the same request with serial temp-file preparation ({control[:12]})." if control else ""))
     lines += ["", "Reproduce with `PATCHLOOM=/path/to/patchloom uv run --with tiktoken python bench/each_bench.py --repo /path/to/vite --out bench/each`. See [raw measurements](each/results.json) and [repeat](each/repeat.json). This suite does not measure LLM accuracy or latency.", ""]
+    return lines
+
+
+GROUPED = [run for name in ("results.json", "repeat.json") if (run := _load(HERE / "grouped" / name))]
+
+
+def grouped_summary():
+    cases = [case for run in GROUPED for case in run["cases"] if case["id"] in ("X1", "X2")]
+
+    def spread(field):
+        values = [shared_savings(case, field, "replace") for case in cases]
+        return f"{min(values):.1f}% to {max(values):.1f}%"
+
+    return f"On the two clustered Vite cases, `replace` used {spread('emit')} fewer request tokens and took {spread('ms')} less median wall time than the best of Patchloom `tx` and `strict` for each metric."
+
+
+def grouped_table():
+    lines = [
+        "## Grouped replacements",
+        "",
+        grouped_summary(),
+        "",
+        "X1/X2 share directories, with shared/distinct replacement text respectively. X3/X4 put each file in its own directory, with shared/distinct text. X5 shares directories but uses longer distinct replacement text. `singletons` uses the same `replace` syntax but repeats the directory in every group. On successful fixtures both Patchloom settings use the same literal anchors and verification as batchx; `strict` adds `unique`, `require_change` and `--contain`. All cases edit 100 files. Output is checked against the byte oracle every time.",
+        "",
+        "| run | seed | case | approach | emit tokens | read tokens | median / max ms |",
+        "| --- | ---: | --- | --- | ---: | ---: | ---: |",
+    ]
+    for i, run in enumerate(GROUPED, 1):
+        for case in run["cases"]:
+            for name, row in case["rows"].items():
+                lines.append(f"| {i} | {case['seed']} | {case['id']} | {name} | {row['emit']} | {row['read']} | {row['ms']:.2f} / {row['ms_max']:.2f} |")
+    lines += ["", "| injected failure | approach | exit | files left modified |", "| --- | --- | ---: | ---: |"]
+    for problem, rows in GROUPED[0]["hazards"].items():
+        for name, row in rows.items():
+            lines.append(f"| {problem} | {name} | {row['exit']} | {row['changed']} |")
+    lines += ["", "**Not a win:** the warm Python template is faster but can write on duplicate and overlapping targets. X3/X4 have no directory reuse; `each` emits fewer tokens on X3. `replace` is not consistently faster than the regular batchx request on the same fixtures.", ""]
+    for i, run in enumerate(GROUPED, 1):
+        e = run["env"]
+        lines.append(f"Run {i}: {e['batchx']} ({e['binary_sha256'][:12]}), {e['patchloom']}, {e['repo']}, {e['tokenizer']}; {e['runs']}; load {e['load_start']:.2f} to {e['load_end']:.2f}, peak {e['load_peak']:.2f}.")
+    lines += ["", "Reproduce with `PATCHLOOM=/path/to/patchloom uv run --with tiktoken python bench/each_bench.py --grouped --repo /path/to/vite --control /path/to/previous-batchx --out /path/to/output`. See [run 1](grouped/results.json) and [run 2](grouped/repeat.json). This measures CLI plus verification, not Hermes dispatch, LLM latency, cost or edit accuracy. Concurrent writers are tested separately below.", ""]
+    return lines
+
+
+RACE = _load(HERE / "concurrent" / "results.json")
+
+
+def race_table():
+    env = RACE["env"]
+    lines = ["## Concurrent writers", "",
+             f"{env['batchx']} (`{env['binary_sha256'][:12]}`), {env['os']}. Two processes edit different lines in the same file, "
+             "with separate filler files to widen the write window. Both modes have a sequential control. This is a targeted stress fixture, not a real-world frequency estimate.", "",
+             "| schedule | durable | trials | both edits preserved | conflict reported | lost edit with two successful exits |",
+             "| --- | --- | ---: | ---: | ---: | ---: |"]
+    for row in RACE["rows"]:
+        counts = row["counts"]
+        lines.append(f"| {row['schedule']} | {str(row['durable']).lower()} | {len(row['trials'])} | "
+                     f"{counts.get('preserved_both', 0)} | {counts.get('reported_conflict', 0)} | {counts.get('lost_update', 0)} |")
+    lines += ["", "Pre-write rechecks are not locks: two writers can both pass the check before either renames. "
+              "Serialize `apply` across overlapping files or use isolated worktrees. `durable` is not a concurrency guard. "
+              "Compare [Pi #11244](https://github.com/earendil-works/pi/issues/11244) and [Cline #15417](https://github.com/cline/cline/issues/15417) for related reports; this fixture tests batchx only.",
+              "", "Run `python3 bench/concurrent_writes.py --binary target/release/batchx`. [Raw results](concurrent/results.json).", ""]
     return lines
 
 
@@ -484,93 +556,73 @@ def llm_tables(m: str) -> list[str]:
     return L
 
 
-def llm_sentence(m: str) -> str:
-    d = LLM[m]["summary"]
-    e = LLM[m]["env"]
-    bx = d["batchx"]
-    others = {a: v for a, v in d.items() if a != "batchx"}
-    parts = ", ".join(f"{a} {v['final_ok']}/{v['n']}" for a, v in others.items())
-    return f"`{e['model']}`: batchx right after repair {bx['final_ok']}/{bx['n']} ({bx['first_try_ok']} on the first try, {bx['silent_wrong']} wrong but accepted); {parts}"
-
-
 # ---------------------------------------------------------------- README block
 
 
 def readme_block() -> str:
-    f1, f2, f3 = fail("F1"), fail("F2"), fail("F3")
-    h = cur["hint"]
-    t1 = next(v for k, v in h.items() if k.startswith("T1"))
-    t2 = next(v for k, v in h.items() if k.startswith("T2"))
-    t3 = next(v for k, v in h.items() if k.startswith("T3"))
-    c2, c3 = counts(t2, "batchx"), counts(t3, "batchx")
-    p2, p3 = counts(t2, "py"), counts(t3, "py")
-    pr = P["batchx-probe (default caps)"]
-    sh_ = P["shell-chain (no caps)"]
-    pyp = P["python-script (caps)"]
     s4 = S["S4"]
-    L = []
-    w = L.append
-    w("## Benchmarks\n")
-    w(f"Measured with real execution on a vite v6.0.0 checkout ({env['batchx']}), against parallel tool calls, a naive Python script and the asserted-transaction Python template agents use today. Every suite below runs real commands on real files; only the \"model in the loop\" one has an LLM in it. Tokens are GPT-tokenizer counts. Method, every table and the caveats: [bench/README.md](bench/README.md); reproduce with `uv run --with tiktoken python bench/bench.py`.\n")
-    w(f"- **Safety.** With 2 of 3 anchors stale, batchx left {f1['batchx-json']['files_changed']} files modified; parallel edit calls and a naive script left {f1['native']['files_changed']}. A naive script replaced an ambiguous anchor in {f2['python-naive']['replaced']} places; batchx replaced {f2['batchx-json']['replaced']}. An LF anchor on a CRLF file changed {f3['batchx-json']['diff_lines']} lines with batchx and {f3['python-naive']['diff_lines']} (the whole file) with a naive script.")
-    w(f"- **Repair hints.** On a drifted anchor: prose fragment, batchx {hint_cell(c2, t2['n'])} vs {hint_cell(p2, t2['n'])} for the template's difflib hint; two-line anchor with the typo in line 2, batchx {hint_cell(c3, t3['n'])} vs {hint_cell(p3, t3['n'])}."
-      + (f" patchloom's `did you mean` text, whole line: {hint_cell(t1['patchloom'], t1['n'])} (an indented anchor with a typo got none where the same line unindented got a suggestion, checked by hand on one line; not classified for all 66); fragment: {hint_cell(t2['patchloom'], t2['n'])}; two-line: {hint_cell(t3['patchloom'], t3['n'])}." if "patchloom" in t2 else ""))
-    w(f"- **Apply cost.** 100 files: {ms(s4[BX]['ms'])} ms by default ({ms(s4[DURABLE]['ms'])} ms with `durable: true`), {ms(s4[SKILL]['ms'])} ms for the template in a cold Python process, {ms(s4[WARM]['ms'])} ms in a warm kernel. Result read back: {s4[BX]['read']} tokens (mostly the `git diff --stat` verify output; {s4[QUIET]['read']} with `verify_output: \"on_fail\"`) vs {s4[SKILL]['read']} for the template.")
-    w(f"- **Probe.** One call instead of {P['native-parallel (uncapped)']['calls']}; {ms(pr['ms'])} ms vs {ms(sh_['ms'])} ms (shell chain) and {ms(pyp['ms'])} ms (cold Python); {pr['read']} tokens read vs {sh_['read']} for an uncapped chain.")
-    ins = S.get("I2")
-    nb = ["Request size grows with the edit text, not the tool: " f"100 replace edits cost {s4[BX]['emit']} tokens vs {s4[NAIVE]['emit']} (naive script) and {s4[SKILL]['emit']} (template)"]
-    if ins:
-        nb[0] += f"; the `after` op cuts 100 insertions to {ins[AFTER]['emit']} tokens (replace form {ins[BX]['emit']}, template {ins[SKILL]['emit']})"
-    if LLM:
-        parts = []
-        for m, v in LLM.items():
-            sm = v["summary"]
-            if "patchloom" in sm:
-                bk, pk = sm["batchx"]["by_kind"]["block"], sm["patchloom"]["by_kind"]["block"]
-                parts.append(f"`{v['env']['model']}` got block edits right first try {bk['first']}/{bk['n']} with batchx vs {pk['first']}/{pk['n']} with patchloom")
-        if parts:
-            nb[0] += ". With a model in the loop, " + "; ".join(parts) + " (the `lines` count is still the guard)"
-            bb, pb = block_first_try("batchx"), block_first_try("patchloom")
-            if bb and pb:
-                nb[0] += f". Letting `lines` pick among several `to` matches moved batchx block first-try from {bb[0]}/{bb[2]} to {bb[1]}/{bb[2]} over the two models, which is inside run-to-run noise: patchloom's own block row moved from {pb[0]}/{pb[2]} to {pb[1]}/{pb[2]} between the same two runs"
-        rt = review_totals()
-        if rt:
-            nb[0] += f". Echoing the diff back after a successful apply was probed and dropped: shown only the diff, a model flagged {rt['caught']} of {rt['wrong']} wrong edits but also {rt['alarms']} of {rt['right']} right ones ({rt['precision']}% of its flags were correct)"
-    nb[0] += ". A warm Python kernel is still " + (f"{rel(s4[WARM]['ms'], s4[BX]['ms'], 'slower', 'faster')} than batchx" if s4[WARM]["ms"] != s4[BX]["ms"] else "level with batchx") + " at 100 files. Model latency is not measured."
-    r1, r2 = S.get("R1"), S.get("R2")
-    if r1 and r2:
-        w(f"- **Block edits.** Naming a 20-line block by its first and last line: {r1[RANGE]['emit']} tokens vs {r1[BX]['emit']} when it shrinks to 3 lines, {r2[RANGE]['emit']} vs {r2[BX]['emit']} when it is rewritten at the same length. A `to` that also occurs earlier must not cut the range short: `lines` picks the `to` that spans that many lines, and without it an ambiguous `to` is refused (measured, F8).")
-    if "patchloom-tx" in S["S1"]:
-        pl, pls = "patchloom-tx", "patchloom-tx-strict"
-        f1d, f1s = fail("F1")["patchloom-tx"], fail("F1")["patchloom-tx-strict"]
-        w(f"- **Versus patchloom {env['patchloom'].split()[-1]}** (default settings unless noted). 2 of 3 anchors stale: patchloom modified {f1d['files_changed']} file(s) and reported {f1d['errors_reported']} errors; with `require_change` + `unique` on every op it modified {f1s['files_changed']} and stopped at the first failure. Ambiguous anchor: replaced in {fail('F2')['patchloom-tx']['replaced']} places by default, {fail('F2')['patchloom-tx-strict']['replaced']} with `unique`. `../` path and `.env` edits succeed by default; `--contain` refuses the path. CRLF is handled. Tokens written, 100 edits: {s4[pl]['emit']} vs batchx {s4[BX]['emit']}; apply, 100 files: {ms(s4[pl]['ms'])} ms vs {ms(s4[BX]['ms'])} ms. It also does structured JSON/YAML/TOML, markdown and AST edits, `undo` and MCP, which batchx does not.")
+    probes = [P[name] for name in ("batchx-probe (default caps)", "python-script (caps)")]
+    pr, py = probes
+    rows = [
+        "## Benchmarks",
+        "",
+        f"Real execution on {env['repo']}. "
+        + (f"Competitor: {env['patchloom']}. " if env.get("patchloom") else "")
+        + "Separate fixtures and builds, not a single speed score. "
+        "Times are local medians; request and output tokens use `o200k_base`. No LLM time or cost is included.",
+        "",
+        "| Workload | Measured result |",
+        "| --- | --- |",
+    ]
+
+    def row(label, result):
+        rows.append(f"| {label} | {result} |")
+
+    if GROUPED:
+        row("[100 clustered replacements](bench/README.md#grouped-replacements)", grouped_summary())
     if EACH:
-        w("- **Shared edits.** " + shared_summary() + " [Method, timings and limits](bench/README.md#shared-edits-each-against-patchloom-tx).")
+        row("[Shared suffixes and inserted lines](bench/README.md#shared-edits-each-against-patchloom-tx)", shared_summary() + " Baseline: the best of Patchloom `tx` and `strict` per metric.")
+    flat = f"{s4[BX]['ms']:.1f} ms batchx vs {s4[WARM]['ms']:.1f} ms warm Python."
+    if "patchloom-tx" in s4:
+        tx, strict = s4["patchloom-tx"], s4["patchloom-tx-strict"]
+        flat += (f" Patchloom `tx` took {tx['ms']:.1f} ms and `strict` {strict['ms']:.1f} ms. "
+                 f"Flat request size: {s4[BX]['emit']:,} vs {tx['emit']:,} tokens for `tx`.")
+    row("[Flat 100-file apply](bench/README.md#where-batchx-is-not-better-measured)", flat)
+    row("[Capped repo probe](bench/README.md#probe-git-status-ls-3-line-windows-3-searches-on-vite)",
+        f"{pr['ms']:.1f} ms and {pr['read']:,} output tokens vs {py['ms']:.1f} ms and {py['read']:,} for the cold capped Python script. "
+        f"One batch request for {P['native-parallel (uncapped)']['calls']} modelled tool calls, not necessarily that many model turns.")
+    if GROUPED:
+        hazards = GROUPED[0]["hazards"]
+        untouched = lambda who: sum(r[who]["exit"] != 0 and r[who]["changed"] == 0 for r in hazards.values())
+        row("[Stale, ambiguous, duplicate, overlapping targets](bench/README.md#grouped-replacements)",
+            f"Batchx `replace` rejected {untouched('replace')}/{len(hazards)} with no files changed; "
+            f"Patchloom `strict` rejected {untouched('strict')}/{len(hazards)} and `tx` rejected {untouched('tx')}/{len(hazards)} without writing.")
+    t3 = next(v for k, v in cur["hint"].items() if k.startswith("T3"))
+    hint = f"Original line ranked first in {counts(t3, 'batchx')['right']}/{t3['n']} for batchx."
+    if "patchloom" in t3:
+        hint += f" Patchloom: {t3['patchloom']['right']}/{t3['n']}."
+    row("[Repair hint: typo on the second line](bench/README.md#repair-hints-on-a-drifted-anchor)", hint)
     if REV:
-        w("- **Rollback.** " + revert_sentence() + " ([details](bench/README.md#rollback-after-a-failed-verify-on_verify_fail)).")
+        keep, revert = REV["rows"][:2]
+        undo = REV["rows"][-1]
+        row("[Failed checker](bench/README.md#rollback-after-a-failed-verify-on_verify_fail)",
+            f"Batchx `keep` left {keep['modified_after']} files changed; `revert` left {revert['modified_after']} in {revert['tool_calls']} call. "
+            f"Patchloom `tx` plus `undo --apply` left {undo['modified_after']} in {undo['tool_calls']} calls.")
     if JSN:
-        c = {r["approach"]: r for r in JSN["corpus"]["rows"]}
-        bxc, pyc, plc = c["batchx-json"], c["python-json"], c.get("patchloom-doc")
-        sc1 = next(x for x in JSN["scenarios"] if x["id"] == "J1")
-        j1 = {r["approach"]: r for r in sc1["rows"]}
-        j2 = {r["approach"]: r for r in next(x for x in JSN["scenarios"] if x["id"] == "J2")["rows"]}
-        txt = (f"- **JSON by key.** One-key edit on {JSN['corpus']['files_used']} real JSON files: {bxc['total_diff_lines']} changed lines in total with batchx (right in {bxc['ok']}/{bxc['n']}), "
-               f"{pyc['total_diff_lines']} with a `json.load`/`json.dump` script ({pyc['files_with_extra_lines']} files rewritten beyond the edit, worst +{pyc['worst_extra']} lines)")
-        if plc:
-            txt += f", {plc['total_diff_lines']} with patchloom `doc.set` (right in {plc['ok']}/{plc['n']})"
-        txt += f". {sc1['edits']} edits on a synthetic i18n catalog: {j1['batchx-json']['emit_tokens']} tokens written vs {j1['python-json']['emit_tokens']} for the script"
-        if "patchloom-doc" in j1:
-            txt += f" and {j1['patchloom-doc']['emit_tokens']} for patchloom, which ran in {ms(j1['patchloom-doc']['ms'])} ms vs {ms(j1['batchx-json']['ms'])} ms for batchx"
-        txt += "."
-        if "patchloom-doc" in j2 and j2["patchloom-doc"]["outcome"] != "ok":
-            txt += f" Keys that contain dots (flat i18n catalogs): patchloom's dot selectors produced a **{j2['patchloom-doc']['outcome']}** file with exit {j2['patchloom-doc']['exit']}; batchx addresses them as `/a.b`."
-        w(txt + " ([details](bench/README.md#json-edits-by-key)).")
-    if LLM:
-        w("- **Model in the loop** (same tasks and file excerpts, each tool's own docs, up to 2 attempts, " + str(next(iter(next(iter(LLM.values()))["summary"].values()))["n"]) + " trials per approach; intervals and per-kind table in [bench/README.md](bench/README.md#model-in-the-loop)). " + "; ".join(llm_sentence(m) for m in LLM) + ". Differences of a few trials are inside the intervals. Block edits by `from`/`to` are where first-try results differ most between tools (see Not a win).")
-    w(f"- **Not a win.** {nb[0]}")
-    if old:
-        w(f"- **Since {old['env']['batchx']}.** 100-file apply {ms(OLD_S['S4'][BX]['ms'])} ms to {ms(s4[BX]['ms'])} ms, result read back {OLD_S['S4'][BX]['read']} to {s4[BX]['read']} tokens ([details](bench/README.md#change-since-the-previous-release)).")
-    return "\n".join(L) + "\n"
+        names = {"batchx-json": "batchx", "python-json": "Python", "patchloom-doc": "Patchloom `doc.set`"}
+        compared = [f"{r['ok']}/{r['n']} correct, {r['total_diff_lines']:,} diff lines ({names[r['approach']]})"
+                    for r in JSN["corpus"]["rows"]]
+        row("[One-key JSON edits](bench/README.md#json-edits-by-key)", "; ".join(compared) + ".")
+    rows += ["", "**Trade-offs.** Warm Python wins on apply latency in these fixtures. The grouped token win depends on path reuse. "
+             "Patchloom covers more formats, AST edits, an undo history and MCP. "
+             "[Model-in-the-loop results](bench/README.md#model-in-the-loop) do not establish an accuracy lead."]
+    if RACE:
+        default = next(row for row in RACE["rows"] if row["schedule"] == "concurrent" and not row["durable"])
+        rows.append("")
+        rows.append(f"**Concurrent writers:** {default['counts'].get('lost_update', 0)}/{len(default['trials'])} stressed default-mode trials lost one edit despite two successful exits. "
+                    "Serialize overlapping `apply` calls. [Reproducer and durable-mode results](bench/README.md#concurrent-writers).")
+    rows += ["", "[Method, controls and full tables](bench/README.md) · [Grouped raw data](bench/grouped/) · [Community research](docs/plans/research/261213-1246-agent-batching.md)", ""]
+    return "\n".join(rows) + "\n"
 
 
 def splice_readme(block: str) -> None:

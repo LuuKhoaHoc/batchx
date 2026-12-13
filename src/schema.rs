@@ -7,10 +7,24 @@ pub const APPLY: &str = r##"{
   "title": "batchx apply request (JSON on stdin)",
   "type": "object",
   "required": ["root"],
-  "oneOf": [{"required": ["edits"]}, {"required": ["each"]}],
+  "oneOf": [{"required": ["edits"]}, {"required": ["each"]}, {"required": ["replace"]}],
   "additionalProperties": false,
   "properties": {
     "root": { "type": "string", "description": "Directory every path is resolved in; nothing outside it is touched" },
+    "replace": {
+      "type": "array", "minItems": 1,
+      "description": "Ordered [directory, [[filename, old, new], ...]] groups. Use . for root. Each literal must match once; duplicate targets are rejected.",
+      "items": {
+        "type": "array", "minItems": 2, "maxItems": 2,
+        "prefixItems": [
+          {"type":"string", "minLength":1},
+          {"type":"array", "minItems":1, "items": {
+            "type":"array", "minItems":3, "maxItems":3,
+            "prefixItems":[{"type":"string", "minLength":1}, {"type":"string", "minLength":1}, {"type":"string"}]
+          }}
+        ]
+      }
+    },
     "each": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/shared" } },
     "edits": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/edit" } },
     "verify": { "type": "array", "items": { "type": "string" }, "description": "Shell commands run after the write, stopping at the first failure; {touched} expands to the changed paths" },

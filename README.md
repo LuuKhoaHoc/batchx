@@ -2,40 +2,51 @@
 
 [![CI](https://github.com/LuuKhoaHoc/batchx/actions/workflows/ci.yml/badge.svg)](https://github.com/LuuKhoaHoc/batchx/actions/workflows/ci.yml)
 
-Transactional probe/edit engine for coding agents. The agent sends one JSON request on stdin;
-the safety rules (path sandbox, secret guard, all-or-nothing writes, output caps) live in the
-binary instead of being re-typed in every ad-hoc Python or shell script.
+One JSON request to **inspect a workspace or make an exact, multi-file edit**. Built for coding
+agents that already have a shell: no server, API key, or model integration required.
 
-Why: agents that batch work into scripts keep hitting the same failures. One file gets written
-before another file's anchor turns out to be stale, `open(p, "w")` truncates before reading,
-CRLF gets flattened, a typo in an anchor costs a whole re-read turn, a `cat` of a config leaks a
-token into context. `batchx` makes each of those impossible or loud.
+- **Probe once:** gather Git status, directory listings, line windows, and scoped searches with capped output.
+- **Validate before writing:** a stale or ambiguous anchor aborts the entire edit batch, with locations and repair hints where available.
+- **Verify after writing:** run your checker on `{touched}` and optionally roll back on failure. Or use `dry_run` to inspect the diff before writing.
 
-| Subcommand | In | Out | Guarantees |
-| --- | --- | --- | --- |
-| `probe` | JSON | capped text | git status / diff stat, `ls`, line windows, ripgrep-style searches (`.gitignore` aware); per-line and total byte caps; secret files redacted or skipped; paths sandboxed to `root` |
-| `apply` | JSON | one line of JSON | every anchor in every file asserted in memory before any write; all mismatches reported at once with `matches_at` / `missing_line` / `nearest`; refuses if a file changed on disk meanwhile; temp file + rename (mode kept; `durable` adds fsync); CRLF kept; fail-fast `verify` with `{touched}`, and `on_verify_fail: "revert"` puts every file back when it fails |
-| `diff-safe A B` | args | unified diff | secret-looking lines and token shapes redacted; a missing file prints nothing |
-
-`batchx example apply|probe` print request templates; `batchx schema apply|probe` prints the request as JSON Schema (a model that reads it writes a valid request the first time).
+[Quick start](#quick-start) · [Benchmarks and trade-offs](#benchmarks) · [Request examples](#usage) · [Limits](#limits)
 
 ## Install
 
+Linux or macOS, Rust 1.88+. Build from the GitHub source:
+
 ```bash
 cargo install --git https://github.com/LuuKhoaHoc/batchx --locked
+batchx --version
 ```
 
-Requires Rust 1.88+. Prebuilt binaries for Linux (x86_64, aarch64) and macOS (Apple silicon, Intel)
-are attached to each [release](https://github.com/LuuKhoaHoc/batchx/releases) once a `v*` tag is
-pushed, with a `.sha256` next to each archive:
+If your agent can't find the binary, add `~/.cargo/bin` to its `PATH` or use the full path.
+Windows is not supported. See [GitHub Releases](https://github.com/LuuKhoaHoc/batchx/releases) for
+prebuilt binaries when available.
+
+## Quick start
+
+Run this in a shell. It creates a disposable file, previews the edit, then applies it:
 
 ```bash
-v=v0.3.0; t=x86_64-unknown-linux-gnu     # or aarch64-unknown-linux-gnu, aarch64-apple-darwin, x86_64-apple-darwin
-curl -fsSL "https://github.com/LuuKhoaHoc/batchx/releases/download/$v/batchx-$v-$t.tar.gz" | tar -xz --strip-components=1 -C ~/.local/bin "batchx-$v-$t/batchx"
+demo=$(mktemp -d)
+printf 'port=80\n' > "$demo/config.txt"
+(cd "$demo" && batchx apply <<'EOF'
+{"root":".","dry_run":true,"edits":[{"file":"config.txt","ops":[{"old":"port=80","new":"port=443"}]}]}
+EOF
+)
+(cd "$demo" && batchx apply <<'EOF'
+{"root":".","edits":[{"file":"config.txt","ops":[{"old":"port=80","new":"port=443"}]}]}
+EOF
+)
 ```
 
-Windows is not supported: `verify` commands run through `sh -c`. Some agent sandboxes (for example a Python tool kernel) run with a PATH that
-omits `~/.cargo/bin`; link the binary somewhere they do see, such as `~/.local/bin`.
+The dry run leaves `port=80` on disk and shows the proposed diff. The second call writes `port=443`.
+Re-run the second call and it exits `2` with `files_written: 0` because the old value is gone.
+
+For an agent, start with `batchx schema apply` / `batchx schema probe` for the machine-readable
+contract, or `batchx example apply` / `batchx example probe` for templates. `diff-safe A B` is a
+separate command for comparing two files with secret-looking values redacted.
 
 ## Usage
 
@@ -79,7 +90,7 @@ silently.
 
 ### JSON edits, new files and rollback
 
-Three more things an entry can do, all inside the same all-or-nothing transaction:
+JSON Pointer edits and file creation can share one validated request:
 
 ```json
 { "file": "package.json", "ops": [
@@ -97,9 +108,8 @@ Three more things an entry can do, all inside the same all-or-nothing transactio
   the parsed document before it is accepted. JSON only (no comments, YAML or TOML).
 - **`create`** writes a new file (parent directories included, mode 0644); it refuses a path that
   exists, escapes `root`, is a secret file or has NUL bytes.
-- **`on_verify_fail: "revert"`** restores every file and deletes the created ones (and the
-  directories batchx made) when a verify command fails, so a failing check leaves the tree as it
-  was. A file that no longer holds what batchx wrote, because `prettier --write` or another agent
+- **`on_verify_fail: "revert"`** attempts to restore edited files and remove files and directories
+  created by the batch when a verify command fails. A file that no longer holds what batchx wrote, because `prettier --write` or another agent
   changed it, is left alone and listed in `not_reverted`. The default `keep` leaves the edit for a
   fix-forward. A write that fails halfway is rolled back the same way.
 
@@ -126,7 +136,17 @@ When an anchor drifted, nothing is written and the error says where to look:
 }
 ```
 
-### Reuse one action across files
+### Compact edits: `each` and `replace`
+
+For different replacements in one directory, use `replace` instead of `edits`:
+
+```json
+{"root":".","replace":[["src",[["a.ts","port = 80;","port = 443;"],["b.ts","debug = true","debug = false"]]]]}
+```
+
+Each group is `[directory, [[filename, old, new], ...]]`. Use `.` for the root or a relative directory such as `src/lib`. Filenames are single components. No absolute paths, `..`, backslashes or colons. Expanded rows are capped at 32 MiB in total. Rows run in order per file. Each `old` must match once. Duplicate targets abort the batch.
+
+All literal forms reject overlapping matches (`aa` in `aaa`), even with an explicit count. On `overlapping_matches`, include more surrounding text to identify the intended occurrence.
 
 Use `each` instead of `edits` when the same action applies to several known anchors:
 
@@ -165,25 +185,30 @@ batchx diff-safe ~/.config/tool/config.toml ./config.example.toml
 <!-- bench:start -->
 ## Benchmarks
 
-Measured with real execution on a vite v6.0.0 checkout (batchx 0.3.0 @ 16971ad-dirty), against parallel tool calls, a naive Python script and the asserted-transaction Python template agents use today. Every suite below runs real commands on real files; only the "model in the loop" one has an LLM in it. Tokens are GPT-tokenizer counts. Method, every table and the caveats: [bench/README.md](bench/README.md); reproduce with `uv run --with tiktoken python bench/bench.py`.
+Real execution on vite @ 814120f (2231 tracked files). Competitor: patchloom 0.37.11. Separate fixtures and builds, not a single speed score. Times are local medians; request and output tokens use `o200k_base`. No LLM time or cost is included.
 
-- **Safety.** With 2 of 3 anchors stale, batchx left 0 files modified; parallel edit calls and a naive script left 1. A naive script replaced an ambiguous anchor in 2 places; batchx replaced 0. An LF anchor on a CRLF file changed 2 lines with batchx and 276 (the whole file) with a naive script.
-- **Repair hints.** On a drifted anchor: prose fragment, batchx 146 right, 2 listed, 2 none of 150 vs 78 right, 66 none, 6 wrong of 150 for the template's difflib hint; two-line anchor with the typo in line 2, batchx 149 right, 1 listed of 150 vs 0 right, 150 wrong of 150. patchloom's `did you mean` text, whole line: 84 right, 66 none of 150 (an indented anchor with a typo got none where the same line unindented got a suggestion, checked by hand on one line; not classified for all 66); fragment: 0 right, 149 none, 1 wrong of 150; two-line: 5 right, 123 none, 22 wrong of 150.
-- **Apply cost.** 100 files: 44 ms by default (490 ms with `durable: true`), 54 ms for the template in a cold Python process, 27 ms in a warm kernel. Result read back: 720 tokens (mostly the `git diff --stat` verify output; 24 with `verify_output: "on_fail"`) vs 1615 for the template.
-- **Probe.** One call instead of 8; 26 ms vs 37 ms (shell chain) and 67 ms (cold Python); 3766 tokens read vs 8315 for an uncapped chain.
-- **Block edits.** Naming a 20-line block by its first and last line: 2251 tokens vs 5854 when it shrinks to 3 lines, 6184 vs 9787 when it is rewritten at the same length. A `to` that also occurs earlier must not cut the range short: `lines` picks the `to` that spans that many lines, and without it an ambiguous `to` is refused (measured, F8).
-- **Versus patchloom 0.37.11** (default settings unless noted). 2 of 3 anchors stale: patchloom modified 1 file(s) and reported 0 errors; with `require_change` + `unique` on every op it modified 0 and stopped at the first failure. Ambiguous anchor: replaced in 2 places by default, 0 with `unique`. `../` path and `.env` edits succeed by default; `--contain` refuses the path. CRLF is handled. Tokens written, 100 edits: 7051 vs batchx 7111; apply, 100 files: 66 ms vs 44 ms. It also does structured JSON/YAML/TOML, markdown and AST edits, `undo` and MCP, which batchx does not.
-- **Shared edits.** `each` with `below` used 32.4% to 48.2% fewer request tokens and took 32.7% to 43.4% less median wall time on the suffix and line-insertion fixtures. [Method, timings and limits](bench/README.md#shared-edits-each-against-patchloom-tx).
-- **Rollback.** A verify command failed after 3 files were edited: batchx `keep` left 3 modified, `revert` left 0 in 1 call; patchloom left 3 modified and needed `undo --apply` (2 calls) to get back, with its backup written into the working tree as 5 untracked files until then. ([details](bench/README.md#rollback-after-a-failed-verify-on_verify_fail)).
-- **JSON by key.** One-key edit on 287 real JSON files: 1343 changed lines in total with batchx (right in 287/287), 1518 with a `json.load`/`json.dump` script (24 files rewritten beyond the edit, worst +18 lines), 1516 with patchloom `doc.set` (right in 285/287). 24 edits on a synthetic i18n catalog: 458 tokens written vs 875 for the script and 653 for patchloom, which ran in 6.5 ms vs 8.8 ms for batchx. Keys that contain dots (flat i18n catalogs): patchloom's dot selectors produced a **wrong** file with exit 0; batchx addresses them as `/a.b`. ([details](bench/README.md#json-edits-by-key)).
-- **Model in the loop** (same tasks and file excerpts, each tool's own docs, up to 2 attempts, 90 trials per approach; intervals and per-kind table in [bench/README.md](bench/README.md#model-in-the-loop)). `cx/gpt-6-luna`: batchx right after repair 84/90 (81 on the first try, 6 wrong but accepted); python-skill 81/90, patchloom 84/90, native-edit 82/90; `cx/gpt-5.6-luna`: batchx right after repair 87/90 (86 on the first try, 3 wrong but accepted); python-skill 81/90, patchloom 83/90, native-edit 85/90. Differences of a few trials are inside the intervals. Block edits by `from`/`to` are where first-try results differ most between tools (see Not a win).
-- **Not a win.** Request size grows with the edit text, not the tool: 100 replace edits cost 7111 tokens vs 6896 (naive script) and 7630 (template); the `after` op cuts 100 insertions to 4247 tokens (replace form 5528, template 6051). With a model in the loop, `cx/gpt-6-luna` got block edits right first try 10/15 with batchx vs 12/15 with patchloom; `cx/gpt-5.6-luna` got block edits right first try 13/15 with batchx vs 12/15 with patchloom (the `lines` count is still the guard). Letting `lines` pick among several `to` matches moved batchx block first-try from 21/30 to 23/30 over the two models, which is inside run-to-run noise: patchloom's own block row moved from 27/30 to 24/30 between the same two runs. Echoing the diff back after a successful apply was probed and dropped: shown only the diff, a model flagged 41 of 51 wrong edits but also 255 of 667 right ones (14% of its flags were correct). A warm Python kernel is still 38% faster than batchx at 100 files. Model latency is not measured.
-- **Since batchx 0.2.0 @ 6e29ae3-dirty.** 100-file apply 46 ms to 44 ms, result read back 720 to 720 tokens ([details](bench/README.md#change-since-the-previous-release)).
+| Workload | Measured result |
+| --- | --- |
+| [100 clustered replacements](bench/README.md#grouped-replacements) | On the two clustered Vite cases, `replace` used 31.8% to 33.6% fewer request tokens and took 30.6% to 38.7% less median wall time than the best of Patchloom `tx` and `strict` for each metric. |
+| [Shared suffixes and inserted lines](bench/README.md#shared-edits-each-against-patchloom-tx) | `each` with `below` used 32.4% to 48.2% fewer request tokens and took 32.7% to 43.4% less median wall time on the suffix and line-insertion fixtures. Baseline: the best of Patchloom `tx` and `strict` per metric. |
+| [Flat 100-file apply](bench/README.md#where-batchx-is-not-better-measured) | 44.2 ms batchx vs 27.3 ms warm Python. Patchloom `tx` took 66.1 ms and `strict` 65.6 ms. Flat request size: 7,111 vs 7,051 tokens for `tx`. |
+| [Capped repo probe](bench/README.md#probe-git-status-ls-3-line-windows-3-searches-on-vite) | 25.9 ms and 3,766 output tokens vs 66.8 ms and 3,747 for the cold capped Python script. One batch request for 8 modelled tool calls, not necessarily that many model turns. |
+| [Stale, ambiguous, duplicate, overlapping targets](bench/README.md#grouped-replacements) | Batchx `replace` rejected 4/4 with no files changed; Patchloom `strict` rejected 2/4 and `tx` rejected 0/4 without writing. |
+| [Repair hint: typo on the second line](bench/README.md#repair-hints-on-a-drifted-anchor) | Original line ranked first in 149/150 for batchx. Patchloom: 5/150. |
+| [Failed checker](bench/README.md#rollback-after-a-failed-verify-on_verify_fail) | Batchx `keep` left 3 files changed; `revert` left 0 in 1 call. Patchloom `tx` plus `undo --apply` left 0 in 2 calls. |
+| [One-key JSON edits](bench/README.md#json-edits-by-key) | 287/287 correct, 1,343 diff lines (batchx); 287/287 correct, 1,518 diff lines (Python); 285/287 correct, 1,516 diff lines (Patchloom `doc.set`). |
+
+**Trade-offs.** Warm Python wins on apply latency in these fixtures. The grouped token win depends on path reuse. Patchloom covers more formats, AST edits, an undo history and MCP. [Model-in-the-loop results](bench/README.md#model-in-the-loop) do not establish an accuracy lead.
+
+**Concurrent writers:** 20/20 stressed default-mode trials lost one edit despite two successful exits. Serialize overlapping `apply` calls. [Reproducer and durable-mode results](bench/README.md#concurrent-writers).
+
+[Method, controls and full tables](bench/README.md) · [Grouped raw data](bench/grouped/) · [Community research](docs/plans/research/261213-1246-agent-batching.md)
+
 <!-- bench:end -->
 
 ## Exit codes
 
-`0` ok · `1` bad request or IO · `2` aborted before any write · `3` verify failed (files stay written; with `on_verify_fail: "revert"` they are restored, see `reverted` in the result)
+`0` ok · `1` bad request or write/IO error (inspect `files_written`, `rolled_back`, `not_reverted` on `write_failed`) · `2` validation aborted before writes · `3` verify failed (default: keep edits; with `revert`, inspect `reverted` and `not_reverted`)
 
 ## apply semantics
 
@@ -198,7 +223,7 @@ Measured with real execution on a vite v6.0.0 checkout (batchx 0.3.0 @ 16971ad-d
 - `verify_output: "on_fail"` returns a verify command's output only when it failed (default `always`).
 - `verify` runs with `sh` in `root`, `pipefail` on, stderr merged, last 40 lines returned; a command is echoed only when it fails. Skipped on `dry_run`.
 - `dry_run: true` returns the per-file listing and a unified diff (12 KB cap); `diff: true` adds the diff to a real apply. A plain success has neither.
-- Files are written by temp file + rename without fsync, so a power cut can lose the whole batch but never half of one file. Set `"durable": true` to fsync every file and its directory first (roughly 10x slower at 100 files, see `bench/`).
+- Files are written with temp files and per-file renames. `"durable": true` enables file sync and attempts to sync parent directories; it does not make multiple renames crash-atomic.
 - The `nearest` hint compares whitespace-collapsed text, scores a fragment of a long line against its best window, prefers the candidate whose neighbouring lines match the anchor's, lists tied lines in `also_at`, and is omitted when the anchor line has under 10 non-space characters (a wrong guess costs more than none).
 
 ## probe defaults
@@ -209,8 +234,11 @@ Measured with real execution on a vite v6.0.0 checkout (batchx 0.3.0 @ 16971ad-d
 
 ## Limits
 
-No file deletion or rename, no regex replacement, no YAML/TOML edits in `apply`. Use your agent's
-tools or a script for those. For AST-aware edits, structured YAML/TOML and an `undo` history,
+Run overlapping writes sequentially or use separate worktrees; pre-write rechecks are not locks.
+Run only trusted `verify` commands: they execute in a shell, outside the path guard, and their
+side effects are not rolled back. Redaction is heuristic; do not use it as a security boundary.
+
+No file deletion or rename, regex replacement, or YAML/TOML edits in `apply`. For AST-aware edits, structured YAML/TOML and an `undo` history,
 look at [patchloom](https://github.com/patchloom/patchloom); batchx is the narrow, guarded text-and-JSON transaction (compared in `bench/`). Status: early, used daily by its author; friction notes live in `TRIAL.md`.
 
 ## Develop

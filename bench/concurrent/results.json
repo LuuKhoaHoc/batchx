@@ -1,0 +1,645 @@
+{
+  "env": {
+    "os": "Linux-7.3.6-11-omarchy-x86_64-with-glibc2.44",
+    "batchx": "batchx 0.3.0",
+    "binary_sha256": "4a06e1fa23e371f5b59b94053b976b5d65f618224ef6df14382334368c9d9872"
+  },
+  "rows": [
+    {
+      "schedule": "sequential",
+      "durable": false,
+      "counts": {
+        "preserved_both": 5
+      },
+      "trials": [
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        }
+      ]
+    },
+    {
+      "schedule": "concurrent",
+      "durable": false,
+      "counts": {
+        "lost_update": 20
+      },
+      "trials": [
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        }
+      ]
+    },
+    {
+      "schedule": "sequential",
+      "durable": true,
+      "counts": {
+        "preserved_both": 5
+      },
+      "trials": [
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        }
+      ]
+    },
+    {
+      "schedule": "concurrent",
+      "durable": true,
+      "counts": {
+        "lost_update": 20
+      },
+      "trials": [
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "lost_update"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "lost_update"
+        }
+      ]
+    }
+  ]
+}

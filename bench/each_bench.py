@@ -30,7 +30,7 @@ def compact(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(',', ':'))
 
 
-def scenario(repo, case, seed):
+def scenario(repo, case, seed, grouped_order=False):
     sid, k, m, kind = case
     original = b.build_spec(repo, k, m, seed, kind)
     files, expected, spec = {}, {}, []
@@ -40,20 +40,29 @@ def scenario(repo, case, seed):
         short = []
         for old, new, count in ops:
             first = old.split('\n')[0]
-            if source.count(first) != 1 or count != 1:
+            if not first or source.find(first) < 0 or source.find(first, source.find(first) + 1) >= 0 or count != 1:
                 raise ValueError(f'not a unique first line: {rel}')
             replacement = new if kind == 'insert' else new.split('\n')[0]
-            if sid == 'X1':
+            if sid in ('X1', 'X3'):
                 replacement = '// removed'
             if sid == 'X2':
                 replacement = f'// removed {i}'
+            if sid in ('X4', 'X5'):
+                replacement = '// ' + hashlib.sha256(rel.encode()).hexdigest()[:32]
             short.append((first, replacement, 1))
+        if sid in ('X3', 'X4'):
+            sparse = f'project_{i}/src/{Path(rel).name}'
+            files[sparse] = files.pop(rel)
+            rel = sparse
         # S and I keep the original oracle, even though the request uses just one line.
         oracle = ops if not sid.startswith('X') else short
         expected[rel] = b.apply_ops(source, oracle).encode()
         if expected[rel] == files[rel] or b.apply_ops(source, short).encode() != expected[rel]:
             raise ValueError(f'wrong edit: {rel}')
         spec.append((rel, short))
+    if grouped_order:
+        # One op per independent file. All competitors receive this same order.
+        spec.sort(key=lambda entry: str(Path(entry[0]).parent))
     return files, expected, spec
 
 
@@ -70,6 +79,25 @@ def each(spec, root):
             groups.setdefault(action, []).append([rel, old])
     body = compact(dict(root=str(root), each=[{key: value, 'at': at} for (key, value), at in groups.items()],
                         verify=[b.VERIFY]))
+    return f"batchx apply <<'EOF'\n{body}\nEOF", body
+
+
+def grouped(spec, root, flat=False):
+    groups = []
+    for rel, ops in spec:
+        path = Path(rel)
+        directory = str(path.parent)
+        for old, new, count in ops:
+            if count != 1:
+                raise ValueError('replace requires a single match')
+            if flat or not groups or groups[-1][0] != directory:
+                groups.append([directory, []])
+            groups[-1][1].append([path.name, old, new])
+    body = compact(dict(root=str(root), replace=groups, verify=[b.VERIFY]))
+    decoded = [(str(Path(d) / name), old, new) for d, rows in json.loads(body)['replace']
+               for name, old, new in rows]
+    if decoded != [(str(Path(rel)), old, new) for rel, ops in spec for old, new, _ in ops]:
+        raise ValueError('grouping changed operation order')
     return f"batchx apply <<'EOF'\n{body}\nEOF", body
 
 
@@ -101,9 +129,11 @@ def load(ctx):
 
 
 def measure(ctx, case, seed):
-    files, expected, spec = scenario(ctx.repo, case, seed)
+    files, expected, spec = scenario(ctx.repo, case, seed, ctx.grouped)
     base = b.make_fixture(ctx.work, files)
     names = ['each', 'batchx-json-compact-after', WARM]
+    if ctx.grouped:
+        names += ['replace', 'singletons']
     if ctx.control:
         names.append('each-control')
     if b.PATCHLOOM:
@@ -140,18 +170,20 @@ def measure(ctx, case, seed):
 
 def hazard(ctx):
     results = {}
-    for problem, target in [('stale', 'missing'), ('ambiguous', 'three'), ('duplicate', 'one')]:
+    for problem, target in [('stale', 'missing'), ('ambiguous', 'three'), ('duplicate', 'one'), ('overlap', 'aa')]:
         files = {'a': b'one\n', 'b': b'three three\n'}
+        if problem == 'overlap':
+            files['b'] = b'aaa\n'
         other = './a' if problem == 'duplicate' else 'b'
         spec = [('a', [('one', 'one\nextra', 1)]), (other, [(target, target + '\nextra', 1)])]
         results[problem] = {}
-        for name in ['each', WARM] + (['tx', 'strict'] if b.PATCHLOOM else []):
+        for name in ['each', WARM] + (['replace'] if ctx.grouped else []) + (['tx', 'strict'] if b.PATCHLOOM else []):
             root = b.make_fixture(ctx.work, files)
             _, rc, out, _ = b.run_approach(name, spec, root, ctx.work)
             changed = sum((root / rel).read_bytes() != initial for rel, initial in files.items())
             results[problem][name] = dict(exit=rc, changed=changed)
-            if name == 'each':
-                kind = 'duplicate_target' if problem == 'duplicate' else 'count_mismatch'
+            if name in ('each', 'replace'):
+                kind = {'duplicate': 'duplicate_target', 'overlap': 'overlapping_matches'}.get(problem, 'count_mismatch')
                 if rc != 2 or changed or json.loads(out)['errors'][0]['kind'] != kind:
                     raise RuntimeError((problem, rc, changed, out[:150]))
             shutil.rmtree(root.parent)
@@ -162,11 +194,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--repo', required=True, type=Path)
     ap.add_argument('--out', required=True, type=Path)
+    ap.add_argument('--grouped', action='store_true', help='X1/X2 and sparse path controls only')
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--quick', action='store_true')
     ap.add_argument('--binary', type=Path, default=b.HERE.parent / 'target/release/batchx')
     ap.add_argument('--control', type=Path, help='optional previous batchx binary supporting below')
     ctx = ap.parse_args()
+    if ctx.grouped and (not ctx.control or not os.environ.get('PATCHLOOM')):
+        ap.error('--grouped requires --control and PATCHLOOM')
     if ctx.control:
         ctx.control = ctx.control.resolve(strict=True)
     ctx.repo = ctx.repo.resolve()
@@ -191,13 +226,24 @@ def main():
     b.GENERATORS['each-control'] = b.GENERATORS['each'] = ('batchx', each)
     b.GENERATORS['tx'] = ('patchloom', lambda spec, root: patchloom(spec, False))
     b.GENERATORS['strict'] = ('patchloom', lambda spec, root: patchloom(spec, True))
+    cases_to_run = CASES
+    if ctx.grouped:
+        cases_to_run = [case for case in CASES if case[0].startswith('X')]
+        cases_to_run += [('X3', 100, 1, 'replace'), ('X4', 100, 1, 'replace'), ('X5', 100, 1, 'replace')]
+        b.GENERATORS['replace'] = ('batchx', grouped)
+        b.GENERATORS['singletons'] = ('batchx', lambda spec, root: grouped(spec, root, True))
+        env['patchloom_sha256'] = hashlib.sha256(Path(b.PATCHLOOM).read_bytes()).hexdigest()
+        env['rayon_threads'] = os.getenv('RAYON_NUM_THREADS', 'default')
     with tempfile.TemporaryDirectory(prefix='bx-each-') as tmp:
         ctx.work = Path(tmp)
         failures = hazard(ctx)
-        cases = [measure(ctx, case, seed) for seed in SEEDS for case in CASES]
+        cases = [measure(ctx, case, seed) for seed in SEEDS for case in cases_to_run]
     env.update(load_start=start, load_end=load(ctx), load_peak=ctx.peak)
     if hashlib.sha256(ctx.binary.read_bytes()).hexdigest() != env['binary_sha256']:
         raise RuntimeError('binary changed during run')
+    if ctx.grouped and (hashlib.sha256(ctx.control.read_bytes()).hexdigest() != env['control_sha256']
+                        or hashlib.sha256(Path(b.PATCHLOOM).read_bytes()).hexdigest() != env['patchloom_sha256']):
+        raise RuntimeError('baseline changed during run')
     ctx.out.mkdir(parents=True, exist_ok=True)
     result = dict(env=env, cases=cases, hazards=failures)
     (ctx.out / 'results.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')

@@ -265,6 +265,220 @@ Run 2: batchx 0.3.0 @ 16971ad-dirty (ed59f28cda18), patchloom 0.37.11, vite @ 81
 
 Reproduce with `PATCHLOOM=/path/to/patchloom uv run --with tiktoken python bench/each_bench.py --repo /path/to/vite --out bench/each`. See [raw measurements](each/results.json) and [repeat](each/repeat.json). This suite does not measure LLM accuracy or latency.
 
+## Grouped replacements
+
+On the two clustered Vite cases, `replace` used 31.8% to 33.6% fewer request tokens and took 30.6% to 38.7% less median wall time than the best of Patchloom `tx` and `strict` for each metric.
+
+X1/X2 share directories, with shared/distinct replacement text respectively. X3/X4 put each file in its own directory, with shared/distinct text. X5 shares directories but uses longer distinct replacement text. `singletons` uses the same `replace` syntax but repeats the directory in every group. On successful fixtures both Patchloom settings use the same literal anchors and verification as batchx; `strict` adds `unique`, `require_change` and `--contain`. All cases edit 100 files. Output is checked against the byte oracle every time.
+
+| run | seed | case | approach | emit tokens | read tokens | median / max ms |
+| --- | ---: | --- | --- | ---: | ---: | ---: |
+| 1 | 20261213 | X1 | each | 2794 | 740 | 43.49 / 51.28 |
+| 1 | 20261213 | X1 | batchx-json-compact-after | 4073 | 740 | 43.44 / 139.46 |
+| 1 | 20261213 | X1 | python-skill (warm kernel) | 4509 | 1657 | 28.22 / 127.33 |
+| 1 | 20261213 | X1 | replace | 2633 | 740 | 46.93 / 52.30 |
+| 1 | 20261213 | X1 | singletons | 3342 | 740 | 46.41 / 177.66 |
+| 1 | 20261213 | X1 | each-control | 2794 | 740 | 44.64 / 52.20 |
+| 1 | 20261213 | X1 | tx | 3968 | 1657 | 69.52 / 91.06 |
+| 1 | 20261213 | X1 | strict | 4870 | 1657 | 73.05 / 79.48 |
+| 1 | 20261213 | X2 | each | 3782 | 740 | 45.37 / 52.23 |
+| 1 | 20261213 | X2 | batchx-json-compact-after | 4273 | 740 | 43.64 / 186.64 |
+| 1 | 20261213 | X2 | python-skill (warm kernel) | 4709 | 1657 | 28.62 / 32.47 |
+| 1 | 20261213 | X2 | replace | 2833 | 740 | 43.51 / 51.85 |
+| 1 | 20261213 | X2 | singletons | 3542 | 740 | 46.18 / 74.14 |
+| 1 | 20261213 | X2 | each-control | 3782 | 740 | 46.28 / 199.12 |
+| 1 | 20261213 | X2 | tx | 4168 | 1657 | 69.94 / 1162.70 |
+| 1 | 20261213 | X2 | strict | 5070 | 1657 | 74.55 / 116.66 |
+| 1 | 20261213 | X3 | each | 2492 | 609 | 50.10 / 193.54 |
+| 1 | 20261213 | X3 | batchx-json-compact-after | 3771 | 609 | 48.37 / 157.59 |
+| 1 | 20261213 | X3 | python-skill (warm kernel) | 4207 | 1355 | 31.00 / 42.82 |
+| 1 | 20261213 | X3 | replace | 3034 | 609 | 48.40 / 65.09 |
+| 1 | 20261213 | X3 | singletons | 3034 | 609 | 47.69 / 193.63 |
+| 1 | 20261213 | X3 | each-control | 2492 | 609 | 48.47 / 308.47 |
+| 1 | 20261213 | X3 | tx | 3666 | 1355 | 78.51 / 113.63 |
+| 1 | 20261213 | X3 | strict | 4568 | 1355 | 80.72 / 470.92 |
+| 1 | 20261213 | X4 | each | 5101 | 609 | 45.24 / 51.03 |
+| 1 | 20261213 | X4 | batchx-json-compact-after | 5592 | 609 | 45.24 / 57.06 |
+| 1 | 20261213 | X4 | python-skill (warm kernel) | 6028 | 1355 | 30.58 / 175.93 |
+| 1 | 20261213 | X4 | replace | 4855 | 609 | 43.31 / 48.00 |
+| 1 | 20261213 | X4 | singletons | 4855 | 609 | 44.57 / 49.35 |
+| 1 | 20261213 | X4 | each-control | 5101 | 609 | 45.77 / 51.46 |
+| 1 | 20261213 | X4 | tx | 5487 | 1355 | 73.64 / 142.38 |
+| 1 | 20261213 | X4 | strict | 6389 | 1355 | 73.72 / 225.87 |
+| 1 | 20261213 | X5 | each | 5403 | 740 | 46.29 / 52.87 |
+| 1 | 20261213 | X5 | batchx-json-compact-after | 5894 | 740 | 43.82 / 230.00 |
+| 1 | 20261213 | X5 | python-skill (warm kernel) | 6330 | 1657 | 28.37 / 42.10 |
+| 1 | 20261213 | X5 | replace | 4454 | 740 | 45.34 / 67.64 |
+| 1 | 20261213 | X5 | singletons | 5163 | 740 | 44.33 / 53.46 |
+| 1 | 20261213 | X5 | each-control | 5403 | 740 | 44.16 / 143.47 |
+| 1 | 20261213 | X5 | tx | 5789 | 1657 | 68.92 / 660.05 |
+| 1 | 20261213 | X5 | strict | 6691 | 1657 | 71.71 / 84.23 |
+| 1 | 20261214 | X1 | each | 2822 | 760 | 46.51 / 92.28 |
+| 1 | 20261214 | X1 | batchx-json-compact-after | 4101 | 760 | 44.04 / 64.52 |
+| 1 | 20261214 | X1 | python-skill (warm kernel) | 4535 | 1648 | 28.96 / 61.55 |
+| 1 | 20261214 | X1 | replace | 2660 | 760 | 46.66 / 73.65 |
+| 1 | 20261214 | X1 | singletons | 3365 | 760 | 45.56 / 82.62 |
+| 1 | 20261214 | X1 | each-control | 2822 | 760 | 45.20 / 292.82 |
+| 1 | 20261214 | X1 | tx | 3996 | 1648 | 72.16 / 1073.72 |
+| 1 | 20261214 | X1 | strict | 4898 | 1648 | 75.48 / 149.98 |
+| 1 | 20261214 | X2 | each | 3812 | 760 | 62.40 / 139.41 |
+| 1 | 20261214 | X2 | batchx-json-compact-after | 4301 | 760 | 55.53 / 458.64 |
+| 1 | 20261214 | X2 | python-skill (warm kernel) | 4735 | 1648 | 34.63 / 62.97 |
+| 1 | 20261214 | X2 | replace | 2860 | 760 | 57.25 / 180.38 |
+| 1 | 20261214 | X2 | singletons | 3565 | 760 | 57.88 / 108.76 |
+| 1 | 20261214 | X2 | each-control | 3812 | 760 | 58.51 / 72.70 |
+| 1 | 20261214 | X2 | tx | 4196 | 1648 | 93.03 / 123.01 |
+| 1 | 20261214 | X2 | strict | 5098 | 1648 | 102.87 / 120.53 |
+| 1 | 20261214 | X3 | each | 2541 | 610 | 44.35 / 64.28 |
+| 1 | 20261214 | X3 | batchx-json-compact-after | 3820 | 610 | 45.59 / 52.08 |
+| 1 | 20261214 | X3 | python-skill (warm kernel) | 4254 | 1368 | 28.82 / 32.38 |
+| 1 | 20261214 | X3 | replace | 3079 | 610 | 45.29 / 50.05 |
+| 1 | 20261214 | X3 | singletons | 3079 | 610 | 43.90 / 50.57 |
+| 1 | 20261214 | X3 | each-control | 2541 | 610 | 44.42 / 48.37 |
+| 1 | 20261214 | X3 | tx | 3715 | 1368 | 72.01 / 608.83 |
+| 1 | 20261214 | X3 | strict | 4617 | 1368 | 73.21 / 112.75 |
+| 1 | 20261214 | X4 | each | 5161 | 610 | 44.44 / 49.51 |
+| 1 | 20261214 | X4 | batchx-json-compact-after | 5650 | 610 | 45.13 / 51.73 |
+| 1 | 20261214 | X4 | python-skill (warm kernel) | 6084 | 1368 | 28.70 / 33.09 |
+| 1 | 20261214 | X4 | replace | 4909 | 610 | 41.75 / 302.06 |
+| 1 | 20261214 | X4 | singletons | 4909 | 610 | 46.83 / 57.41 |
+| 1 | 20261214 | X4 | each-control | 5161 | 610 | 43.52 / 50.99 |
+| 1 | 20261214 | X4 | tx | 5545 | 1368 | 71.55 / 755.41 |
+| 1 | 20261214 | X4 | strict | 6447 | 1368 | 74.00 / 104.95 |
+| 1 | 20261214 | X5 | each | 5442 | 760 | 42.29 / 266.14 |
+| 1 | 20261214 | X5 | batchx-json-compact-after | 5931 | 760 | 44.08 / 172.31 |
+| 1 | 20261214 | X5 | python-skill (warm kernel) | 6365 | 1648 | 27.31 / 304.04 |
+| 1 | 20261214 | X5 | replace | 4490 | 760 | 42.99 / 171.28 |
+| 1 | 20261214 | X5 | singletons | 5195 | 760 | 45.16 / 70.89 |
+| 1 | 20261214 | X5 | each-control | 5442 | 760 | 43.06 / 155.20 |
+| 1 | 20261214 | X5 | tx | 5826 | 1648 | 72.28 / 415.39 |
+| 1 | 20261214 | X5 | strict | 6728 | 1648 | 69.51 / 4500.90 |
+| 2 | 20261213 | X1 | each | 2794 | 740 | 45.68 / 54.80 |
+| 2 | 20261213 | X1 | batchx-json-compact-after | 4073 | 740 | 48.62 / 222.08 |
+| 2 | 20261213 | X1 | python-skill (warm kernel) | 4509 | 1657 | 27.77 / 42.24 |
+| 2 | 20261213 | X1 | replace | 2633 | 740 | 45.72 / 53.26 |
+| 2 | 20261213 | X1 | singletons | 3342 | 740 | 48.65 / 51.72 |
+| 2 | 20261213 | X1 | each-control | 2794 | 740 | 45.05 / 275.14 |
+| 2 | 20261213 | X1 | tx | 3968 | 1657 | 65.87 / 1060.66 |
+| 2 | 20261213 | X1 | strict | 4870 | 1657 | 68.80 / 298.60 |
+| 2 | 20261213 | X2 | each | 3782 | 740 | 43.75 / 47.92 |
+| 2 | 20261213 | X2 | batchx-json-compact-after | 4273 | 740 | 43.29 / 50.02 |
+| 2 | 20261213 | X2 | python-skill (warm kernel) | 4709 | 1657 | 26.76 / 28.98 |
+| 2 | 20261213 | X2 | replace | 2833 | 740 | 43.35 / 47.96 |
+| 2 | 20261213 | X2 | singletons | 3542 | 740 | 42.71 / 56.49 |
+| 2 | 20261213 | X2 | each-control | 3782 | 740 | 42.07 / 49.14 |
+| 2 | 20261213 | X2 | tx | 4168 | 1657 | 65.11 / 68.71 |
+| 2 | 20261213 | X2 | strict | 5070 | 1657 | 66.65 / 76.25 |
+| 2 | 20261213 | X3 | each | 2492 | 609 | 43.54 / 50.69 |
+| 2 | 20261213 | X3 | batchx-json-compact-after | 3771 | 609 | 42.21 / 227.46 |
+| 2 | 20261213 | X3 | python-skill (warm kernel) | 4207 | 1355 | 28.37 / 36.99 |
+| 2 | 20261213 | X3 | replace | 3034 | 609 | 45.06 / 48.42 |
+| 2 | 20261213 | X3 | singletons | 3034 | 609 | 43.94 / 194.74 |
+| 2 | 20261213 | X3 | each-control | 2492 | 609 | 43.61 / 50.49 |
+| 2 | 20261213 | X3 | tx | 3666 | 1355 | 68.32 / 398.40 |
+| 2 | 20261213 | X3 | strict | 4568 | 1355 | 70.29 / 73.49 |
+| 2 | 20261213 | X4 | each | 5101 | 609 | 44.65 / 236.71 |
+| 2 | 20261213 | X4 | batchx-json-compact-after | 5592 | 609 | 44.19 / 128.95 |
+| 2 | 20261213 | X4 | python-skill (warm kernel) | 6028 | 1355 | 28.27 / 30.25 |
+| 2 | 20261213 | X4 | replace | 4855 | 609 | 43.57 / 183.14 |
+| 2 | 20261213 | X4 | singletons | 4855 | 609 | 44.41 / 49.27 |
+| 2 | 20261213 | X4 | each-control | 5101 | 609 | 45.03 / 83.69 |
+| 2 | 20261213 | X4 | tx | 5487 | 1355 | 68.94 / 91.06 |
+| 2 | 20261213 | X4 | strict | 6389 | 1355 | 69.31 / 115.51 |
+| 2 | 20261213 | X5 | each | 5403 | 740 | 43.59 / 48.27 |
+| 2 | 20261213 | X5 | batchx-json-compact-after | 5894 | 740 | 44.33 / 143.63 |
+| 2 | 20261213 | X5 | python-skill (warm kernel) | 6330 | 1657 | 27.18 / 28.60 |
+| 2 | 20261213 | X5 | replace | 4454 | 740 | 44.27 / 48.56 |
+| 2 | 20261213 | X5 | singletons | 5163 | 740 | 42.24 / 44.77 |
+| 2 | 20261213 | X5 | each-control | 5403 | 740 | 42.82 / 47.45 |
+| 2 | 20261213 | X5 | tx | 5789 | 1657 | 65.62 / 616.11 |
+| 2 | 20261213 | X5 | strict | 6691 | 1657 | 66.80 / 70.18 |
+| 2 | 20261214 | X1 | each | 2822 | 760 | 41.71 / 50.49 |
+| 2 | 20261214 | X1 | batchx-json-compact-after | 4101 | 760 | 40.69 / 45.32 |
+| 2 | 20261214 | X1 | python-skill (warm kernel) | 4535 | 1648 | 27.09 / 28.81 |
+| 2 | 20261214 | X1 | replace | 2660 | 760 | 44.26 / 48.03 |
+| 2 | 20261214 | X1 | singletons | 3365 | 760 | 39.52 / 44.50 |
+| 2 | 20261214 | X1 | each-control | 2822 | 760 | 42.33 / 47.85 |
+| 2 | 20261214 | X1 | tx | 3996 | 1648 | 66.73 / 72.37 |
+| 2 | 20261214 | X1 | strict | 4898 | 1648 | 68.22 / 83.73 |
+| 2 | 20261214 | X2 | each | 3812 | 760 | 42.87 / 51.38 |
+| 2 | 20261214 | X2 | batchx-json-compact-after | 4301 | 760 | 41.04 / 51.30 |
+| 2 | 20261214 | X2 | python-skill (warm kernel) | 4735 | 1648 | 26.63 / 33.25 |
+| 2 | 20261214 | X2 | replace | 2860 | 760 | 41.66 / 50.46 |
+| 2 | 20261214 | X2 | singletons | 3565 | 760 | 45.31 / 51.64 |
+| 2 | 20261214 | X2 | each-control | 3812 | 760 | 42.67 / 50.55 |
+| 2 | 20261214 | X2 | tx | 4196 | 1648 | 68.01 / 70.25 |
+| 2 | 20261214 | X2 | strict | 5098 | 1648 | 68.50 / 86.61 |
+| 2 | 20261214 | X3 | each | 2541 | 610 | 41.47 / 47.73 |
+| 2 | 20261214 | X3 | batchx-json-compact-after | 3820 | 610 | 43.77 / 305.84 |
+| 2 | 20261214 | X3 | python-skill (warm kernel) | 4254 | 1368 | 28.32 / 29.24 |
+| 2 | 20261214 | X3 | replace | 3079 | 610 | 43.18 / 54.01 |
+| 2 | 20261214 | X3 | singletons | 3079 | 610 | 42.85 / 298.19 |
+| 2 | 20261214 | X3 | each-control | 2541 | 610 | 44.00 / 145.46 |
+| 2 | 20261214 | X3 | tx | 3715 | 1368 | 71.51 / 80.22 |
+| 2 | 20261214 | X3 | strict | 4617 | 1368 | 71.80 / 75.79 |
+| 2 | 20261214 | X4 | each | 5161 | 610 | 43.36 / 157.79 |
+| 2 | 20261214 | X4 | batchx-json-compact-after | 5650 | 610 | 42.31 / 47.90 |
+| 2 | 20261214 | X4 | python-skill (warm kernel) | 6084 | 1368 | 28.87 / 302.80 |
+| 2 | 20261214 | X4 | replace | 4909 | 610 | 46.13 / 50.71 |
+| 2 | 20261214 | X4 | singletons | 4909 | 610 | 42.98 / 46.94 |
+| 2 | 20261214 | X4 | each-control | 5161 | 610 | 41.54 / 174.23 |
+| 2 | 20261214 | X4 | tx | 5545 | 1368 | 71.15 / 74.31 |
+| 2 | 20261214 | X4 | strict | 6447 | 1368 | 72.03 / 306.42 |
+| 2 | 20261214 | X5 | each | 5442 | 760 | 42.23 / 46.14 |
+| 2 | 20261214 | X5 | batchx-json-compact-after | 5931 | 760 | 40.59 / 45.81 |
+| 2 | 20261214 | X5 | python-skill (warm kernel) | 6365 | 1648 | 26.38 / 28.25 |
+| 2 | 20261214 | X5 | replace | 4490 | 760 | 41.64 / 47.10 |
+| 2 | 20261214 | X5 | singletons | 5195 | 760 | 43.69 / 55.05 |
+| 2 | 20261214 | X5 | each-control | 5442 | 760 | 42.62 / 47.39 |
+| 2 | 20261214 | X5 | tx | 5826 | 1648 | 67.35 / 69.15 |
+| 2 | 20261214 | X5 | strict | 6728 | 1648 | 69.03 / 91.12 |
+
+| injected failure | approach | exit | files left modified |
+| --- | --- | ---: | ---: |
+| stale | each | 2 | 0 |
+| stale | python-skill (warm kernel) | 1 | 0 |
+| stale | replace | 2 | 0 |
+| stale | tx | 0 | 1 |
+| stale | strict | 3 | 0 |
+| ambiguous | each | 2 | 0 |
+| ambiguous | python-skill (warm kernel) | 1 | 0 |
+| ambiguous | replace | 2 | 0 |
+| ambiguous | tx | 0 | 2 |
+| ambiguous | strict | 5 | 0 |
+| duplicate | each | 2 | 0 |
+| duplicate | python-skill (warm kernel) | 0 | 1 |
+| duplicate | replace | 2 | 0 |
+| duplicate | tx | 0 | 1 |
+| duplicate | strict | 0 | 1 |
+| overlap | each | 2 | 0 |
+| overlap | python-skill (warm kernel) | 0 | 2 |
+| overlap | replace | 2 | 0 |
+| overlap | tx | 0 | 2 |
+| overlap | strict | 0 | 2 |
+
+**Not a win:** the warm Python template is faster but can write on duplicate and overlapping targets. X3/X4 have no directory reuse; `each` emits fewer tokens on X3. `replace` is not consistently faster than the regular batchx request on the same fixtures.
+
+Run 1: batchx 0.3.0 @ e688798-dirty (4a06e1fa23e3), patchloom 0.37.11, vite @ 814120f (2231 tracked files), tiktoken o200k_base; 15 timed runs after 2 warmup, median (max in brackets); load 2.68 to 3.83, peak 5.43.
+Run 2: batchx 0.3.0 @ e688798-dirty (4a06e1fa23e3), patchloom 0.37.11, vite @ 814120f (2231 tracked files), tiktoken o200k_base; 15 timed runs after 2 warmup, median (max in brackets); load 2.73 to 1.89, peak 2.75.
+
+Reproduce with `PATCHLOOM=/path/to/patchloom uv run --with tiktoken python bench/each_bench.py --grouped --repo /path/to/vite --control /path/to/previous-batchx --out /path/to/output`. See [run 1](grouped/results.json) and [run 2](grouped/repeat.json). This measures CLI plus verification, not Hermes dispatch, LLM latency, cost or edit accuracy. Concurrent writers are tested separately below.
+
+## Concurrent writers
+
+batchx 0.3.0 (`4a06e1fa23e3`), Linux-7.3.6-11-omarchy-x86_64-with-glibc2.44. Two processes edit different lines in the same file, with separate filler files to widen the write window. Both modes have a sequential control. This is a targeted stress fixture, not a real-world frequency estimate.
+
+| schedule | durable | trials | both edits preserved | conflict reported | lost edit with two successful exits |
+| --- | --- | ---: | ---: | ---: | ---: |
+| sequential | false | 5 | 5 | 0 | 0 |
+| concurrent | false | 20 | 0 | 0 | 20 |
+| sequential | true | 5 | 5 | 0 | 0 |
+| concurrent | true | 20 | 0 | 0 | 20 |
+
+Pre-write rechecks are not locks: two writers can both pass the check before either renames. Serialize `apply` across overlapping files or use isolated worktrees. `durable` is not a concurrency guard. Compare [Pi #11244](https://github.com/earendil-works/pi/issues/11244) and [Cline #15417](https://github.com/cline/cline/issues/15417) for related reports; this fixture tests batchx only.
+
+Run `python3 bench/concurrent_writes.py --binary target/release/batchx`. [Raw results](concurrent/results.json).
+
 ## Rollback after a failed verify (`on_verify_fail`)
 
 A verify command failed after 3 files were edited: batchx `keep` left 3 modified, `revert` left 0 in 1 call; patchloom left 3 modified and needed `undo --apply` (2 calls) to get back, with its backup written into the working tree as 5 untracked files until then. Script: `revert_bench.py`; fixture is 3 files and a verify command that exits 1.
@@ -343,6 +557,8 @@ Right after repair, by task kind (of 15 each):
 
 `wrong but accepted` is an edit the tool applied without complaint that is not what was asked; every approach has them, because a tool cannot know the intent when the model's edit is itself well-formed. Differences of a few trials are inside the intervals.
 
+After the optional range guard change, first-try block results moved from 21/30 to 23/30 for batchx and 27/30 to 24/30 for the unchanged Patchloom control. This run-to-run comparison does not isolate an improvement.
+
 ## Diff-echo probe (tried, not built)
 
 Silent wrong edits are the model's, not the tool's. One idea was to echo the changed lines back after a successful `apply` so the model can see its own mistake. Before building it, each finished trial above was also shown to a model as only the task and the resulting diff, with the question whether the change is exactly right (`llm_eval.py --review`; the tool that made the change does not matter here).
@@ -361,7 +577,7 @@ A gate that fires on 38% of correct edits costs more turns than the silent error
 - **Tokens written, replace edits.** 1 edit: batchx 96 tokens vs 456 (skill template) and 181 (naive script). 100 edits: 7111 vs 7630 and 6896 (+3% vs naive). Marginal cost per extra edit: batchx 71, skill 72, naive 68 tokens, so the saving is fixed boilerplate and the anchor text itself is what is left. A pretty-printed request costs 27% more than compact at 100 edits (8997 vs 7111).
 - **Insert edits.** At 100 insertions `after` writes 4247 tokens vs 5528 for the replace form, 6051 (skill) and 5280 (naive). This scenario favours the feature by construction: it is exactly the case `after` exists for.
 - **Block edits (`from`/`to`).** A 20-line block shrunk to 3 lines (R1, 25 blocks): range writes 2251 tokens vs 5854 naming the whole block, 6256 (skill template), 5869 (naive). Rewritten in place at the same length (R2): 6184 vs 9787, 10189, 9802. The saving is the old block text only; the new text is paid in full, so it shrinks as the rewrite grows. Safety of the shortcut: a `to` that also occurs earlier must not end the range early. With `lines`, the `to` whose span covers that many lines is the one used, and a count that fits none is refused; without `lines`, a `to` that occurs more than once, or a span over 40 lines, is refused (F8, Safety section).
-- **patchloom (patchloom 0.37.11) is the same class of tool.** Tokens written at 1 / 100 edits: patchloom 98 / 7051 (with its fail-closed flags 106 / 7937), batchx 96 / 7111. It also edits JSON/YAML/TOML by selector, markdown by section, code by AST, keeps `.patchloom/` backups for `undo`, and ships an MCP server and a `--contain` sandbox flag; batchx does literal text edits and a read probe only.
+- **patchloom (patchloom 0.37.11) is the same class of tool.** Tokens written at 1 / 100 edits: patchloom 98 / 7051 (with its fail-closed flags 106 / 7937), batchx 96 / 7111. It also edits JSON/YAML/TOML by selector, markdown by section, code by AST, keeps `.patchloom/` backups for `undo`, and ships an MCP server and a `--contain` sandbox flag; batchx covers exact text, JSON Pointer edits and a read probe.
 - **patchloom apply time and output.** 100 files: patchloom 66 ms (backups included) vs batchx 44 ms; 1 file: 7.8 vs 5.2 ms. Its success output is empty by default; with `--json` it is 6002 tokens at 100 files, against 720 for batchx's summary plus verify tail. With default settings a plan whose other anchors are stale applied the good edit, printed nothing and exited 0 (F1): the guard is `require_change`, per op.
 - **Apply time vs a warm Python kernel.** Median ms for 1 / 25 / 100 files: batchx 5.2 / 12.4 / 44, python-skill cold process 29 / 35 / 54, python-skill warm kernel 4.4 / 9.7 / 27. With `durable: true` (fsync per file and directory) batchx takes 10.8 / 157 / 490.
 - **Tokens read back.** After a 100-file apply batchx returns 720 tokens, almost all of it the `git diff --stat` the verify step ran (kept to its last 40 lines, so part of a 100-file stat is cut and marked as omitted), vs 1615 for the skill template. `verify_output: "on_fail"` cuts it to 24, but that is the agent choosing not to read the stat: a Python script that does not print it gets the same, so this is a convenience, not an advantage.
@@ -371,4 +587,4 @@ A gate that fires on 38% of correct edits costs more turns than the silent error
 
 ## Not measured
 
-LLM latency per turn (seconds, it dominates wall time), price per token, model accuracy beyond the 2 model(s) and the 6 task kinds above, any model in the loop on a TypeScript monorepo other than vite, any vendor's real edit tool beyond the modelled semantics, concurrent writers during `apply`, repositories much larger than the vite checkout. One machine; the main suite timings are medians of 15 runs and move with disk and load (fsync-bound rows vary most).
+LLM latency per turn (seconds, it dominates wall time), price per token, model accuracy beyond the 2 model(s) and the 6 task kinds above, any model in the loop on a TypeScript monorepo other than vite, any vendor's real edit tool beyond the modelled semantics, general concurrent-writer behavior beyond the targeted two-process fixture, repositories much larger than the vite checkout. One machine; the main suite timings are medians of 15 runs and move with disk and load (fsync-bound rows vary most).

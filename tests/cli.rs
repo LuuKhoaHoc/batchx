@@ -1023,6 +1023,154 @@ fn schema(which: &str) -> Value {
 }
 
 #[test]
+fn overlapping_literals_abort_the_entire_transaction() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "before");
+    write(d.path(), "b", "start aaa 終終終 end");
+    for op in [
+        json!({"old":"aa", "new":"X"}),
+        json!({"old":"aa", "new":"X", "count":2}),
+        json!({"from":"aa", "to":"end", "new":"X"}),
+        json!({"from":"start", "to":"終終", "lines":1, "new":"X"}),
+    ] {
+        let (code, v) = apply(json!({"root":root(&d), "edits":[
+            {"file":"a", "ops":[{"old":"before", "new":"after"}]},
+            {"file":"b", "ops":[op]}
+        ]}));
+        assert_eq!(code, 2, "{v}");
+        assert_eq!(v["errors"][0]["kind"], "overlapping_matches");
+        assert_eq!(read(d.path(), "a"), "before");
+        assert_eq!(read(d.path(), "b"), "start aaa 終終終 end");
+    }
+}
+
+#[test]
+fn grouped_replace_runs_in_order_preserving_bytes_and_supports_revert() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "src/a", "one\r\n二，\r\n");
+    write(d.path(), "b", "two");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(d.path().join("src/a"), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let mut req = json!({"root":root(&d),"replace":[
+        ["src",[["a","one\n","first\n"]]],
+        [".",[["b","two","900"]]],
+        ["src",[["a","first","新"]]]
+    ],"dry_run":true});
+    let (code, v) = apply(req.clone());
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["files_written"], 0);
+    assert_eq!(read(d.path(), "src/a"), "one\r\n二，\r\n");
+    req["dry_run"] = false.into();
+    req["verify"] = json!(["exit 7"]);
+    req["on_verify_fail"] = "revert".into();
+    let (code, v) = apply(req.clone());
+    assert_eq!(code, 3, "{v}");
+    assert_eq!(v["reverted"], 2);
+    assert_eq!(read(d.path(), "src/a"), "one\r\n二，\r\n");
+    assert_eq!(read(d.path(), "b"), "two");
+    req["verify"] = json!([]);
+    let (code, v) = apply(req);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["files_written"], 2);
+    assert_eq!(read(d.path(), "src/a"), "新\r\n二，\r\n");
+    assert_eq!(read(d.path(), "b"), "900");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            fs::metadata(d.path().join("src/a"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o755
+        );
+    }
+}
+
+#[test]
+fn grouped_replace_rejects_invalid_paths_and_mixed_requests() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "one");
+    let valid = json!([[".", [["a", "one", "two"]]]]);
+    for mut req in [
+        json!({"replace":null}),
+        json!({"replace":[]}),
+        json!({"replace":valid,"each":null}),
+        json!({"replace":valid,"edits":[]}),
+        json!({"replace":valid,"each":[]}),
+        json!({"replace":[[".",[]]]}),
+        json!({"replace":[[".",[["a","one"]]]]}),
+        json!({"replace":[[".",[["a","one","two",1]]]]}),
+        json!({"replace":[[".",[["a","one",null]]]]}),
+        json!({"replace":[[".",[["a","one","two"],["../a","two","bad"]]]]}),
+        json!({"replace":[["/",[["a","one","two"]]]]}),
+        json!({"replace":[["src/..",[["a","one","two"]]]]}),
+        json!({"replace":[[".",[["C:\\a","one","two"]]]]}),
+    ] {
+        req["root"] = root(&d).into();
+        let (code, _, err) = batchx(&["apply"], &req.to_string());
+        assert_eq!(code, 1, "{req}: {err}");
+        assert_eq!(read(d.path(), "a"), "one");
+    }
+}
+
+#[test]
+fn grouped_replace_aborts_on_bad_targets_before_writing() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "one");
+    write(d.path(), "b", "aaa three three");
+    write(d.path(), ".env", "fixture");
+    for (file, old, kind) in [
+        ("a", "one", "duplicate_target"),
+        ("b", "missing", "count_mismatch"),
+        ("b", "three", "count_mismatch"),
+        ("b", "aa", "overlapping_matches"),
+        (".env", "fixture", "blocked_secret_file"),
+        ("new", "one", "file_not_found"),
+    ] {
+        let (code, v) = apply(json!({"root":root(&d),"replace":[
+            [".",[["a","one","one!"]]], [".",[[file,old,"X"]]]
+        ]}));
+        assert_eq!(code, 2, "{v}");
+        assert_eq!(v["errors"][0]["kind"], kind);
+        assert_eq!(v["files_written"], 0);
+        assert_eq!(read(d.path(), "a"), "one");
+        assert_eq!(read(d.path(), "b"), "aaa three three");
+        assert!(!d.path().join("new").exists());
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn grouped_replace_checks_canonical_paths() {
+    use serde_json::json;
+    use std::os::unix::fs::symlink;
+    let d = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "one");
+    write(outside.path(), "b", "one");
+    symlink("a", d.path().join("alias")).unwrap();
+    symlink(outside.path().join("b"), d.path().join("out")).unwrap();
+    for (file, kind) in [("alias", "duplicate_target"), ("out", "outside_root")] {
+        let (code, v) = apply(json!({"root":root(&d),"replace":[
+            [".",[["a","one","one!"],[file,"one","X"]]]
+        ]}));
+        assert_eq!(code, 2, "{v}");
+        assert_eq!(v["errors"][0]["kind"], kind);
+        assert_eq!(read(d.path(), "a"), "one");
+        assert_eq!(read(outside.path(), "b"), "one");
+    }
+}
+
+#[test]
 fn each_shares_one_action_across_distinct_anchors() {
     let d = tempfile::tempdir().unwrap();
     write(d.path(), "a", "one\r\ntwo\r\n");

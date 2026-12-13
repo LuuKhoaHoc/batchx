@@ -82,6 +82,8 @@ struct ApplyRequest {
     edits: Option<Vec<FileEdit>>,
     #[serde(default, deserialize_with = "supplied")]
     each: Option<Vec<SharedEdit>>,
+    #[serde(default, deserialize_with = "supplied")]
+    replace: Option<Vec<ReplacementGroup>>,
     #[serde(default)]
     verify: Vec<String>,
 }
@@ -109,16 +111,56 @@ where
     T::deserialize(d).map(Some)
 }
 
+const MAX_SHARED_BYTES: usize = 32 * 1024 * 1024;
+
+#[derive(Deserialize)]
+struct ReplacementGroup(String, Vec<(String, String, String)>);
+
+fn grouped_replacements(groups: Vec<ReplacementGroup>) -> Result<Vec<FileEdit>> {
+    let mut edits = Vec::new();
+    let mut remaining = MAX_SHARED_BYTES;
+    for ReplacementGroup(dir, rows) in groups {
+        if rows.is_empty() || (dir != "." && !dir.split('/').all(valid_component)) {
+            bail!("`replace` needs a relative directory (or `.`) and at least one row");
+        }
+        for (name, old, new) in rows {
+            if !valid_component(&name) {
+                bail!("`replace` needs a filename without directory components");
+            }
+            remaining = remaining
+                .checked_sub(dir.len() + 1 + name.len() + old.len() + new.len())
+                .context("expanded `replace` payload exceeds 32 MiB")?;
+            edits.push(FileEdit {
+                file: Path::new(&dir).join(name),
+                ops: vec![ReplaceOp {
+                    old: Some(old),
+                    new: Some(new),
+                    count: 1,
+                    ..Default::default()
+                }],
+                create: None,
+            });
+        }
+    }
+    Ok(edits)
+}
+
+fn valid_component(s: &str) -> bool {
+    !matches!(s, "" | "." | "..") && !s.contains(['/', '\\', ':', '\0'])
+}
+
 impl ApplyRequest {
     fn take_edits(&mut self) -> Result<Vec<FileEdit>> {
-        let shared = match (self.edits.take(), self.each.take()) {
-            (Some(edits), None) if !edits.is_empty() => return Ok(edits),
-            (None, Some(groups)) if !groups.is_empty() => groups,
-            _ => bail!("provide exactly one nonempty `edits` or `each` array"),
+        let shared = match (self.edits.take(), self.each.take(), self.replace.take()) {
+            (Some(edits), None, None) if !edits.is_empty() => return Ok(edits),
+            (None, Some(groups), None) if !groups.is_empty() => groups,
+            (None, None, Some(groups)) if !groups.is_empty() => {
+                return grouped_replacements(groups)
+            }
+            _ => bail!("provide exactly one nonempty array: `edits`, `each` or `replace`"),
         };
         let mut edits = Vec::new();
         // Avoid expanding a small shared request into unbounded copies of the payload.
-        const MAX_SHARED_BYTES: usize = 32 * 1024 * 1024;
         let mut remaining = MAX_SHARED_BYTES;
         for group in shared {
             if group.at.is_empty() {
@@ -419,7 +461,7 @@ pub fn run(raw: &str) -> Result<ExitCode> {
         .root
         .canonicalize()
         .with_context(|| format!("root not found: {}", req.root.display()))?;
-    let shared = req.each.is_some();
+    let shared = req.each.is_some() || req.replace.is_some();
     let edits = req.take_edits()?;
     let mut seen = BTreeSet::new();
 
@@ -624,6 +666,33 @@ fn line_of(text: &str, byte_pos: usize) -> usize {
         + 1
 }
 
+// `match_indices` skips the second possible start of `aa` in `aaa`.
+fn literal_positions(
+    text: &str,
+    needle: &str,
+    field: &str,
+    mut cursor: usize,
+) -> Result<Vec<usize>, Box<OpError>> {
+    let mut positions = Vec::new();
+    let step = needle.chars().next().expect("nonempty anchor").len_utf8();
+    while let Some(offset) = text[cursor..].find(needle) {
+        let start = cursor + offset;
+        if let Some(&prev) = positions.last() {
+            if start < prev + needle.len() {
+                return Err(Box::new(OpError {
+                    kind: "overlapping_matches".into(),
+                    matches_at: vec![line_of(text, prev), line_of(text, start)],
+                    hint: Some(format!("`{field}` matches overlap: widen the anchor")),
+                    ..Default::default()
+                }));
+            }
+        }
+        positions.push(start);
+        cursor = start + step;
+    }
+    Ok(positions)
+}
+
 fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
     if let Some(content) = &g.create {
         return Ok(Staged {
@@ -715,7 +784,15 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
         } else {
             (old_raw.clone(), new_raw)
         };
-        let positions: Vec<usize> = cur.match_indices(old.as_str()).map(|(p, _)| p).collect();
+        let positions = match literal_positions(&cur, &old, "old", 0) {
+            Ok(positions) => positions,
+            Err(mut error) => {
+                error.file = g.rel.clone();
+                error.op = Some(i);
+                errs.push(*error);
+                continue;
+            }
+        };
         if positions.len() != op.count {
             let mut e = OpError {
                 op: Some(i),
@@ -817,7 +894,7 @@ fn apply_range(
     };
     let (from, to, new) = (fix(from_raw), fix(to_raw), fix(new_raw));
 
-    let found: Vec<usize> = text.match_indices(from.as_str()).map(|(p, _)| p).collect();
+    let found = literal_positions(text, &from, "from", 0).map_err(|e| *e)?;
     if found.len() != 1 {
         let mut e = OpError {
             kind: "count_mismatch".into(),
@@ -842,8 +919,8 @@ fn apply_range(
     // incrementally so a closer like `}` that occurs thousands of times stays linear.
     let mut ends: Vec<(usize, usize)> = Vec::new();
     let (mut cursor, mut cursor_line) = (start, first);
-    for (off, _) in text[after_from..].match_indices(to.as_str()) {
-        let end = after_from + off + to.len();
+    for off in literal_positions(text, &to, "to", after_from).map_err(|e| *e)? {
+        let end = off + to.len();
         let last_byte = end - 1;
         cursor_line += text.as_bytes()[cursor..last_byte]
             .iter()
