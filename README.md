@@ -9,6 +9,21 @@ agents that already have a shell: no server, API key, or model integration requi
 - **Validate before writing:** a stale or ambiguous anchor aborts the entire edit batch, with locations and repair hints where available.
 - **Verify after writing:** run your checker on `{touched}` and optionally roll back on failure. Or use `dry_run` to inspect the diff before writing.
 
+<!-- why:start -->
+## Why batchx?
+
+Choose batchx for exact edits across many files: it packs the request, checks the whole batch before writing, and points you at the likely line when an anchor has drifted.
+
+| What you need | Batchx | Compared with |
+| --- | --- | --- |
+| [Edit 100 Vite files in shared directories](bench/README.md#grouped-replacements) | **31.8% to 33.6% fewer request tokens** and **30.6% to 38.7% less median CLI time** | Best of Patchloom `tx` and `strict` for each metric |
+| [Reject stale, ambiguous, duplicate or overlapping targets](bench/README.md#grouped-replacements) | **4/4 rejected before writing** | 2/4 Patchloom `strict`; 2/4 warm Python template; 0/4 Patchloom `tx` |
+| [Recover from a typo on the second line of an anchor](bench/README.md#repair-hints-on-a-drifted-anchor) | Original line ranked first in **149/150** trials | 5/150 Patchloom |
+
+Compared with patchloom 0.37.11. Warm Python was faster on the flat 100-file edit; use Patchloom for AST edits or more file formats. Serialize overlapping writes.
+
+<!-- why:end -->
+
 [Quick start](#quick-start) · [Benchmarks and trade-offs](#benchmarks) · [Request examples](#usage) · [Limits](#limits)
 
 ## Install
@@ -189,12 +204,9 @@ Real execution on vite @ 814120f (2231 tracked files). Competitor: patchloom 0.3
 
 | Workload | Measured result |
 | --- | --- |
-| [100 clustered replacements](bench/README.md#grouped-replacements) | On the two clustered Vite cases, `replace` used 31.8% to 33.6% fewer request tokens and took 30.6% to 38.7% less median wall time than the best of Patchloom `tx` and `strict` for each metric. |
 | [Shared suffixes and inserted lines](bench/README.md#shared-edits-each-against-patchloom-tx) | `each` with `below` used 32.4% to 48.2% fewer request tokens and took 32.7% to 43.4% less median wall time on the suffix and line-insertion fixtures. Baseline: the best of Patchloom `tx` and `strict` per metric. |
 | [Flat 100-file apply](bench/README.md#where-batchx-is-not-better-measured) | 44.2 ms batchx vs 27.3 ms warm Python. Patchloom `tx` took 66.1 ms and `strict` 65.6 ms. Flat request size: 7,111 vs 7,051 tokens for `tx`. |
 | [Capped repo probe](bench/README.md#probe-git-status-ls-3-line-windows-3-searches-on-vite) | 25.9 ms and 3,766 output tokens vs 66.8 ms and 3,747 for the cold capped Python script. One batch request for 8 modelled tool calls, not necessarily that many model turns. |
-| [Stale, ambiguous, duplicate, overlapping targets](bench/README.md#grouped-replacements) | Batchx `replace` rejected 4/4 with no files changed; Patchloom `strict` rejected 2/4 and `tx` rejected 0/4 without writing. |
-| [Repair hint: typo on the second line](bench/README.md#repair-hints-on-a-drifted-anchor) | Original line ranked first in 149/150 for batchx. Patchloom: 5/150. |
 | [Failed checker](bench/README.md#rollback-after-a-failed-verify-on_verify_fail) | Batchx `keep` left 3 files changed; `revert` left 0 in 1 call. Patchloom `tx` plus `undo --apply` left 0 in 2 calls. |
 | [One-key JSON edits](bench/README.md#json-edits-by-key) | 287/287 correct, 1,343 diff lines (batchx); 287/287 correct, 1,518 diff lines (Python); 285/287 correct, 1,516 diff lines (Patchloom `doc.set`). |
 

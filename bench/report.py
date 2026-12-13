@@ -416,14 +416,14 @@ def shared_table():
 GROUPED = [run for name in ("results.json", "repeat.json") if (run := _load(HERE / "grouped" / name))]
 
 
+def grouped_spread(field):
+    values = [shared_savings(case, field, "replace")
+              for run in GROUPED for case in run["cases"] if case["id"] in ("X1", "X2")]
+    return f"{min(values):.1f}% to {max(values):.1f}%"
+
+
 def grouped_summary():
-    cases = [case for run in GROUPED for case in run["cases"] if case["id"] in ("X1", "X2")]
-
-    def spread(field):
-        values = [shared_savings(case, field, "replace") for case in cases]
-        return f"{min(values):.1f}% to {max(values):.1f}%"
-
-    return f"On the two clustered Vite cases, `replace` used {spread('emit')} fewer request tokens and took {spread('ms')} less median wall time than the best of Patchloom `tx` and `strict` for each metric."
+    return f"On the two clustered Vite cases, `replace` used {grouped_spread('emit')} fewer request tokens and took {grouped_spread('ms')} less median wall time than the best of Patchloom `tx` and `strict` for each metric."
 
 
 def grouped_table():
@@ -559,6 +559,37 @@ def llm_tables(m: str) -> list[str]:
 # ---------------------------------------------------------------- README block
 
 
+def readme_why() -> str:
+    rows = ["## Why batchx?", "",
+            "Choose batchx for exact edits across many files: it packs the request, checks the whole batch "
+            "before writing, and points you at the likely line when an anchor has drifted.", "",
+            "| What you need | Batchx | Compared with |",
+            "| --- | --- | --- |"]
+    if GROUPED:
+        rows.append("| [Edit 100 Vite files in shared directories](bench/README.md#grouped-replacements) | "
+                    f"**{grouped_spread('emit')} fewer request tokens** and **{grouped_spread('ms')} less median CLI time** | "
+                    "Best of Patchloom `tx` and `strict` for each metric |")
+        hazards = GROUPED[0]["hazards"]
+
+        def stopped(who):
+            count = sum(r[who]["exit"] != 0 and r[who]["changed"] == 0 for r in hazards.values())
+            return f"{count}/{len(hazards)}"
+
+        rows.append("| [Reject stale, ambiguous, duplicate or overlapping targets](bench/README.md#grouped-replacements) | "
+                    f"**{stopped('replace')} rejected before writing** | "
+                    f"{stopped('strict')} Patchloom `strict`; {stopped(WARM)} warm Python template; {stopped('tx')} Patchloom `tx` |")
+    t3 = next(v for k, v in cur["hint"].items() if k.startswith("T3"))
+    candidate = f"Original line ranked first in **{counts(t3, 'batchx')['right']}/{t3['n']}** trials"
+    competitor = f"{t3['patchloom']['right']}/{t3['n']} Patchloom" if "patchloom" in t3 else "Not measured"
+    rows.append("| [Recover from a typo on the second line of an anchor](bench/README.md#repair-hints-on-a-drifted-anchor) | "
+                f"{candidate} | {competitor} |")
+    version = GROUPED[0]["env"]["patchloom"] if GROUPED else env.get("patchloom")
+    rows += ["", (f"Compared with {version}. " if version else "")
+             + "Warm Python was faster on the flat 100-file edit; use Patchloom for AST edits or more file formats. "
+               "Serialize overlapping writes.", ""]
+    return "\n".join(rows) + "\n"
+
+
 def readme_block() -> str:
     s4 = S["S4"]
     probes = [P[name] for name in ("batchx-probe (default caps)", "python-script (caps)")]
@@ -578,8 +609,6 @@ def readme_block() -> str:
     def row(label, result):
         rows.append(f"| {label} | {result} |")
 
-    if GROUPED:
-        row("[100 clustered replacements](bench/README.md#grouped-replacements)", grouped_summary())
     if EACH:
         row("[Shared suffixes and inserted lines](bench/README.md#shared-edits-each-against-patchloom-tx)", shared_summary() + " Baseline: the best of Patchloom `tx` and `strict` per metric.")
     flat = f"{s4[BX]['ms']:.1f} ms batchx vs {s4[WARM]['ms']:.1f} ms warm Python."
@@ -591,17 +620,6 @@ def readme_block() -> str:
     row("[Capped repo probe](bench/README.md#probe-git-status-ls-3-line-windows-3-searches-on-vite)",
         f"{pr['ms']:.1f} ms and {pr['read']:,} output tokens vs {py['ms']:.1f} ms and {py['read']:,} for the cold capped Python script. "
         f"One batch request for {P['native-parallel (uncapped)']['calls']} modelled tool calls, not necessarily that many model turns.")
-    if GROUPED:
-        hazards = GROUPED[0]["hazards"]
-        untouched = lambda who: sum(r[who]["exit"] != 0 and r[who]["changed"] == 0 for r in hazards.values())
-        row("[Stale, ambiguous, duplicate, overlapping targets](bench/README.md#grouped-replacements)",
-            f"Batchx `replace` rejected {untouched('replace')}/{len(hazards)} with no files changed; "
-            f"Patchloom `strict` rejected {untouched('strict')}/{len(hazards)} and `tx` rejected {untouched('tx')}/{len(hazards)} without writing.")
-    t3 = next(v for k, v in cur["hint"].items() if k.startswith("T3"))
-    hint = f"Original line ranked first in {counts(t3, 'batchx')['right']}/{t3['n']} for batchx."
-    if "patchloom" in t3:
-        hint += f" Patchloom: {t3['patchloom']['right']}/{t3['n']}."
-    row("[Repair hint: typo on the second line](bench/README.md#repair-hints-on-a-drifted-anchor)", hint)
     if REV:
         keep, revert = REV["rows"][:2]
         undo = REV["rows"][-1]
@@ -625,18 +643,19 @@ def readme_block() -> str:
     return "\n".join(rows) + "\n"
 
 
-def splice_readme(block: str) -> None:
+def splice_readme() -> None:
     p = ROOT / "README.md"
     text = p.read_text(encoding="utf-8")
-    marked = f"<!-- bench:start -->\n{block}<!-- bench:end -->\n"
-    if "<!-- bench:start -->" in text:
-        text = re.sub(r"<!-- bench:start -->.*?<!-- bench:end -->\n", lambda _: marked, text, flags=re.S)
-    else:
-        text = re.sub(r"## Benchmarks\n.*?(?=## Exit codes\n)", lambda _: marked + "\n", text, flags=re.S)
+    for name, block in (("why", readme_why()), ("bench", readme_block())):
+        start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
+        pattern = re.escape(start) + r".*?" + re.escape(end)
+        text, replaced = re.subn(pattern, lambda _: f"{start}\n{block}{end}", text, flags=re.S)
+        if replaced != 1:
+            raise ValueError(f"README needs exactly one {name} block")
     p.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":
     (HERE / "README.md").write_text(bench_readme(), encoding="utf-8")
-    splice_readme(readme_block())
-    print("wrote bench/README.md and the README benchmarks block")
+    splice_readme()
+    print("wrote bench/README.md and the README comparison blocks")
