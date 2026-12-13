@@ -18,6 +18,7 @@ jobs:
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
           - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest, exe: .exe }
           - { target: x86_64-apple-darwin, os: macos-latest, cross: true }
     runs-on: ${{ matrix.os }}
     steps:
@@ -35,27 +36,28 @@ jobs:
           v=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["packages"][0]["version"])')
           test "v$v" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME != Cargo.toml version v$v"; exit 1; }
 
+      - name: Add Git for Windows utilities for POSIX verify commands
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Add-Content $env:GITHUB_PATH 'C:\Program Files\Git\usr\bin'
       - run: cargo test --locked
         if: ${{ !matrix.cross }}
       - run: cargo build --release --locked --target ${{ matrix.target }}
 
-      - name: Smoke test the built binary
-        if: ${{ !matrix.cross }}
-        shell: bash
-        run: |
-          bin=target/${{ matrix.target }}/release/batchx
-          "$bin" --version | grep -F "${GITHUB_REF_NAME#v}"
-          "$bin" schema apply | python3 -c 'import json,sys; json.load(sys.stdin)'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
       - name: Package
         shell: bash
         run: |
-          name=batchx-${GITHUB_REF_NAME}-${{ matrix.target }}
-          mkdir -p "dist/$name"
-          cp "target/${{ matrix.target }}/release/batchx" LICENSE README.md "dist/$name/"
-          tar -C dist -czf "dist/$name.tar.gz" "$name"
-          (cd dist && (sha256sum "$name.tar.gz" 2>/dev/null || shasum -a 256 "$name.tar.gz") > "$name.tar.gz.sha256")
-          rm -rf "dist/$name"
+          sh scripts/package-release.sh "$GITHUB_REF_NAME" "${{ matrix.target }}" \
+            "target/${{ matrix.target }}/release/batchx${{ matrix.exe }}" dist
+
+      - name: Smoke test the archived binary
+        if: ${{ !matrix.cross }}
+        shell: bash
+        run: python scripts/smoke-release.py "dist/batchx-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz" "${GITHUB_REF_NAME#v}"
       - uses: actions/upload-artifact@v4
         with:
           name: batchx-${{ matrix.target }}

@@ -3,11 +3,10 @@
 Started 2026-12-12. One line per real use that hit friction: date, command, what happened, what
 would have helped. Review after a few weeks to decide what to build next (or to drop the tool).
 
-## Known gaps
+## Usage limits
 
-- No file creation or deletion (use `write_file` / Python).
-- No regex replacements in `apply` (literal anchors only).
-- `probe` has no `files` glob listing beyond `ls` + `search files_only`.
+- `delete` / `rename` require a probe snapshot. Persistent undo is opt-in via `journal: true`.
+- Regex replacement requires an explicit match bound and treats `new` as literal (no capture expansion).
 
 ## Log
 

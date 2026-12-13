@@ -33,11 +33,15 @@ pub fn is_secret_path(path: &Path) -> bool {
         || full.ends_with("/.codex/config.toml")
         || full.contains("/.ssh/")
         || full.contains("/.gnupg/")
+        || full.contains("/batchx/undo-private/")
 }
 
 pub fn is_git_internal(path: &Path) -> bool {
-    path.components()
-        .any(|c| matches!(c, Component::Normal(n) if n == ".git"))
+    path.components().any(|c| match c {
+        Component::Normal(n) if cfg!(windows) => n.eq_ignore_ascii_case(".git"),
+        Component::Normal(n) => n == ".git",
+        _ => false,
+    })
 }
 
 /// Resolve `file` (relative to `root`, or absolute) to a canonical path inside `root`.
@@ -48,6 +52,9 @@ pub fn resolve_in_root(root: &Path, file: &Path) -> Result<PathBuf, &'static str
     } else {
         root.join(file)
     };
+    if invalid_windows_component(&joined) {
+        return Err("invalid_path");
+    }
     let canon = joined.canonicalize().map_err(|_| "file_not_found")?;
     if !canon.starts_with(root) {
         return Err("outside_root");
@@ -69,6 +76,9 @@ pub fn resolve_new_in_root(root: &Path, file: &Path) -> Result<PathBuf, &'static
     {
         return Err("outside_root");
     }
+    if invalid_windows_component(&joined) {
+        return Err("invalid_path");
+    }
     let mut tail = Vec::new();
     let mut anc = joined.as_path();
     while !anc.exists() {
@@ -86,12 +96,26 @@ pub fn resolve_new_in_root(root: &Path, file: &Path) -> Result<PathBuf, &'static
     Ok(tail.into_iter().rev().fold(canon, |p, part| p.join(part)))
 }
 
+// Exclude alternate data streams and Win32 names normalized on open but not by Path.
+fn invalid_windows_component(path: &Path) -> bool {
+    cfg!(windows)
+        && path.components().any(|c| match c {
+            Component::Normal(name) => {
+                let name = name.to_string_lossy();
+                name.contains(':') || name.ends_with(['.', ' '])
+            }
+            _ => false,
+        })
+}
+
 pub fn rel(root: &Path, path: &Path) -> String {
     let r = path
         .strip_prefix(root)
         .unwrap_or(path)
         .display()
         .to_string();
+    #[cfg(windows)]
+    let r = r.replace('\\', "/");
     if r.is_empty() {
         ".".into()
     } else {

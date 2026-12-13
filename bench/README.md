@@ -466,18 +466,25 @@ Reproduce with `PATCHLOOM=/path/to/patchloom uv run --with tiktoken python bench
 
 ## Concurrent writers
 
-batchx 0.3.0 (`4a06e1fa23e3`), Linux-7.3.6-11-omarchy-x86_64-with-glibc2.44. Two processes edit different lines in the same file, with separate filler files to widen the write window. Both modes have a sequential control. This is a targeted stress fixture, not a real-world frequency estimate.
+Two processes edit different lines in the same file, with separate filler files to widen the write window. Both modes have a sequential control. This is a targeted stress fixture, not a real-world frequency estimate.
 
-| schedule | durable | trials | both edits preserved | conflict reported | lost edit with two successful exits |
-| --- | --- | ---: | ---: | ---: | ---: |
-| sequential | false | 5 | 5 | 0 | 0 |
-| concurrent | false | 20 | 0 | 0 | 20 |
-| sequential | true | 5 | 5 | 0 | 0 |
-| concurrent | true | 20 | 0 | 0 | 20 |
+| build | schedule | durable | trials | both edits preserved | conflict reported | lost edit with two successful exits |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| baseline | sequential | false | 5 | 5 | 0 | 0 |
+| baseline | concurrent | false | 20 | 0 | 0 | 20 |
+| baseline | sequential | true | 5 | 5 | 0 | 0 |
+| baseline | concurrent | true | 20 | 0 | 0 | 20 |
+| inode locks | sequential | false | 5 | 5 | 0 | 0 |
+| inode locks | concurrent | false | 20 | 0 | 20 | 0 |
+| inode locks | sequential | true | 5 | 5 | 0 | 0 |
+| inode locks | concurrent | true | 20 | 0 | 20 | 0 |
 
-Pre-write rechecks are not locks: two writers can both pass the check before either renames. Serialize `apply` across overlapping files or use isolated worktrees. `durable` is not a concurrency guard. Compare [Pi #11244](https://github.com/earendil-works/pi/issues/11244) and [Cline #15417](https://github.com/cline/cline/issues/15417) for related reports; this fixture tests batchx only.
+Pre-write rechecks alone let both baseline writers pass before either renames. The locked build rejects contested inodes or changed files instead. `durable` is not a concurrency guard.
 
-Run `python3 bench/concurrent_writes.py --binary target/release/batchx`. [Raw results](concurrent/results.json).
+Run `python3 bench/concurrent_writes.py --binary target/release/batchx --require-safe`.
+
+- [baseline raw results](concurrent/results.json): batchx 0.3.0 (`4a06e1fa23e3`), Linux-7.3.6-11-omarchy-x86_64-with-glibc2.44.
+- [inode locks raw results](concurrent/locked.json): batchx 0.3.0 (`ce878154d97b`), Linux-7.3.6-11-omarchy-x86_64-with-glibc2.44.
 
 ## Rollback after a failed verify (`on_verify_fail`)
 

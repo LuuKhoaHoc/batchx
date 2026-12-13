@@ -53,28 +53,30 @@ fn redact(text: &str) -> String {
 }
 
 pub fn run(a: &Path, b: &Path, context: usize, max_bytes: usize) -> Result<ExitCode> {
+    print!("{}", collect(a, b, context, max_bytes)?);
+    Ok(ExitCode::SUCCESS)
+}
+
+pub fn collect(a: &Path, b: &Path, context: usize, max_bytes: usize) -> Result<String> {
     let missing: Vec<String> = [a, b]
         .iter()
         .filter(|p| !p.is_file())
         .map(|p| p.display().to_string())
         .collect();
     if !missing.is_empty() {
-        eprintln!(
-            "batchx diff-safe: missing file(s): {} (nothing printed)",
+        anyhow::bail!(
+            "diff-safe: missing file(s): {} (nothing printed)",
             missing.join(", ")
         );
-        return Ok(ExitCode::from(1));
     }
     let raw_a = String::from_utf8_lossy(&fs::read(a)?).into_owned();
     let raw_b = String::from_utf8_lossy(&fs::read(b)?).into_owned();
     if raw_a == raw_b {
-        println!("identical");
-        return Ok(ExitCode::SUCCESS);
+        return Ok("identical\n".into());
     }
     let (ra, rb) = (redact(&raw_a), redact(&raw_b));
     if ra == rb {
-        println!("files differ only inside redacted lines");
-        return Ok(ExitCode::SUCCESS);
+        return Ok("files differ only inside redacted lines\n".into());
     }
     let diff = TextDiff::from_lines(&ra, &rb);
     let text = diff
@@ -86,8 +88,7 @@ pub fn run(a: &Path, b: &Path, context: usize, max_bytes: usize) -> Result<ExitC
     if cut {
         out.push_str("\n[diff truncated]\n");
     }
-    print!("{out}");
-    Ok(ExitCode::SUCCESS)
+    Ok(out)
 }
 
 #[cfg(test)]

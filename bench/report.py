@@ -454,24 +454,28 @@ def grouped_table():
 
 
 RACE = _load(HERE / "concurrent" / "results.json")
+LOCKED_RACE = _load(HERE / "concurrent" / "locked.json")
 
 
 def race_table():
-    env = RACE["env"]
     lines = ["## Concurrent writers", "",
-             f"{env['batchx']} (`{env['binary_sha256'][:12]}`), {env['os']}. Two processes edit different lines in the same file, "
-             "with separate filler files to widen the write window. Both modes have a sequential control. This is a targeted stress fixture, not a real-world frequency estimate.", "",
-             "| schedule | durable | trials | both edits preserved | conflict reported | lost edit with two successful exits |",
-             "| --- | --- | ---: | ---: | ---: | ---: |"]
-    for row in RACE["rows"]:
-        counts = row["counts"]
-        lines.append(f"| {row['schedule']} | {str(row['durable']).lower()} | {len(row['trials'])} | "
-                     f"{counts.get('preserved_both', 0)} | {counts.get('reported_conflict', 0)} | {counts.get('lost_update', 0)} |")
-    lines += ["", "Pre-write rechecks are not locks: two writers can both pass the check before either renames. "
-              "Serialize `apply` across overlapping files or use isolated worktrees. `durable` is not a concurrency guard. "
-              "Compare [Pi #11244](https://github.com/earendil-works/pi/issues/11244) and [Cline #15417](https://github.com/cline/cline/issues/15417) for related reports; this fixture tests batchx only.",
-              "", "Run `python3 bench/concurrent_writes.py --binary target/release/batchx`. [Raw results](concurrent/results.json).", ""]
-    return lines
+             "Two processes edit different lines in the same file, with separate filler files to widen the write window. "
+             "Both modes have a sequential control. This is a targeted stress fixture, not a real-world frequency estimate.", "",
+             "| build | schedule | durable | trials | both edits preserved | conflict reported | lost edit with two successful exits |",
+             "| --- | --- | --- | ---: | ---: | ---: | ---: |"]
+    builds = [("baseline", RACE, "results.json"), ("inode locks", LOCKED_RACE, "locked.json")]
+    for label, data, _ in builds:
+        for row in data["rows"]:
+            counts = row["counts"]
+            lines.append(f"| {label} | {row['schedule']} | {str(row['durable']).lower()} | {len(row['trials'])} | "
+                         f"{counts.get('preserved_both', 0)} | {counts.get('reported_conflict', 0)} | {counts.get('lost_update', 0)} |")
+    lines += ["", "Pre-write rechecks alone let both baseline writers pass before either renames. "
+              "The locked build rejects contested inodes or changed files instead. `durable` is not a concurrency guard.", "",
+              "Run `python3 bench/concurrent_writes.py --binary target/release/batchx --require-safe`.", ""]
+    for label, data, filename in builds:
+        env = data["env"]
+        lines.append(f"- [{label} raw results](concurrent/{filename}): {env['batchx']} (`{env['binary_sha256'][:12]}`), {env['os']}.")
+    return lines + [""]
 
 
 REV = _load(HERE / "revert" / "revert_results.json")
@@ -585,8 +589,7 @@ def readme_why() -> str:
                 f"{candidate} | {competitor} |")
     version = GROUPED[0]["env"]["patchloom"] if GROUPED else env.get("patchloom")
     rows += ["", (f"Compared with {version}. " if version else "")
-             + "Warm Python was faster on the flat 100-file edit; use Patchloom for AST edits or more file formats. "
-               "Serialize overlapping writes.", ""]
+             + "Warm Python was faster on the flat 100-file edit; use Patchloom for AST edits or more file formats.", ""]
     return "\n".join(rows) + "\n"
 
 
@@ -632,13 +635,16 @@ def readme_block() -> str:
                     for r in JSN["corpus"]["rows"]]
         row("[One-key JSON edits](bench/README.md#json-edits-by-key)", "; ".join(compared) + ".")
     rows += ["", "**Trade-offs.** Warm Python wins on apply latency in these fixtures. The grouped token win depends on path reuse. "
-             "Patchloom covers more formats, AST edits, an undo history and MCP. "
+             "Patchloom also supports AST-aware edits. "
              "[Model-in-the-loop results](bench/README.md#model-in-the-loop) do not establish an accuracy lead."]
-    if RACE:
-        default = next(row for row in RACE["rows"] if row["schedule"] == "concurrent" and not row["durable"])
-        rows.append("")
-        rows.append(f"**Concurrent writers:** {default['counts'].get('lost_update', 0)}/{len(default['trials'])} stressed default-mode trials lost one edit despite two successful exits. "
-                    "Serialize overlapping `apply` calls. [Reproducer and durable-mode results](bench/README.md#concurrent-writers).")
+    if RACE and LOCKED_RACE:
+        def losses(data):
+            concurrent = [row for row in data["rows"] if row["schedule"] == "concurrent"]
+            return f"{sum(row['counts'].get('lost_update', 0) for row in concurrent)}/{sum(len(row['trials']) for row in concurrent)}"
+
+        rows += ["", f"**Concurrent writers:** silent lost updates in {losses(RACE)} baseline trials and "
+                  f"{losses(LOCKED_RACE)} trials with inode locks (default and durable combined). "
+                  "[Reproducer and results by mode](bench/README.md#concurrent-writers)."]
     rows += ["", "[Method, controls and full tables](bench/README.md) · [Grouped raw data](bench/grouped/) · [Community research](docs/plans/research/261213-1246-agent-batching.md)", ""]
     return "\n".join(rows) + "\n"
 

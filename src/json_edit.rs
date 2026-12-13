@@ -13,7 +13,7 @@ pub struct JsonError {
     pub hint: String,
 }
 
-fn err(kind: &'static str, hint: impl Into<String>) -> JsonError {
+pub(crate) fn err(kind: &'static str, hint: impl Into<String>) -> JsonError {
     JsonError {
         kind,
         hint: hint.into(),
@@ -24,6 +24,21 @@ fn err(kind: &'static str, hint: impl Into<String>) -> JsonError {
 pub enum JsonOp {
     Set { ptr: String, value: Value },
     Delete { ptr: String },
+}
+
+impl JsonOp {
+    pub fn pointer(&self) -> &str {
+        match self {
+            Self::Set { ptr, .. } | Self::Delete { ptr } => ptr,
+        }
+    }
+
+    pub fn value(&self) -> Option<&Value> {
+        match self {
+            Self::Set { value, .. } => Some(value),
+            Self::Delete { .. } => None,
+        }
+    }
 }
 
 const MAX_DEPTH: usize = 256;
@@ -264,17 +279,28 @@ fn parse_document(text: &str) -> Result<Node, JsonError> {
     Ok(node)
 }
 
-fn tokens(ptr: &str) -> Result<Vec<String>, JsonError> {
+pub(crate) fn tokens(ptr: &str) -> Result<Vec<String>, JsonError> {
     if !ptr.starts_with('/') {
         return Err(err(
             "json_bad_pointer",
             "a pointer starts with `/`, like `/compilerOptions/strict`; write `~1` for `/` and `~0` for `~` inside a key",
         ));
     }
-    Ok(ptr[1..]
+    ptr[1..]
         .split('/')
-        .map(|t| t.replace("~1", "/").replace("~0", "~"))
-        .collect())
+        .map(|token| {
+            if token
+                .match_indices('~')
+                .any(|(i, _)| !matches!(token.as_bytes().get(i + 1), Some(b'0' | b'1')))
+            {
+                return Err(err(
+                    "json_bad_pointer",
+                    "use `~1` for `/` and `~0` for `~` inside a key",
+                ));
+            }
+            Ok(token.replace("~1", "/").replace("~0", "~"))
+        })
+        .collect()
 }
 
 fn shown(toks: &[String]) -> String {
@@ -466,7 +492,7 @@ fn render(v: &Value, base: &str, f: &Fmt) -> String {
     out
 }
 
-fn nest(rest: &[String], value: &Value) -> Value {
+pub(crate) fn nest(rest: &[String], value: &Value) -> Value {
     rest.iter().rev().fold(value.clone(), |inner, key| {
         let mut m = serde_json::Map::new();
         m.insert(key.clone(), inner);
@@ -776,6 +802,180 @@ fn model(v: &mut Value, toks: &[String], op: &JsonOp) {
 
 fn strip_bom(s: &str) -> &str {
     s.strip_prefix('\u{feff}').unwrap_or(s)
+}
+
+// Blank comments and trailing commas without changing byte offsets. The span editor then
+// works on strict JSON, while the actual splice uses the original source.
+fn jsonc_view(text: &str) -> Result<String, JsonError> {
+    let b = text.as_bytes();
+    let mut masked = b.to_vec();
+    let mut i = 0;
+    let mut comma = None;
+    let mut previous_can_end_value = false;
+    while i < b.len() {
+        match b[i] {
+            b'"' => {
+                comma = None;
+                i += 1;
+                while i < b.len() && b[i] != b'"' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+            }
+            b'/' if matches!(b.get(i + 1), Some(b'/' | b'*')) => {
+                let start = i;
+                i += 2;
+                if b[start + 1] == b'/' {
+                    while i < b.len() && !matches!(b[i], b'\r' | b'\n') {
+                        i += 1;
+                    }
+                } else {
+                    while i + 1 < b.len() && &b[i..i + 2] != b"*/" {
+                        i += 1;
+                    }
+                    if i + 1 >= b.len() {
+                        return Err(err("json_parse_error", "unterminated JSONC block comment"));
+                    }
+                    i += 2;
+                }
+                for c in &mut masked[start..i] {
+                    if !matches!(*c, b'\r' | b'\n') {
+                        *c = b' ';
+                    }
+                }
+                continue;
+            }
+            b',' => comma = previous_can_end_value.then_some(i),
+            b'}' | b']' => {
+                if let Some(j) = comma.take() {
+                    masked[j] = b' ';
+                }
+            }
+            b' ' | b'\t' | b'\r' | b'\n' => {
+                i += 1;
+                continue;
+            }
+            _ => comma = None,
+        }
+        previous_can_end_value = b
+            .get(i)
+            .is_some_and(|end| !matches!(end, b',' | b':' | b'{' | b'['));
+        i += 1;
+    }
+    Ok(String::from_utf8(masked).expect("masking removes complete UTF-8 comments"))
+}
+
+// Deleting the last item also removes its trailing comma. Keep comment-only lines and
+// blank out only syntax spans; when the existing splice would eat trivia, refuse it.
+fn jsonc_splice(text: &str, masked: &str, edits: Vec<Edit>) -> Result<String, JsonError> {
+    for edit in &edits {
+        let raw = &text[edit.start..edit.end];
+        let clean = &masked[edit.start..edit.end];
+        let would_erase_comment = raw
+            .bytes()
+            .zip(clean.bytes())
+            .any(|(r, m)| r != m && r != b',')
+            || raw
+                .match_indices(['/', '*'])
+                .any(|(i, _)| clean.as_bytes()[i] == b' ');
+        if would_erase_comment {
+            return Err(err(
+                "jsonc_comment_overlap",
+                "pointer edit would remove a comment; use an explicit text or hashline edit",
+            ));
+        }
+        // If a line-wise delete spans a trailing comma it has already removed it. For an
+        // inline final delete the old trailing comma remains valid after the preceding item.
+    }
+    Ok(splice(text, edits))
+}
+
+pub fn apply_jsonc(text: &str, crlf: bool, op: &JsonOp) -> Result<String, JsonError> {
+    let mask = jsonc_view(text)?;
+    let toks = tokens(op.pointer())?;
+    let root = parse_document(&mask)?;
+    let f = Fmt {
+        nl: if crlf { "\r\n" } else { "\n" },
+        unit: detect_unit(text),
+    };
+    let edits = match op {
+        JsonOp::Set { value, .. } => {
+            match resolve(&root, &toks)? {
+                Found::Missing { parent, .. }
+                    if matches!(parent, Node::Object { members, .. } if members.is_empty())
+                        || matches!(parent, Node::Array { items, .. } if items.is_empty()) =>
+                {
+                    let mut edits = set(&mask, &root, &toks, value, &f)?;
+                    let edit = &mut edits[0];
+                    // Insert immediately after the opener rather than replacing an empty
+                    // collection's entire span; its comments belong to the collection.
+                    if text[edit.start..edit.end] != mask[edit.start..edit.end] {
+                        edit.start += 1;
+                        edit.end = edit.start;
+                        edit.text = edit.text[1..edit.text.len() - 1].to_owned();
+                    }
+                    edits
+                }
+                Found::Missing { parent, .. } => {
+                    let mut edits = set(&mask, &root, &toks, value, &f)?;
+                    let edit = &mut edits[0];
+                    let close = parent.end() - 1;
+                    // Append on a new line when there is an inline comment after the old
+                    // last entry, so the comment continues to describe that entry.
+                    if edit.start == edit.end
+                        && text[edit.start..close]
+                            .bytes()
+                            .zip(mask[edit.start..close].bytes())
+                            .any(|(a, b)| a != b && a != b',')
+                    {
+                        if let Some(indent) = starts_own_line(text, close) {
+                            let originally_trailing =
+                                text.as_bytes().get(edit.start..close).is_some_and(|tail| {
+                                    tail.iter()
+                                        .zip(mask.as_bytes()[edit.start..close].iter())
+                                        .take_while(|(raw, clean)| {
+                                            **raw == **clean || **raw == b','
+                                        })
+                                        .any(|(raw, clean)| *raw == b',' && *clean == b' ')
+                                });
+                            if let Some(addition) = edit.text.strip_prefix(&format!(",{}", f.nl)) {
+                                let at = close - indent.len();
+                                let mut extra = vec![Edit {
+                                    start: at,
+                                    end: at,
+                                    text: format!(
+                                        "{addition}{}{nl}",
+                                        if originally_trailing { "," } else { "" },
+                                        nl = f.nl
+                                    ),
+                                }];
+                                if !originally_trailing {
+                                    extra.push(Edit {
+                                        start: edit.start,
+                                        end: edit.end,
+                                        text: ",".into(),
+                                    });
+                                }
+                                edits = extra;
+                            }
+                        }
+                    }
+                    edits
+                }
+                _ => set(&mask, &root, &toks, value, &f)?,
+            }
+        }
+        JsonOp::Delete { .. } => delete(&mask, &root, &toks)?,
+    };
+    let out = jsonc_splice(text, &mask, edits)?;
+    let mut expected: Value = serde_json::from_str(strip_bom(&mask))
+        .map_err(|e| err("json_parse_error", e.to_string()))?;
+    model(&mut expected, &toks, op);
+    let after: Value = serde_json::from_str(strip_bom(&jsonc_view(&out)?))
+        .map_err(|e| err("json_edit_mismatch", e.to_string()))?;
+    if after != expected {
+        return Err(err("json_edit_mismatch", "JSONC edit did not round-trip"));
+    }
+    Ok(out)
 }
 
 pub fn apply(text: &str, crlf: bool, op: &JsonOp) -> Result<String, JsonError> {

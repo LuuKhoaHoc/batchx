@@ -1,14 +1,15 @@
 //! `batchx probe`: answer a whole question set (git state, dir listings, line windows, searches)
 //! in one call, with per-line and total output caps and secret files redacted.
 
-use crate::guard::{head, is_secret_path, looks_binary, rel, resolve_in_root};
+use crate::guard::{head, is_git_internal, is_secret_path, looks_binary, rel, resolve_in_root};
+use crate::{hashline, snapshot};
 use anyhow::{Context, Result};
 use ignore::{overrides::OverrideBuilder, WalkBuilder};
 use regex::RegexBuilder;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::Command;
 
 pub const EXAMPLE: &str = r#"
 {
@@ -46,6 +47,10 @@ struct ProbeRequest {
     reads: Vec<ReadReq>,
     #[serde(default)]
     searches: Vec<SearchReq>,
+    #[serde(default)]
+    files: Vec<FilesReq>,
+    #[serde(default)]
+    hashlines: bool,
 }
 
 #[derive(Deserialize)]
@@ -61,6 +66,17 @@ struct ReadReq {
 enum OneOrMany {
     One(String),
     Many(Vec<String>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FilesReq {
+    glob: OneOrMany,
+    path: Option<PathBuf>,
+    #[serde(default)]
+    hidden: bool,
+    #[serde(default = "d_limit")]
+    limit: usize,
 }
 
 #[derive(Deserialize)]
@@ -127,7 +143,24 @@ impl Out {
     }
 }
 
-pub fn run(raw: &str) -> Result<ExitCode> {
+#[derive(Serialize)]
+pub struct ProbeResult {
+    pub output: String,
+    pub truncated: bool,
+    pub max_total_bytes: usize,
+}
+
+impl ProbeResult {
+    pub fn text(&self) -> String {
+        if self.truncated {
+            format!("{}[truncated: {} byte budget reached; narrow the probe or raise max_total_bytes]\n", self.output, self.max_total_bytes)
+        } else {
+            self.output.clone()
+        }
+    }
+}
+
+pub fn collect(raw: &str) -> Result<ProbeResult> {
     let req: ProbeRequest = serde_json::from_str(raw).context("invalid probe request JSON")?;
     let root = req
         .root
@@ -154,21 +187,21 @@ pub fn run(raw: &str) -> Result<ExitCode> {
     for p in &req.ls {
         ls(&root, p, &mut out);
     }
+    for listing in &req.files {
+        files(&root, listing, &mut out);
+    }
     for r in &req.reads {
-        read(&root, r, &mut out);
+        read(&root, r, req.hashlines, &mut out);
     }
     for s in &req.searches {
         search(&root, s, &mut out);
     }
 
-    print!("{}", out.buf);
-    if out.truncated {
-        println!(
-            "[truncated: {} byte budget reached; narrow the probe or raise max_total_bytes]",
-            out.max_total
-        );
-    }
-    Ok(ExitCode::SUCCESS)
+    Ok(ProbeResult {
+        output: out.buf,
+        truncated: out.truncated,
+        max_total_bytes: out.max_total,
+    })
 }
 
 fn git(root: &Path, args: &[&str], label: &str, out: &mut Out) {
@@ -197,7 +230,8 @@ fn git(root: &Path, args: &[&str], label: &str, out: &mut Out) {
 
 fn ls(root: &Path, p: &Path, out: &mut Out) {
     let dir = match resolve_in_root(root, p) {
-        Ok(d) => d,
+        Ok(d) if !is_git_internal(&d) => d,
+        Ok(_) => return out.line("== ls: blocked_git_internal"),
         Err(kind) => return out.line(&format!("== ls {}: {kind}", p.display())),
     };
     let mut names: Vec<String> = match fs::read_dir(&dir) {
@@ -227,20 +261,26 @@ fn ls(root: &Path, p: &Path, out: &mut Out) {
     }
 }
 
-fn read(root: &Path, r: &ReadReq, out: &mut Out) {
+fn read(root: &Path, r: &ReadReq, hashlines: bool, out: &mut Out) {
     let path = match resolve_in_root(root, &r.file) {
         Ok(p) => p,
         Err(kind) => return out.line(&format!("== read {}: {kind}", r.file.display())),
     };
     let shown = rel(root, &path);
+    if is_git_internal(&path) {
+        return out.line(&format!("== read {shown}: blocked_git_internal"));
+    }
     if path.is_dir() {
         return out.line(&format!("== read {shown}: is a directory (use ls)"));
     }
-    if is_secret_path(&path) {
+    if is_secret_path(&r.file) || is_secret_path(&path) {
         let n = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         return out.line(&format!(
             "== read {shown}: [redacted secret file, exists, {n} bytes]"
         ));
+    }
+    if !path.is_file() {
+        return out.line(&format!("== read {shown}: not a regular file"));
     }
     let bytes = match fs::read(&path) {
         Ok(b) => b,
@@ -250,21 +290,90 @@ fn read(root: &Path, r: &ReadReq, out: &mut Out) {
         return out.line(&format!("== read {shown}: [binary, {} bytes]", bytes.len()));
     }
     let text = String::from_utf8_lossy(&bytes);
+    let tag = match &text {
+        std::borrow::Cow::Borrowed(_) => format!(" if_match={}", snapshot::tag(&bytes)),
+        std::borrow::Cow::Owned(_) => String::new(),
+    };
     let lines: Vec<&str> = text.lines().collect();
     let total = lines.len();
     let start = r.start.unwrap_or(1).max(1);
     if start > total {
         return out.line(&format!(
-            "== read {shown}: start {start} is past the end ({total} lines)"
+            "== read {shown}: start {start} is past the end ({total} lines){tag}"
         ));
     }
     let end = r
         .end
-        .unwrap_or(start + DEFAULT_READ_LINES - 1)
+        .unwrap_or(start.saturating_add(DEFAULT_READ_LINES - 1))
         .clamp(start, total);
-    out.line(&format!("== read {shown}:{start}-{end} (of {total})"));
+    out.line(&format!("== read {shown}:{start}-{end} (of {total}){tag}"));
     for (i, l) in lines.iter().enumerate().take(end).skip(start - 1) {
-        out.line(&format!("{}:{l}", i + 1));
+        if hashlines && !tag.is_empty() {
+            out.line(&format!("{}|{l}", hashline::line_tag(i, l)));
+        } else {
+            out.line(&format!("{}:{l}", i + 1));
+        }
+    }
+}
+
+fn walk(base: &Path, hidden: bool, globs: Option<&OneOrMany>) -> Result<WalkBuilder> {
+    let mut wb = WalkBuilder::new(base);
+    wb.hidden(!hidden)
+        .sort_by_file_name(|a, b| a.cmp(b))
+        .filter_entry(|e| !is_git_internal(e.path()));
+    if let Some(globs) = globs {
+        let list = match globs {
+            OneOrMany::One(g) => std::slice::from_ref(g),
+            OneOrMany::Many(v) => v,
+        };
+        anyhow::ensure!(
+            !list.is_empty() && list.iter().all(|g| !g.trim().is_empty()),
+            "expected nonempty globs"
+        );
+        let mut ob = OverrideBuilder::new(base);
+        for g in list {
+            ob.add(g).with_context(|| format!("bad glob {g:?}"))?;
+        }
+        wb.overrides(ob.build().context("bad glob")?);
+    }
+    Ok(wb)
+}
+
+fn files(root: &Path, f: &FilesReq, out: &mut Out) {
+    let base = match f.path.as_deref().map(|p| resolve_in_root(root, p)) {
+        Some(Ok(p)) => p,
+        Some(Err(kind)) => return out.line(&format!("== files: {kind}")),
+        None => root.to_path_buf(),
+    };
+    if is_git_internal(&base) {
+        return out.line("== files: blocked_git_internal");
+    }
+    if !base.is_dir() {
+        return out.line("== files: path must be a directory");
+    }
+    let wb = match walk(&base, f.hidden, Some(&f.glob)) {
+        Ok(wb) => wb,
+        Err(e) => return out.line(&format!("== files: {e:#}")),
+    };
+    let limit = f.limit.clamp(1, 10000);
+    let files: Vec<_> = wb
+        .build()
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && !is_secret_path(e.path()))
+        .take(limit + 1)
+        .collect();
+    let suffix = if files.len() > limit {
+        " (limit hit)"
+    } else {
+        ""
+    };
+    out.line(&format!(
+        "== files {} -> {} files{suffix}",
+        rel(root, &base),
+        files.len().min(limit)
+    ));
+    for entry in files.iter().take(limit) {
+        out.line(&rel(root, entry.path()));
     }
 }
 
@@ -277,6 +386,9 @@ fn search(root: &Path, s: &SearchReq, out: &mut Out) {
         },
         None => root.to_path_buf(),
     };
+    if is_git_internal(&base) {
+        return out.line(&format!("{label}: blocked_git_internal"));
+    }
     let pat = if s.literal {
         regex::escape(&s.pattern)
     } else {
@@ -295,24 +407,14 @@ fn search(root: &Path, s: &SearchReq, out: &mut Out) {
         Some(OneOrMany::Many(v)) => v.clone(),
     };
 
-    let mut wb = WalkBuilder::new(&base);
-    wb.hidden(!s.hidden)
-        .sort_by_file_name(|a, b| a.cmp(b))
-        .filter_entry(|e| e.file_name() != ".git");
-    if !globs.is_empty() {
-        let mut ob = OverrideBuilder::new(&base);
-        for g in &globs {
-            if let Err(e) = ob.add(g) {
-                return out.line(&format!("{label}: bad glob {g:?}: {e}"));
-            }
-        }
-        match ob.build() {
-            Ok(o) => {
-                wb.overrides(o);
-            }
-            Err(e) => return out.line(&format!("{label}: bad glob: {e}")),
-        }
-    }
+    let wb = match walk(
+        &base,
+        s.hidden,
+        s.glob.as_ref().filter(|_| !globs.is_empty()),
+    ) {
+        Ok(wb) => wb,
+        Err(e) => return out.line(&format!("{label}: {e:#}")),
+    };
 
     let limit = s.limit.max(1);
     let mut body: Vec<String> = Vec::new();
@@ -386,7 +488,10 @@ fn search(root: &Path, s: &SearchReq, out: &mut Out) {
 fn emit_hits(body: &mut Vec<String>, shown: &str, lines: &[&str], hits: &[usize], ctx: usize) {
     let mut windows: Vec<(usize, usize)> = Vec::new();
     for &h in hits {
-        let (lo, hi) = (h.saturating_sub(ctx), (h + ctx).min(lines.len() - 1));
+        let (lo, hi) = (
+            h.saturating_sub(ctx),
+            h.saturating_add(ctx).min(lines.len() - 1),
+        );
         match windows.last_mut() {
             Some(w) if lo <= w.1 + 1 => w.1 = w.1.max(hi),
             _ => windows.push((lo, hi)),

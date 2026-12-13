@@ -59,7 +59,8 @@ def trial(binary, schedule, durable):
             "lost_update" if both_ok else "reported_conflict")
         if not both_ok:
             assert not preserved and any(code == 0 for code, _ in replies)
-            assert all(kinds == ["changed_on_disk"] for code, kinds in replies if code != 0), replies
+            assert all(kinds and set(kinds) <= {"changed_on_disk", "file_busy"}
+                       for code, kinds in replies if code != 0), replies
         return {"exit": [code for code, _ in replies], "errors": [kinds for _, kinds in replies],
                 "final": final.decode(), "outcome": outcome}
 
@@ -69,6 +70,7 @@ def main():
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--trials", type=int, default=20)
     parser.add_argument("--serial-trials", type=int, default=5)
+    parser.add_argument("--require-safe", action="store_true", help="fail if any trial silently loses an edit")
     args = parser.parse_args()
     if args.trials <= 0 or args.serial_trials <= 0:
         parser.error("trial counts must be positive")
@@ -84,7 +86,8 @@ def main():
                 assert counts == {"preserved_both": trials}
             rows.append({"schedule": schedule, "durable": durable, "counts": dict(counts), "trials": outcomes})
     print(json.dumps({"env": env, "rows": rows}, indent=2))
+    return int(args.require_safe and any(row["counts"].get("lost_update", 0) for row in rows))
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

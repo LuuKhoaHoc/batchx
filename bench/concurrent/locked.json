@@ -1,0 +1,725 @@
+{
+  "env": {
+    "os": "Linux-7.3.6-11-omarchy-x86_64-with-glibc2.44",
+    "batchx": "batchx 0.3.0",
+    "binary_sha256": "ce878154d97b74d50704cd275f8214856fa8a8ca00ba1bc55d286507ed9b3881"
+  },
+  "rows": [
+    {
+      "schedule": "sequential",
+      "durable": false,
+      "counts": {
+        "preserved_both": 5
+      },
+      "trials": [
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        }
+      ]
+    },
+    {
+      "schedule": "concurrent",
+      "durable": false,
+      "counts": {
+        "reported_conflict": 20
+      },
+      "trials": [
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        }
+      ]
+    },
+    {
+      "schedule": "sequential",
+      "durable": true,
+      "counts": {
+        "preserved_both": 5
+      },
+      "trials": [
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        },
+        {
+          "exit": [
+            0,
+            0
+          ],
+          "errors": [
+            [],
+            []
+          ],
+          "final": "alpha=1\nbeta=1\n",
+          "outcome": "preserved_both"
+        }
+      ]
+    },
+    {
+      "schedule": "concurrent",
+      "durable": true,
+      "counts": {
+        "reported_conflict": 20
+      },
+      "trials": [
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            2,
+            0
+          ],
+          "errors": [
+            [
+              "file_busy"
+            ],
+            []
+          ],
+          "final": "alpha=0\nbeta=1\n",
+          "outcome": "reported_conflict"
+        },
+        {
+          "exit": [
+            0,
+            2
+          ],
+          "errors": [
+            [],
+            [
+              "file_busy"
+            ]
+          ],
+          "final": "alpha=1\nbeta=0\n",
+          "outcome": "reported_conflict"
+        }
+      ]
+    }
+  ]
+}

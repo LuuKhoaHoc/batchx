@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/LuuKhoaHoc/batchx/actions/workflows/ci.yml/badge.svg)](https://github.com/LuuKhoaHoc/batchx/actions/workflows/ci.yml)
 
-One JSON request to **inspect a workspace or make an exact, multi-file edit**. Built for coding
-agents that already have a shell: no server, API key, or model integration required.
+One JSON request to **inspect a workspace or make an exact, multi-file edit**. Run it as a CLI or
+as an MCP stdio server. No API key or model integration required.
 
 - **Probe once:** gather Git status, directory listings, line windows, and scoped searches with capped output.
 - **Validate before writing:** a stale or ambiguous anchor aborts the entire edit batch, with locations and repair hints where available.
@@ -20,7 +20,7 @@ Choose batchx for exact edits across many files: it packs the request, checks th
 | [Reject stale, ambiguous, duplicate or overlapping targets](bench/README.md#grouped-replacements) | **4/4 rejected before writing** | 2/4 Patchloom `strict`; 2/4 warm Python template; 0/4 Patchloom `tx` |
 | [Recover from a typo on the second line of an anchor](bench/README.md#repair-hints-on-a-drifted-anchor) | Original line ranked first in **149/150** trials | 5/150 Patchloom |
 
-Compared with patchloom 0.37.11. Warm Python was faster on the flat 100-file edit; use Patchloom for AST edits or more file formats. Serialize overlapping writes.
+Compared with patchloom 0.37.11. Warm Python was faster on the flat 100-file edit; use Patchloom for AST edits or more file formats.
 
 <!-- why:end -->
 
@@ -28,16 +28,41 @@ Compared with patchloom 0.37.11. Warm Python was faster on the flat 100-file edi
 
 ## Install
 
-Linux or macOS, Rust 1.88+. Build from the GitHub source:
+Install a prebuilt Linux or macOS binary from a tagged [GitHub Release](https://github.com/LuuKhoaHoc/batchx/releases):
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/LuuKhoaHoc/batchx/main/install.sh
+sh install.sh              # optional argument: vX.Y.Z; BATCHX_BIN_DIR overrides ~/.local/bin
+```
+
+The script checks the release archive's SHA-256 and binary version before installing. On Windows,
+use the `x86_64-pc-windows-msvc` release archive once available; basic editing targets a local
+NTFS workspace on recent Windows. The shell-based `verify` option needs `sh` (e.g. Git for Windows).
+Alternatively, build with Rust 1.88+:
 
 ```bash
 cargo install --git https://github.com/LuuKhoaHoc/batchx --locked
 batchx --version
 ```
 
-If your agent can't find the binary, add `~/.cargo/bin` to its `PATH` or use the full path.
-Windows is not supported. See [GitHub Releases](https://github.com/LuuKhoaHoc/batchx/releases) for
-prebuilt binaries when available.
+If your agent can't find the binary, add the installation directory to `PATH` or use its full path.
+If there is no tagged release yet, use the source install.
+
+### MCP and agent instructions
+
+```json
+{
+  "mcpServers": {
+    "batchx": {"command": "batchx", "args": ["mcp", "--root", "/absolute/path/to/worktree"]}
+  }
+}
+```
+
+The server exposes `probe`, `apply`, and `diff_safe` and takes native JSON arguments. The root is
+fixed at launch, so tool arguments omit `root`. Shell commands in `apply.verify` are rejected by
+default; only use `--allow-verify` for a trusted client/workspace. Keep the client's approvals for
+writes enabled. `batchx init` prints a short Markdown snippet for `AGENTS.md` or `SKILL.md` without
+modifying existing instructions.
 
 ## Quick start
 
@@ -120,7 +145,7 @@ JSON Pointer edits and file creation can share one validated request:
   the file keeps its formatting, key order and line endings, so the diff is one line where
   `json.load`/`json.dump` rewrites the file. Missing parents are created, `/-` appends to an
   array, `"value": null` is a value. Every edit is re-parsed and compared with the same edit on
-  the parsed document before it is accepted. JSON only (no comments, YAML or TOML).
+  the parsed document before it is accepted. The same pointer syntax supports [JSONC, TOML and YAML](#limits).
 - **`create`** writes a new file (parent directories included, mode 0644); it refuses a path that
   exists, escapes `root`, is a secret file or has NUL bytes.
 - **`on_verify_fail: "revert"`** attempts to restore edited files and remove files and directories
@@ -178,6 +203,31 @@ Use `each` instead of `edits` when the same action applies to several known anch
 
 Each group takes one of `new`, `before`, `after`, or `below`. `below` inserts one line with the same indentation as its anchor; copy the whole line, without its newline. Targets must match once, in order per file. A repeated file/anchor pair (even under an alias such as `./src/a.ts`), a missing or ambiguous anchor, or a partial line with `below` aborts before any write. Use `edits` when you need JSON pointers, ranges, new files, or a match count other than one.
 
+`edits`, `each`, and `replace` may appear together. Per-file operations run in that order,
+regardless of JSON key order, and all are checked before any are committed. Each supplied array
+must be nonempty. To guard a file also touched by a compact form, put `if_match` on its `edits`
+entry with an operation; the tag covers the original file, before any operation runs.
+
+### Hashlines, regex, and file lifecycle
+
+- With `"hashlines": true` in `probe`, lines are printed as `N:hash|text`. Use
+  `{"at_hash":"N:hash","new":"replacement"}` or an inclusive `from_hash` / `to_hash` pair
+  with `new`. Copy the file's `if_match`; put non-overlapping hashline ops first, bottom to top.
+  A nonempty replacement keeps the final line terminator; an empty replacement removes the lines.
+- A regex op uses `{"old":"foo[0-9]+","new":"bar","regex":true,"count":2}`. Supply exactly
+  one positive bound: `count` for an exact match count or `max_matches` for `1..=max_matches`.
+  Zero-width matches are refused; `new` is literal, even if it contains `$1`.
+- In `edits`, `{"file":"old.ts","delete":true,"if_match":"…"}` removes a regular file.
+  `{"file":"Old.tsx","rename":"New.tsx","if_match":"…"}` moves it without clobbering an
+  existing destination. Put source content edits in the same rename entry; other files can
+  update imports in the same batch. They can all be tested via `dry_run` first.
+- Set `"journal": true` to receive a `tx_id`. `batchx undo <tx_id>` reverses that transaction
+  only if every path still matches the recorded result (identity, bytes, and mode for existing
+  files). Conflicts leave everything untouched. Journal entries contain original file content,
+  opt-in only, compressed, under `$XDG_STATE_HOME/batchx/undo-private` (default
+  `~/.local/state/batchx/undo-private`, or `%LOCALAPPDATA%` on Windows); 32 entries retained
+  under normal use. Do not enable it for config files containing embedded secrets.
+
 ### Probe
 
 Answer a whole question set in one call:
@@ -190,6 +240,16 @@ batchx probe <<'EOF'
               {"pattern": "format(Money|Date)", "literal": false, "files_only": true}]}
 EOF
 ```
+
+A UTF-8 text read includes `if_match=<16 lowercase hex digits>` in its header. Copy the value as
+`"if_match"` into the file's `edits` entry to require the same bytes at apply time. It hashes the
+whole file (first 16 hex digits of SHA-256), even when the output only shows a few lines. If the
+snapshot no longer matches, `stale_file` aborts the batch before writes. With a matching snapshot,
+a wrong literal still returns `count_mismatch`. Secret and binary files do not receive a tag.
+
+Use `"files": [{"path":"src","glob":"**/*.tsx","limit":20}]` to list paths without reading their
+contents. `batchx probe --format json` returns an object with `output`, `truncated`, and `max_total_bytes`.
+The same output budget and secret-file guards apply.
 
 Diff two configs without printing their secrets:
 
@@ -210,9 +270,9 @@ Real execution on vite @ 814120f (2231 tracked files). Competitor: patchloom 0.3
 | [Failed checker](bench/README.md#rollback-after-a-failed-verify-on_verify_fail) | Batchx `keep` left 3 files changed; `revert` left 0 in 1 call. Patchloom `tx` plus `undo --apply` left 0 in 2 calls. |
 | [One-key JSON edits](bench/README.md#json-edits-by-key) | 287/287 correct, 1,343 diff lines (batchx); 287/287 correct, 1,518 diff lines (Python); 285/287 correct, 1,516 diff lines (Patchloom `doc.set`). |
 
-**Trade-offs.** Warm Python wins on apply latency in these fixtures. The grouped token win depends on path reuse. Patchloom covers more formats, AST edits, an undo history and MCP. [Model-in-the-loop results](bench/README.md#model-in-the-loop) do not establish an accuracy lead.
+**Trade-offs.** Warm Python wins on apply latency in these fixtures. The grouped token win depends on path reuse. Patchloom also supports AST-aware edits. [Model-in-the-loop results](bench/README.md#model-in-the-loop) do not establish an accuracy lead.
 
-**Concurrent writers:** 20/20 stressed default-mode trials lost one edit despite two successful exits. Serialize overlapping `apply` calls. [Reproducer and durable-mode results](bench/README.md#concurrent-writers).
+**Concurrent writers:** silent lost updates in 40/40 baseline trials and 0/40 trials with inode locks (default and durable combined). [Reproducer and results by mode](bench/README.md#concurrent-writers).
 
 [Method, controls and full tables](bench/README.md) · [Grouped raw data](bench/grouped/) · [Community research](docs/plans/research/261213-1246-agent-batching.md)
 
@@ -233,7 +293,7 @@ Real execution on vite @ 814120f (2231 tracked files). Competitor: patchloom 0.3
 - JSON ops: `set`/`delete` take a JSON Pointer; errors are `json_parse_error` (with line and column), `json_bad_pointer`, `json_path_missing`, `json_path_blocked`, `json_duplicate_key` (the pointer hits a key that appears twice; use a text op) and `empty_or_noop`. New objects and arrays are written multi-line with the file's own indent; a new array of short scalars stays on one line. A JSON op and a text op can share one file's `ops`.
 - `create`: `already_exists`, `create_with_ops`, `binary_content`, `duplicate_file`, `parent_not_a_directory`, `outside_root`, `blocked_secret_file`.
 - `verify_output: "on_fail"` returns a verify command's output only when it failed (default `always`).
-- `verify` runs with `sh` in `root`, `pipefail` on, stderr merged, last 40 lines returned; a command is echoed only when it fails. Skipped on `dry_run`.
+- `verify` runs with `sh` in `root`, `pipefail` on, stderr merged, last 40 lines returned; a command is echoed only when it fails. `{touched}` contains the resulting files, not deleted paths or rename sources. Skipped on `dry_run`.
 - `dry_run: true` returns the per-file listing and a unified diff (12 KB cap); `diff: true` adds the diff to a real apply. A plain success has neither.
 - Files are written with temp files and per-file renames. `"durable": true` enables file sync and attempts to sync parent directories; it does not make multiple renames crash-atomic.
 - The `nearest` hint compares whitespace-collapsed text, scores a fragment of a long line against its best window, prefers the candidate whose neighbouring lines match the anchor's, lists tied lines in `also_at`, and is omitted when the anchor line has under 10 non-space characters (a wrong guess costs more than none).
@@ -246,12 +306,20 @@ Real execution on vite @ 814120f (2231 tracked files). Competitor: patchloom 0.3
 
 ## Limits
 
-Run overlapping writes sequentially or use separate worktrees; pre-write rechecks are not locks.
+Overlapping `batchx apply` processes can receive `file_busy` or `changed_on_disk`; re-probe before
+retrying. Locks are advisory and held per inode through verification and rollback. They coordinate
+batchx writers, not external editors, and they do not make the batch crash-atomic. Multiply linked
+files are refused (`hardlinked_file`) because replacing one path would silently split its aliases.
 Run only trusted `verify` commands: they execute in a shell, outside the path guard, and their
 side effects are not rolled back. Redaction is heuristic; do not use it as a security boundary.
 
-No file deletion or rename, regex replacement, or YAML/TOML edits in `apply`. For AST-aware edits, structured YAML/TOML and an `undo` history,
-look at [patchloom](https://github.com/patchloom/patchloom); batchx is the narrow, guarded text-and-JSON transaction (compared in `bench/`). Status: early, used daily by its author; friction notes live in `TRIAL.md`.
+Structured `set` / `delete` ops use JSON Pointer in JSON, JSONC (`.jsonc`, `tsconfig*.json`,
+`jsconfig*.json`), TOML and single-document YAML. Untouched trivia is retained by each format's
+editor. JSONC refuses splices that would swallow comments. TOML cannot represent `null`;
+YAML does not traverse aliases or custom tags. Removal of a TOML/YAML entry can remove its
+attached comments. Use a literal or hashline edit when you need explicit control of trivia.
+
+Batchx is not an AST refactoring engine. See `bench/` for comparisons and `TRIAL.md` for friction notes.
 
 ## Develop
 

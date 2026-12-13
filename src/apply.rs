@@ -1,25 +1,27 @@
 //! `batchx apply`: asserted exact replacements across files, all-or-nothing.
 //!
 //! Phase 1 resolves, reads and applies every op in memory (files in parallel) and collects every
-//! mismatch with a hint. Phase 2 re-checks that no file changed on disk since it was read, stages
-//! temp files beside the targets (mode preserved; fsynced only with `durable`), then renames them
-//! into place. Phase 3 runs the verify commands fail-fast with `{touched}` expanded.
+//! mismatch with a hint. Phase 2 locks source inodes and stages locked temp files. It checks the
+//! original bytes and identity again just before publishing. Phase 3 runs verification and any
+//! rollback with the locks still held.
 //!
 //! Output is one line of compact JSON: the agent pays tokens for every byte it reads back, so a
 //! success is a summary, not a per-file listing (`dry_run` adds the listing and a diff).
 
+use crate::file_lock;
 use crate::guard::{
     cap_bytes, head, is_git_internal, is_secret_path, looks_binary, rel, resolve_in_root,
     resolve_new_in_root, shell_quote,
 };
-use crate::json_edit::{self, JsonOp};
+use crate::json_edit::JsonOp;
+use crate::snapshot;
 use anyhow::{bail, Context, Result};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use similar::TextDiff;
 use std::collections::BTreeSet;
-use std::fs;
-use std::io::Write;
+use std::fs::{self, File, Metadata};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
@@ -86,6 +88,8 @@ struct ApplyRequest {
     replace: Option<Vec<ReplacementGroup>>,
     #[serde(default)]
     verify: Vec<String>,
+    #[serde(default)]
+    journal: bool,
 }
 
 #[derive(Deserialize)]
@@ -116,9 +120,11 @@ const MAX_SHARED_BYTES: usize = 32 * 1024 * 1024;
 #[derive(Deserialize)]
 struct ReplacementGroup(String, Vec<(String, String, String)>);
 
-fn grouped_replacements(groups: Vec<ReplacementGroup>) -> Result<Vec<FileEdit>> {
-    let mut edits = Vec::new();
-    let mut remaining = MAX_SHARED_BYTES;
+fn grouped_replacements(
+    groups: Vec<ReplacementGroup>,
+    edits: &mut Vec<FileEdit>,
+    mut remaining: usize,
+) -> Result<()> {
     for ReplacementGroup(dir, rows) in groups {
         if rows.is_empty() || (dir != "." && !dir.split('/').all(valid_component)) {
             bail!("`replace` needs a relative directory (or `.`) and at least one row");
@@ -135,14 +141,18 @@ fn grouped_replacements(groups: Vec<ReplacementGroup>) -> Result<Vec<FileEdit>> 
                 ops: vec![ReplaceOp {
                     old: Some(old),
                     new: Some(new),
-                    count: 1,
+                    count: Some(1),
                     ..Default::default()
                 }],
                 create: None,
+                delete: false,
+                rename: None,
+                if_match: None,
+                compact: true,
             });
         }
     }
-    Ok(edits)
+    Ok(())
 }
 
 fn valid_component(s: &str) -> bool {
@@ -151,18 +161,19 @@ fn valid_component(s: &str) -> bool {
 
 impl ApplyRequest {
     fn take_edits(&mut self) -> Result<Vec<FileEdit>> {
-        let shared = match (self.edits.take(), self.each.take(), self.replace.take()) {
-            (Some(edits), None, None) if !edits.is_empty() => return Ok(edits),
-            (None, Some(groups), None) if !groups.is_empty() => groups,
-            (None, None, Some(groups)) if !groups.is_empty() => {
-                return grouped_replacements(groups)
-            }
-            _ => bail!("provide exactly one nonempty array: `edits`, `each` or `replace`"),
-        };
-        let mut edits = Vec::new();
+        if self.edits.is_none() && self.each.is_none() && self.replace.is_none() {
+            bail!("provide at least one of `edits`, `each` or `replace`");
+        }
+        if self.edits.as_ref().is_some_and(Vec::is_empty)
+            || self.each.as_ref().is_some_and(Vec::is_empty)
+            || self.replace.as_ref().is_some_and(Vec::is_empty)
+        {
+            bail!("`edits`, `each` and `replace` must be nonempty when supplied");
+        }
+        let mut edits = self.edits.take().unwrap_or_default();
         // Avoid expanding a small shared request into unbounded copies of the payload.
         let mut remaining = MAX_SHARED_BYTES;
-        for group in shared {
+        for group in self.each.take().unwrap_or_default() {
             if group.at.is_empty() {
                 bail!("`each.at` needs at least one [file, anchor] pair");
             }
@@ -198,16 +209,25 @@ impl ApplyRequest {
                     before: group.before.clone(),
                     after,
                     whole_line: group.below.is_some(),
-                    count: 1,
+                    count: Some(1),
                     ..Default::default()
                 };
                 edits.push(FileEdit {
                     file,
                     ops: vec![op],
                     create: None,
+                    delete: false,
+                    rename: None,
+                    if_match: None,
+                    compact: true,
                 });
             }
         }
+        grouped_replacements(
+            self.replace.take().unwrap_or_default(),
+            &mut edits,
+            remaining,
+        )?;
         Ok(edits)
     }
 }
@@ -236,6 +256,14 @@ struct FileEdit {
     ops: Vec<ReplaceOp>,
     /// Full content of a new file; the path must not exist yet. Used instead of `ops`.
     create: Option<String>,
+    #[serde(default)]
+    delete: bool,
+    #[serde(default, deserialize_with = "supplied")]
+    rename: Option<PathBuf>,
+    #[serde(default, deserialize_with = "supplied")]
+    if_match: Option<String>,
+    #[serde(skip)]
+    compact: bool,
 }
 
 /// Anchor form: `old` is the anchor and exactly one of `new` (replace it), `before` (insert ahead
@@ -257,19 +285,20 @@ struct ReplaceOp {
     new: Option<String>,
     before: Option<String>,
     after: Option<String>,
-    #[serde(default = "one")]
-    count: usize,
+    count: Option<usize>,
     from: Option<String>,
     to: Option<String>,
     lines: Option<usize>,
+    at_hash: Option<String>,
+    from_hash: Option<String>,
+    to_hash: Option<String>,
+    #[serde(default)]
+    regex: bool,
+    max_matches: Option<usize>,
     set: Option<String>,
     #[serde(default, deserialize_with = "present")]
     value: Option<serde_json::Value>,
     delete: Option<String>,
-}
-
-fn one() -> usize {
-    1
 }
 
 /// `"value": null` is a real value (set a key to null), not an absent field.
@@ -288,10 +317,78 @@ enum Resolved {
         new: String,
         lines: Option<usize>,
     },
+    Hash {
+        from: String,
+        to: String,
+        new: String,
+    },
+    Regex {
+        pattern: String,
+        replacement: String,
+        count: Option<usize>,
+        max: Option<usize>,
+    },
     Json(JsonOp),
 }
 
 fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
+    let positional = op.at_hash.is_some() || op.from_hash.is_some() || op.to_hash.is_some();
+    if positional || op.regex || op.max_matches.is_some() {
+        if op.before.is_some()
+            || op.after.is_some()
+            || op.from.is_some()
+            || op.to.is_some()
+            || op.lines.is_some()
+            || op.set.is_some()
+            || op.delete.is_some()
+            || op.value.is_some()
+        {
+            return Err(
+                "hashline and regex ops do not accept anchors, insertion or structured fields",
+            );
+        }
+        if positional
+            && !op.regex
+            && op.old.is_none()
+            && op.count.is_none()
+            && op.max_matches.is_none()
+        {
+            return match (&op.at_hash, &op.from_hash, &op.to_hash, &op.new) {
+                (Some(at), None, None, Some(new)) => Ok(Resolved::Hash {
+                    from: at.clone(),
+                    to: at.clone(),
+                    new: new.clone(),
+                }),
+                (None, Some(from), Some(to), Some(new)) => Ok(Resolved::Hash {
+                    from: from.clone(),
+                    to: to.clone(),
+                    new: new.clone(),
+                }),
+                _ => Err("hashline op needs `at_hash` or `from_hash` + `to_hash`, and `new`"),
+            };
+        }
+        if op.regex && !positional {
+            if let (Some(pattern), Some(replacement)) = (&op.old, &op.new) {
+                let count = op.count.filter(|n| *n > 0);
+                let max = op.max_matches.filter(|n| *n > 0);
+                if !pattern.is_empty()
+                    && (count.is_some() ^ max.is_some())
+                    && (op.count.is_some() ^ op.max_matches.is_some())
+                {
+                    return Ok(Resolved::Regex {
+                        pattern: pattern.clone(),
+                        replacement: replacement.clone(),
+                        count,
+                        max,
+                    });
+                }
+            }
+            return Err(
+                "regex needs `old`, `new`, and exactly one positive `count` or `max_matches`",
+            );
+        }
+        return Err("incompatible hashline or regex fields");
+    }
     if op.set.is_some() || op.delete.is_some() || op.value.is_some() {
         if op.old.is_some()
             || op.new.is_some()
@@ -300,7 +397,7 @@ fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
             || op.from.is_some()
             || op.to.is_some()
             || op.lines.is_some()
-            || op.count != 1
+            || op.count.unwrap_or(1) != 1
         {
             return Err("a JSON op uses only `set` + `value`, or only `delete`");
         }
@@ -314,7 +411,11 @@ fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
         };
     }
     if op.from.is_some() || op.to.is_some() {
-        if op.old.is_some() || op.before.is_some() || op.after.is_some() || op.count != 1 {
+        if op.old.is_some()
+            || op.before.is_some()
+            || op.after.is_some()
+            || op.count.unwrap_or(1) != 1
+        {
             return Err("a range op uses only `from`, `to`, `new` and `lines`");
         }
         return match (&op.from, &op.to, &op.new, op.lines) {
@@ -398,6 +499,8 @@ struct FileReport {
     crlf: bool,
     #[serde(skip_serializing_if = "is_false")]
     created: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    deleted: bool,
 }
 
 #[derive(Serialize)]
@@ -416,17 +519,33 @@ struct Group {
     ops: Vec<ReplaceOp>,
     /// Content of a file to create (then `ops` is empty).
     create: Option<String>,
+    if_match: Option<String>,
+    delete: bool,
+    rename: Option<PathBuf>,
+}
+
+struct Source {
+    file: File,
+    metadata: Metadata,
+    identity: (u64, u64),
 }
 
 struct Staged {
     path: PathBuf,
     rel: String,
     original: Vec<u8>,
-    updated: String,
+    updated: Option<String>,
+    mode: Option<fs::Permissions>,
     replacements: usize,
     crlf: bool,
-    /// A new file: `original` is empty and undoing it means deleting the file.
-    created: bool,
+    /// `None` means the file is new; undoing it means deleting it.
+    source: Option<Source>,
+}
+
+impl Staged {
+    fn created(&self) -> bool {
+        self.source.is_none()
+    }
 }
 
 fn file_error(file: &str, kind: &str, hint: Option<String>) -> OpError {
@@ -438,38 +557,72 @@ fn file_error(file: &str, kind: &str, hint: Option<String>) -> OpError {
     }
 }
 
-fn print_json(mut v: serde_json::Value) -> Result<()> {
+fn print_json(out: &mut dyn Write, mut v: serde_json::Value) -> Result<()> {
     if let Some(obj) = v.as_object_mut() {
         obj.retain(|_, val| !val.is_null());
     }
-    println!("{}", serde_json::to_string(&v)?);
+    serde_json::to_writer(&mut *out, &v)?;
+    writeln!(out)?;
     Ok(())
 }
 
-fn abort(errors: Vec<OpError>) -> Result<ExitCode> {
-    print_json(serde_json::json!({
-        "status": "aborted",
-        "files_written": 0,
-        "errors": errors,
-    }))?;
+fn abort(out: &mut dyn Write, errors: Vec<OpError>) -> Result<ExitCode> {
+    print_json(
+        out,
+        serde_json::json!({
+            "status": "aborted",
+            "files_written": 0,
+            "errors": errors,
+        }),
+    )?;
     Ok(ExitCode::from(2))
 }
 
-pub fn run(raw: &str) -> Result<ExitCode> {
+pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
     let mut req: ApplyRequest = serde_json::from_str(raw).context("invalid apply request JSON")?;
     let root = req
         .root
         .canonicalize()
         .with_context(|| format!("root not found: {}", req.root.display()))?;
-    let shared = req.each.is_some() || req.replace.is_some();
     let edits = req.take_edits()?;
     let mut seen = BTreeSet::new();
 
     // Resolve and group by canonical path so two entries for one file apply in order to one buffer.
     let mut errors: Vec<OpError> = Vec::new();
     let mut groups: Vec<Group> = Vec::new();
+    let mut reserved = BTreeSet::new();
     for e in edits {
         let shown = e.file.display().to_string();
+        if e.if_match
+            .as_deref()
+            .is_some_and(|tag| !snapshot::valid(tag))
+        {
+            errors.push(file_error(
+                &shown,
+                "invalid_if_match",
+                Some("copy all 16 lowercase hex digits from probe".into()),
+            ));
+            continue;
+        }
+        let lifecycle = e.delete || e.rename.is_some();
+        if lifecycle
+            && (e.create.is_some() || (e.delete && (e.rename.is_some() || !e.ops.is_empty())))
+        {
+            errors.push(file_error(
+                &shown,
+                "bad_lifecycle",
+                Some("delete is a standalone file action; rename can also include ops".into()),
+            ));
+            continue;
+        }
+        if lifecycle && e.if_match.is_none() {
+            errors.push(file_error(
+                &shown,
+                "lifecycle_requires_snapshot",
+                Some("copy if_match from probe before deleting or renaming a file".into()),
+            ));
+            continue;
+        }
         let resolved = if e.create.is_some() {
             resolve_new_in_root(&root, &e.file)
         } else {
@@ -477,12 +630,16 @@ pub fn run(raw: &str) -> Result<ExitCode> {
         };
         let path = match resolved {
             Ok(p) => p,
+            Err("file_not_found") if e.if_match.is_some() && e.create.is_none() => {
+                errors.push(stale_file(&shown));
+                continue;
+            }
             Err(kind) => {
                 errors.push(file_error(&shown, kind, None));
                 continue;
             }
         };
-        if is_secret_path(&path) {
+        if is_secret_path(&e.file) || is_secret_path(&path) {
             errors.push(file_error(
                 &shown,
                 "blocked_secret_file",
@@ -490,15 +647,81 @@ pub fn run(raw: &str) -> Result<ExitCode> {
             ));
             continue;
         }
-        if is_git_internal(&path) {
+        if is_git_internal(&e.file) || is_git_internal(&path) {
             errors.push(file_error(&shown, "blocked_git_internal", None));
             continue;
+        }
+        if reserved.contains(&path) {
+            errors.push(file_error(
+                &shown,
+                "duplicate_file",
+                Some("a lifecycle path cannot appear in another entry".into()),
+            ));
+            continue;
+        }
+        if lifecycle {
+            let direct = if e.file.is_absolute() {
+                e.file.clone()
+            } else {
+                root.join(&e.file)
+            };
+            if !fs::symlink_metadata(direct).is_ok_and(|m| m.is_file()) {
+                errors.push(file_error(
+                    &shown,
+                    "not_a_file",
+                    Some("delete and rename require a regular file, not a symlink".into()),
+                ));
+                continue;
+            }
+        }
+        let rename = if let Some(target) = &e.rename {
+            let target_result = resolve_new_in_root(&root, target).and_then(|dest| {
+                if is_secret_path(target) || is_secret_path(&dest) {
+                    return Err("blocked_secret_file");
+                }
+                if is_git_internal(target) || is_git_internal(&dest) {
+                    return Err("blocked_git_internal");
+                }
+                if !path_still_new(&root, &dest) {
+                    return Err("already_exists");
+                }
+                if reserved.contains(&dest) || groups.iter().any(|g| g.path == dest) {
+                    return Err("duplicate_file");
+                }
+                Ok(dest)
+            });
+            match target_result {
+                Ok(dest) => Some(dest),
+                Err(kind) => {
+                    errors.push(file_error(&target.display().to_string(), kind, None));
+                    continue;
+                }
+            }
+        } else {
+            None
+        };
+        if lifecycle {
+            if groups.iter().any(|g| g.path == path) {
+                errors.push(file_error(
+                    &shown,
+                    "duplicate_file",
+                    Some("put rename and its source edits in the same entry".into()),
+                ));
+                continue;
+            }
+            reserved.insert(path.clone());
+            reserved.extend(rename.iter().cloned());
         }
         if let Some(content) = &e.create {
             let problem = if !e.ops.is_empty() {
                 Some((
                     "create_with_ops",
                     "`create` and `ops` cannot share one entry",
+                ))
+            } else if e.if_match.is_some() {
+                Some((
+                    "create_with_if_match",
+                    "`if_match` only applies to existing files",
                 ))
             } else if path.exists() {
                 Some((
@@ -519,23 +742,30 @@ pub fn run(raw: &str) -> Result<ExitCode> {
                     path,
                     ops: Vec::new(),
                     create: Some(content.clone()),
+                    if_match: None,
+                    delete: false,
+                    rename: None,
                 }),
             }
             continue;
         }
         if !path.is_file() {
-            errors.push(file_error(&shown, "not_a_file", None));
+            errors.push(if e.if_match.is_some() {
+                stale_file(&shown)
+            } else {
+                file_error(&shown, "not_a_file", None)
+            });
             continue;
         }
-        if e.ops.is_empty() {
+        if e.ops.is_empty() && !lifecycle {
             errors.push(file_error(&shown, "no_ops", None));
             continue;
         }
-        if shared {
+        if e.compact {
             let anchor = e.ops[0]
                 .old
-                .as_deref()
-                .unwrap_or_default()
+                .as_ref()
+                .expect("compact edits are literal")
                 .replace("\r\n", "\n");
             if !seen.insert((path.clone(), anchor)) {
                 errors.push(file_error(&shown, "duplicate_target", None));
@@ -543,26 +773,57 @@ pub fn run(raw: &str) -> Result<ExitCode> {
             }
         }
         match groups.iter_mut().find(|g| g.path == path) {
-            Some(g) => g.ops.extend(e.ops),
+            Some(g) => {
+                if let Some(tag) = e.if_match {
+                    if g.if_match.as_ref().is_some_and(|prior| prior != &tag) {
+                        errors.push(file_error(
+                            &shown,
+                            "conflicting_if_match",
+                            Some("use one snapshot per file".into()),
+                        ));
+                        continue;
+                    }
+                    g.if_match = Some(tag);
+                }
+                g.ops.extend(e.ops);
+            }
             None => groups.push(Group {
                 rel: rel(&root, &path),
                 path,
                 ops: e.ops,
                 create: None,
+                if_match: e.if_match,
+                delete: e.delete,
+                rename,
             }),
         }
     }
 
     let results: Vec<Result<Staged, Vec<OpError>>> = groups.par_iter().map(stage).collect();
     let mut staged = Vec::new();
-    for r in results {
+    for (g, r) in groups.iter().zip(results) {
         match r {
-            Ok(s) => staged.push(s),
+            Ok(mut s) => {
+                if let Some(dest) = &g.rename {
+                    staged.push(Staged {
+                        path: dest.clone(),
+                        rel: rel(&root, dest),
+                        original: Vec::new(),
+                        updated: s.updated.take(),
+                        replacements: s.replacements,
+                        crlf: s.crlf,
+                        source: None,
+                        mode: s.source.as_ref().map(|src| src.metadata.permissions()),
+                    });
+                    s.replacements = 0;
+                }
+                staged.push(s);
+            }
             Err(mut e) => errors.append(&mut e),
         }
     }
     if !errors.is_empty() {
-        return abort(errors);
+        return abort(out, errors);
     }
 
     let replacements: usize = staged.iter().map(|s| s.replacements).sum();
@@ -574,50 +835,81 @@ pub fn run(raw: &str) -> Result<ExitCode> {
                 file: s.rel.clone(),
                 replacements: s.replacements,
                 crlf: s.crlf,
-                created: s.created,
+                created: s.created(),
+                deleted: s.updated.is_none(),
             })
             .collect();
-        print_json(serde_json::json!({
-            "status": "dry_run_ok",
-            "files_written": 0,
-            "replacements": replacements,
-            "files": files,
-            "diff": render_diffs(&staged),
-        }))?;
+        print_json(
+            out,
+            serde_json::json!({
+                "status": "dry_run_ok",
+                "files_written": 0,
+                "replacements": replacements,
+                "files": files,
+                "diff": render_diffs(&staged),
+            }),
+        )?;
         return Ok(ExitCode::SUCCESS);
     }
 
-    let created_dirs = match write_all(&staged, req.durable) {
-        Ok(dirs) => dirs,
-        Err(WriteFail::Changed(errs)) => return abort(errs),
-        Err(WriteFail::Io {
-            written,
-            created_dirs,
-            error,
-        }) => {
-            // Some renames may already have landed: put those files back so the tree stays whole.
-            let landed: Vec<&Staged> = staged.iter().filter(|s| written.contains(&s.rel)).collect();
-            let back = revert(&landed, &created_dirs);
-            print_json(serde_json::json!({
-                "status": "write_failed",
-                "files_written": back.kept.len(),
-                "rolled_back": back.restored,
-                "not_reverted": (!back.kept.is_empty()).then_some(back.kept),
-                "error": error,
-            }))?;
+    let pending = req
+        .journal
+        .then(|| {
+            crate::journal::Pending::new(
+                staged.iter().map(|s| s.original.len()).sum(),
+                staged.iter().map(|s| s.path.clone()),
+            )
+        })
+        .transpose()?;
+    let written = match write_all(&root, &staged, req.durable) {
+        Ok(written) => written,
+        Err(WriteFail::Changed(errs)) => return abort(out, errs),
+        Err(WriteFail::Io { written, error }) => {
+            let back = revert(&root, &staged, &written);
+            print_json(
+                out,
+                serde_json::json!({
+                    "status": "write_failed",
+                    "files_written": back.kept.len(),
+                    "rolled_back": back.restored,
+                    "not_reverted": (!back.kept.is_empty()).then_some(back.kept),
+                    "error": error,
+                }),
+            )?;
             return Ok(ExitCode::from(1));
         }
     };
 
+    let tx_id = match pending
+        .map(|pending| save_record(pending, &root, &staged, &written, req.durable))
+        .transpose()
+    {
+        Ok(id) => id,
+        Err(error) => {
+            let back = revert(&root, &staged, &written);
+            print_json(
+                out,
+                serde_json::json!({"status":"journal_failed", "error": error.to_string(),
+                "files_written":back.kept.len(), "rolled_back":back.restored, "not_reverted":back.kept}),
+            )?;
+            return Ok(ExitCode::from(1));
+        }
+    };
     let touched = staged
         .iter()
+        .filter(|s| s.updated.is_some())
         .map(|s| shell_quote(&s.rel))
         .collect::<Vec<_>>()
         .join(" ");
     let mut verify = Vec::new();
     let mut failed = false;
     for tpl in &req.verify {
-        let mut report = run_verify(&root, &tpl.replace("{touched}", &touched))?;
+        let command = tpl.replace("{touched}", &touched);
+        let mut report = run_verify(&root, &command).unwrap_or_else(|e| VerifyReport {
+            cmd: Some(command),
+            exit: None,
+            tail: e.to_string(),
+        });
         failed = report.exit != Some(0);
         if !failed && req.verify_output == VerifyOutput::OnFail {
             report.tail.clear();
@@ -628,29 +920,209 @@ pub fn run(raw: &str) -> Result<ExitCode> {
         }
     }
 
-    let reverted = (failed && req.on_verify_fail == OnVerifyFail::Revert).then(|| {
-        let all: Vec<&Staged> = staged.iter().collect();
-        revert(&all, &created_dirs)
+    let reverted = (failed && req.on_verify_fail == OnVerifyFail::Revert)
+        .then(|| revert(&root, &staged, &written));
+    let tx_id = tx_id.filter(|id| {
+        if reverted.as_ref().is_some_and(|r| r.kept.is_empty()) {
+            if let Err(e) = crate::journal::Loaded::open(id).and_then(|record| record.remove()) {
+                eprintln!("batchx: could not clear reverted transaction: {e:#}");
+            }
+            false
+        } else {
+            true
+        }
     });
-    let created = staged.iter().filter(|s| s.created).count();
-    print_json(serde_json::json!({
-        "status": if failed { "verify_failed" } else { "applied" },
-        "files_written": reverted.as_ref().map_or(staged.len(), |r| r.kept.len()),
-        "created": (created > 0 && reverted.is_none()).then_some(created),
-        "replacements": replacements,
-        "reverted": reverted.as_ref().map(|r| r.restored),
-        "not_reverted": reverted
-            .as_ref()
-            .filter(|r| !r.kept.is_empty())
-            .map(|r| r.kept.clone()),
-        "verify": verify,
-        "diff": req.diff.then(|| render_diffs(&staged)),
-    }))?;
+    let created = staged.iter().filter(|s| s.created()).count();
+    let deleted = staged.iter().filter(|s| s.updated.is_none()).count();
+    print_json(
+        out,
+        serde_json::json!({
+            "status": if failed { "verify_failed" } else { "applied" },
+            "files_written": reverted.as_ref().map_or(staged.len(), |r| r.kept.len()),
+            "created": (created > 0 && reverted.is_none()).then_some(created),
+            "deleted": (deleted > 0 && reverted.is_none()).then_some(deleted),
+            "tx_id": tx_id,
+            "replacements": replacements,
+            "reverted": reverted.as_ref().map(|r| r.restored),
+            "not_reverted": reverted
+                .as_ref()
+                .filter(|r| !r.kept.is_empty())
+                .map(|r| r.kept.clone()),
+            "verify": verify,
+            "diff": req.diff.then(|| render_diffs(&staged)),
+        }),
+    )?;
     Ok(if failed {
         ExitCode::from(3)
     } else {
         ExitCode::SUCCESS
     })
+}
+
+fn save_record(
+    pending: crate::journal::Pending,
+    root: &Path,
+    staged: &[Staged],
+    written: &Written,
+    durable: bool,
+) -> Result<String> {
+    use crate::journal::{Entry, Fingerprint, Record};
+    let entries = staged
+        .iter()
+        .zip(&written.files)
+        .map(|(s, out)| -> Result<_> {
+            Ok(Entry {
+                path: s.path.strip_prefix(root)?.to_path_buf(),
+                before: s
+                    .source
+                    .as_ref()
+                    .map(|_| String::from_utf8(s.original.clone()))
+                    .transpose()?,
+                mode: s.source.as_ref().map(|s| crate::journal::mode(&s.metadata)),
+                after: out
+                    .as_ref()
+                    .map(|f| {
+                        Fingerprint::new(
+                            f,
+                            &f.metadata()?,
+                            s.updated.as_deref().expect("written file").as_bytes(),
+                        )
+                    })
+                    .transpose()?,
+            })
+        })
+        .collect::<Result<_>>()?;
+    let created_dirs = written
+        .created_dirs
+        .iter()
+        .map(|p| p.strip_prefix(root).map(Path::to_path_buf))
+        .collect::<std::result::Result<_, _>>()?;
+    pending.save(
+        &Record {
+            root: root.to_owned(),
+            entries,
+            created_dirs,
+        },
+        durable,
+    )
+}
+
+pub fn undo(id: &str, out: &mut dyn Write) -> Result<ExitCode> {
+    use crate::journal::{Fingerprint, Loaded};
+    let loaded = Loaded::open(id)?;
+    let record = &loaded.record;
+    let root = &record.root;
+    anyhow::ensure!(
+        root.is_absolute() && root.canonicalize()? == *root && root.is_dir(),
+        "journal root moved"
+    );
+    let mut staged = Vec::new();
+    let mut conflicts = Vec::new();
+    let mut seen = BTreeSet::new();
+    let valid = |path: &Path| {
+        !path.as_os_str().is_empty()
+            && path
+                .components()
+                .all(|c| matches!(c, std::path::Component::Normal(_)))
+    };
+    for entry in record.entries.iter().rev() {
+        let path = root.join(&entry.path);
+        let shown = rel(root, &path);
+        let check = || -> Result<Staged> {
+            anyhow::ensure!(
+                valid(&entry.path) && !is_secret_path(&path) && !is_git_internal(&path),
+                "invalid journal path"
+            );
+            anyhow::ensure!(
+                entry.before.is_some() == entry.mode.is_some()
+                    && (entry.before.is_some() || entry.after.is_some()),
+                "invalid journal entry"
+            );
+            let (source, original) = if let Some(expected) = &entry.after {
+                anyhow::ensure!(
+                    resolve_in_root(root, &path).as_deref() == Ok(&path),
+                    "path changed"
+                );
+                let mut file = file_lock::open(&path)?;
+                let meta = file.metadata()?;
+                let (identity, aliases) = file_lock::info(&file, &meta)?;
+                anyhow::ensure!(meta.is_file() && !aliases, "not a regular unlinked file");
+                let mut original = Vec::new();
+                file.read_to_end(&mut original)?;
+                anyhow::ensure!(
+                    &Fingerprint::new(&file, &meta, &original)? == expected,
+                    "content or inode changed"
+                );
+                (
+                    Some(Source {
+                        file,
+                        metadata: meta,
+                        identity,
+                    }),
+                    original,
+                )
+            } else {
+                anyhow::ensure!(path_still_new(root, &path), "deleted path is occupied");
+                (None, Vec::new())
+            };
+            let mode = entry
+                .mode
+                .map(|mode| crate::journal::permissions(&path, mode))
+                .transpose()?;
+            Ok(Staged {
+                path,
+                rel: shown.clone(),
+                original,
+                source,
+                mode,
+                updated: entry.before.clone(),
+                crlf: false,
+                replacements: 0,
+            })
+        };
+        if !seen.insert(entry.path.clone()) {
+            bail!("duplicate journal path");
+        }
+        match check() {
+            Ok(s) => staged.push(s),
+            Err(_) => conflicts.push(shown),
+        }
+    }
+    if !conflicts.is_empty() {
+        print_json(
+            out,
+            serde_json::json!({"status":"undo_aborted", "files_written":0, "not_reverted":conflicts}),
+        )?;
+        return Ok(ExitCode::from(2));
+    }
+    let written = match write_all(root, &staged, false) {
+        Ok(w) => w,
+        Err(WriteFail::Changed(errs)) => return abort(out, errs),
+        Err(WriteFail::Io { written, error }) => {
+            let back = revert(root, &staged, &written);
+            print_json(
+                out,
+                serde_json::json!({"status":"undo_failed", "error":error,
+                "files_written":back.kept.len(), "rolled_back":back.restored, "not_reverted":back.kept}),
+            )?;
+            return Ok(ExitCode::from(1));
+        }
+    };
+    for path in record.created_dirs.iter().rev().filter(|p| valid(p)) {
+        let dir = root.join(path);
+        if !is_git_internal(&dir)
+            && !is_secret_path(&dir)
+            && resolve_in_root(root, &dir).as_deref() == Ok(&dir)
+        {
+            let _ = fs::remove_dir(&dir);
+        }
+    }
+    loaded.remove()?;
+    print_json(
+        out,
+        serde_json::json!({"status":"undone", "tx_id":id, "files_written":written.files.len()}),
+    )?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn is_pure_crlf(text: &str) -> bool {
@@ -693,20 +1165,133 @@ fn literal_positions(
     Ok(positions)
 }
 
+fn stale_file(file: &str) -> OpError {
+    file_error(
+        file,
+        "stale_file",
+        Some("file no longer matches the probe snapshot; re-probe and rerun".into()),
+    )
+}
+
+fn regex_replace(
+    text: &str,
+    crlf: bool,
+    pattern: &str,
+    replacement: &str,
+    count: Option<usize>,
+    max: Option<usize>,
+) -> Result<(String, usize), Box<OpError>> {
+    let err = |kind: &str, hint: String| Box::new(file_error("", kind, Some(hint)));
+    let re = regex::RegexBuilder::new(pattern)
+        .crlf(crlf)
+        .build()
+        .map_err(|e| err("invalid_regex", e.to_string()))?;
+    let limit = count.or(max).expect("checked in resolve_op");
+    let mut n = 0;
+    for m in re.find_iter(text) {
+        if m.is_empty() {
+            return Err(err("empty_regex_match", "regex must consume text".into()));
+        }
+        if crlf
+            && ((m.start() > 0
+                && text[..m.start()].ends_with('\r')
+                && text[m.start()..].starts_with('\n'))
+                || (text[..m.end()].ends_with('\r') && text[m.end()..].starts_with('\n')))
+        {
+            return Err(err(
+                "split_crlf",
+                "regex may not split a CRLF terminator".into(),
+            ));
+        }
+        n += 1;
+        if n > limit {
+            break;
+        }
+    }
+    if n == 0 || n > limit || count.is_some_and(|expected| n != expected) {
+        let mut e = err(
+            "count_mismatch",
+            format!(
+                "expected {} matches; observed {}{}",
+                if count.is_some() {
+                    limit.to_string()
+                } else {
+                    format!("1..={limit}")
+                },
+                if n > limit { "at least " } else { "" },
+                n
+            ),
+        );
+        e.expected = count;
+        // When the upper bound was exceeded the scan stopped, so there is no exact count.
+        e.actual = (n <= limit).then_some(n);
+        return Err(e);
+    }
+    let replacement = if crlf && !replacement.contains('\r') {
+        replacement.replace('\n', "\r\n")
+    } else {
+        replacement.to_owned()
+    };
+    let next = re.replace_all(text, regex::NoExpand(&replacement));
+    if next == text {
+        return Err(err("empty_or_noop", "regex did not change the file".into()));
+    }
+    Ok((next.into_owned(), n))
+}
+
 fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
     if let Some(content) = &g.create {
         return Ok(Staged {
             path: g.path.clone(),
             rel: g.rel.clone(),
             original: Vec::new(),
-            updated: content.clone(),
+            updated: Some(content.clone()),
+            mode: None,
             replacements: 0,
             crlf: is_pure_crlf(content),
-            created: true,
+            source: None,
         });
     }
-    let original = fs::read(&g.path)
-        .map_err(|e| vec![file_error(&g.rel, "read_error", Some(e.to_string()))])?;
+    let read_error = |e: io::Error| {
+        vec![
+            if g.if_match.is_some() && e.kind() == io::ErrorKind::NotFound {
+                stale_file(&g.rel)
+            } else {
+                file_error(&g.rel, "read_error", Some(e.to_string()))
+            },
+        ]
+    };
+    let mut file = file_lock::open(&g.path).map_err(read_error)?;
+    let metadata = file.metadata().map_err(read_error)?;
+    if !metadata.is_file() {
+        return Err(vec![file_error(&g.rel, "not_a_file", None)]);
+    }
+    let (identity, aliases) = file_lock::info(&file, &metadata).map_err(read_error)?;
+    #[cfg(windows)]
+    if metadata.permissions().readonly() {
+        return Err(vec![file_error(
+            &g.rel,
+            "readonly_file",
+            Some("Windows cannot atomically replace a read-only file".into()),
+        )]);
+    }
+    if aliases {
+        return Err(vec![file_error(
+            &g.rel,
+            "hardlinked_file",
+            Some(
+                "atomic rename would break a hard link; batchx leaves all aliases untouched".into(),
+            ),
+        )]);
+    }
+    let mut original = Vec::new();
+    file.read_to_end(&mut original).map_err(read_error)?;
+    if g.if_match
+        .as_deref()
+        .is_some_and(|tag| snapshot::tag(&original) != tag)
+    {
+        return Err(vec![stale_file(&g.rel)]);
+    }
     if looks_binary(&original) {
         return Err(vec![file_error(&g.rel, "binary_file", None)]);
     }
@@ -722,8 +1307,15 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
     let mut cur = text;
     let mut errs = Vec::new();
     let mut replacements = 0;
+    let mut hash_ceiling = cur.len();
+    let mut positional = true;
     for (i, op) in g.ops.iter().enumerate() {
-        let (old_raw, new_raw) = match resolve_op(op) {
+        let resolved = resolve_op(op);
+        if !matches!(&resolved, Ok(Resolved::Hash { .. })) {
+            positional = false;
+        }
+        let count = op.count.unwrap_or(1);
+        let (old_raw, new_raw) = match resolved {
             Ok(Resolved::Anchor { old, new }) => (old, new),
             Ok(Resolved::Range {
                 from,
@@ -744,8 +1336,47 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
                 }
                 continue;
             }
+            Ok(Resolved::Hash { from, to, new }) => {
+                let result = if g.if_match.is_none() {
+                    Err("hashline_requires_snapshot")
+                } else if !positional {
+                    Err("hashline_order")
+                } else {
+                    crate::hashline::edit(&cur, crlf, &from, &to, &new, hash_ceiling)
+                };
+                match result {
+                    Ok((next, ceiling)) => { cur = next; hash_ceiling = ceiling; replacements += 1; }
+                    Err(kind) => errs.push(OpError { op: Some(i), ..file_error(&g.rel, kind,
+                        Some("copy probe tags and if_match; put non-overlapping hashline ops first, bottom to top".into())) }),
+                }
+                continue;
+            }
+            Ok(Resolved::Regex {
+                pattern,
+                replacement,
+                count,
+                max,
+            }) => {
+                match regex_replace(&cur, crlf, &pattern, &replacement, count, max) {
+                    Ok((next, n)) => {
+                        cur = next;
+                        replacements += n;
+                    }
+                    Err(mut e) => {
+                        e.file = g.rel.clone();
+                        e.op = Some(i);
+                        errs.push(*e);
+                    }
+                }
+                continue;
+            }
             Ok(Resolved::Json(jop)) => {
-                match json_edit::apply(&cur, crlf, &jop) {
+                match crate::config_edit::apply(
+                    g.rename.as_deref().unwrap_or(&g.path),
+                    &cur,
+                    crlf,
+                    &jop,
+                ) {
                     Ok(next) => {
                         cur = next;
                         replacements += 1;
@@ -769,7 +1400,7 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
                 continue;
             }
         };
-        if old_raw.is_empty() || old_raw == new_raw || op.count == 0 {
+        if old_raw.is_empty() || old_raw == new_raw || count == 0 {
             errs.push(OpError {
                 op: Some(i),
                 kind: "empty_or_noop".into(),
@@ -793,11 +1424,11 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
                 continue;
             }
         };
-        if positions.len() != op.count {
+        if positions.len() != count {
             let mut e = OpError {
                 op: Some(i),
                 kind: "count_mismatch".into(),
-                expected: Some(op.count),
+                expected: Some(count),
                 actual: Some(positions.len()),
                 anchor_head: Some(head(&old_raw, 80)),
                 ..file_error(&g.rel, "", None)
@@ -806,7 +1437,7 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
                 diagnose_missing(&cur, &old, &mut e);
             } else {
                 e.matches_at = positions.iter().map(|p| line_of(&cur, *p)).collect();
-                e.hint = Some(if positions.len() > op.count {
+                e.hint = Some(if positions.len() > count {
                     "matches more places than `count`: widen the anchor or raise `count`".into()
                 } else {
                     "matches fewer places than `count`".into()
@@ -833,18 +1464,30 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
             }
         }
         cur = cur.replace(old.as_str(), new.as_str());
-        replacements += op.count;
+        replacements += count;
     }
 
+    if cur.contains('\0') {
+        errs.push(file_error(
+            &g.rel,
+            "binary_content",
+            Some("an edit may not introduce a NUL byte".into()),
+        ));
+    }
     if errs.is_empty() {
         Ok(Staged {
             path: g.path.clone(),
             rel: g.rel.clone(),
             original,
-            updated: cur,
+            updated: (!g.delete).then_some(cur),
+            mode: None,
             replacements,
             crlf,
-            created: false,
+            source: Some(Source {
+                file,
+                metadata,
+                identity,
+            }),
         })
     } else {
         Err(errs)
@@ -1191,12 +1834,22 @@ fn render_diffs(staged: &[Staged]) -> String {
     let mut out = String::new();
     for s in staged {
         let before = String::from_utf8_lossy(&s.original);
-        let diff = TextDiff::from_lines(before.as_ref(), s.updated.as_str());
+        let diff = TextDiff::from_lines(before.as_ref(), s.updated.as_deref().unwrap_or_default());
+        let a = if s.created() {
+            "/dev/null".into()
+        } else {
+            format!("a/{}", s.rel)
+        };
+        let b = if s.updated.is_none() {
+            "/dev/null".into()
+        } else {
+            format!("b/{}", s.rel)
+        };
         out.push_str(
             &diff
                 .unified_diff()
                 .context_radius(3)
-                .header(&format!("a/{}", s.rel), &format!("b/{}", s.rel))
+                .header(&a, &b)
                 .to_string(),
         );
     }
@@ -1207,13 +1860,68 @@ fn render_diffs(staged: &[Staged]) -> String {
     capped
 }
 
+#[derive(Default)]
+struct Written {
+    // Held with the source handles until verification/rollback ends: a rename publishes a
+    // different inode, so a lock on the old inode alone cannot exclude new openers.
+    files: Vec<Option<File>>,
+    created_dirs: Vec<PathBuf>,
+}
+
 enum WriteFail {
     Changed(Vec<OpError>),
-    Io {
-        written: Vec<String>,
-        created_dirs: Vec<PathBuf>,
-        error: String,
-    },
+    Io { written: Written, error: String },
+}
+
+fn lock_sources(staged: &[Staged]) -> Result<(), WriteFail> {
+    let mut sources: Vec<_> = staged
+        .iter()
+        .filter_map(|s| Some((s, s.source.as_ref()?)))
+        .collect();
+    sources.sort_unstable_by_key(|(_, source)| source.identity);
+    let errors: Vec<_> = sources
+        .into_iter()
+        .filter_map(|(s, source)| {
+            let error = file_lock::exclusive(&source.file).err()?;
+            let (kind, hint) = if error.kind() == io::ErrorKind::WouldBlock {
+                (
+                    "file_busy",
+                    "another apply is holding this file; re-probe and retry".into(),
+                )
+            } else {
+                ("lock_error", error.to_string())
+            };
+            Some(file_error(&s.rel, kind, Some(hint)))
+        })
+        .collect();
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(WriteFail::Changed(errors))
+    }
+}
+
+fn same_file(file: &File, expected: &Metadata, id: (u64, u64)) -> bool {
+    file.metadata().is_ok_and(|m| {
+        m.is_file()
+            && m.permissions() == expected.permissions()
+            && file_lock::info(file, &m).is_ok_and(|(actual, aliases)| actual == id && !aliases)
+    })
+}
+
+fn path_matches(path: &Path, expected: &Metadata, id: (u64, u64)) -> bool {
+    file_lock::open(path).is_ok_and(|f| same_file(&f, expected, id))
+}
+
+fn file_matches(path: &Path, expected: &Metadata, id: (u64, u64), bytes: &[u8]) -> bool {
+    let Ok(mut file) = file_lock::open(path) else {
+        return false;
+    };
+    let mut current = Vec::new();
+    same_file(&file, expected, id)
+        && file.read_to_end(&mut current).is_ok()
+        && current == bytes
+        && path_matches(path, expected, id)
 }
 
 #[cfg(unix)]
@@ -1227,49 +1935,81 @@ fn new_file_mode(_: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-fn prepare_temp(s: &Staged, durable: bool) -> std::io::Result<tempfile::NamedTempFile> {
+fn prepare_temp(s: &Staged, durable: bool) -> io::Result<Option<tempfile::NamedTempFile>> {
+    let Some(updated) = &s.updated else {
+        return Ok(None);
+    };
     let parent = s.path.parent().unwrap_or(Path::new("."));
     let mut tmp = tempfile::Builder::new()
         .prefix(".batchx-")
         .tempfile_in(parent)?;
-    tmp.write_all(s.updated.as_bytes())?;
-    if s.created {
-        new_file_mode(tmp.path())?;
+    tmp.write_all(updated.as_bytes())?;
+    if let Some(mode) = s.mode.clone().or_else(|| {
+        s.source
+            .as_ref()
+            .map(|source| source.metadata.permissions())
+    }) {
+        tmp.as_file().set_permissions(mode)?;
     } else {
-        fs::set_permissions(tmp.path(), fs::metadata(&s.path)?.permissions())?;
+        new_file_mode(tmp.path())?;
     }
+    file_lock::exclusive(tmp.as_file())?;
     if durable {
         tmp.as_file().sync_all()?;
     }
-    Ok(tmp)
+    Ok(Some(tmp))
 }
 
-/// Write every staged file. Returns the directories it had to create, shallowest first.
-fn write_all(staged: &[Staged], durable: bool) -> Result<Vec<PathBuf>, WriteFail> {
-    // Another agent may share the checkout: refuse if any file moved under us since phase 1.
-    let changed: Vec<OpError> = staged
+fn changed_files(root: &Path, staged: &[Staged]) -> Vec<OpError> {
+    staged
         .iter()
         .filter(|s| {
-            if s.created {
-                s.path.exists()
+            if let Some(source) = &s.source {
+                resolve_in_root(root, &s.path).as_ref() != Ok(&s.path)
+                    || !file_matches(&s.path, &source.metadata, source.identity, &s.original)
             } else {
-                fs::read(&s.path).map_or(true, |now| now != s.original)
+                !path_still_new(root, &s.path)
             }
         })
-        .map(|s| {
-            file_error(
-                &s.rel,
-                "changed_on_disk",
-                Some("file changed after it was read; re-probe and rerun".into()),
+        .map(changed_on_disk)
+        .collect()
+}
+
+fn changed_on_disk(s: &Staged) -> OpError {
+    file_error(
+        &s.rel,
+        "changed_on_disk",
+        Some("file changed after it was read; re-probe and rerun".into()),
+    )
+}
+
+fn path_still_new(root: &Path, path: &Path) -> bool {
+    resolve_new_in_root(root, path).as_deref() == Ok(path)
+        && fs::symlink_metadata(path).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
+}
+
+fn write_all(root: &Path, staged: &[Staged], durable: bool) -> Result<Written, WriteFail> {
+    lock_sources(staged)?;
+    // Check containment before creating any directories or opening temp files. The full
+    // byte comparison runs later, after all temporary files are ready.
+    let moved: Vec<_> = staged
+        .iter()
+        .filter(|s| {
+            s.source.as_ref().map_or_else(
+                || !path_still_new(root, &s.path),
+                |source| {
+                    resolve_in_root(root, &s.path).as_ref() != Ok(&s.path)
+                        || !path_matches(&s.path, &source.metadata, source.identity)
+                },
             )
         })
+        .map(changed_on_disk)
         .collect();
-    if !changed.is_empty() {
-        return Err(WriteFail::Changed(changed));
+    if !moved.is_empty() {
+        return Err(WriteFail::Changed(moved));
     }
-
     let mut new_dirs: BTreeSet<PathBuf> = BTreeSet::new();
-    for s in staged.iter().filter(|s| s.created) {
+    for s in staged.iter().filter(|s| s.created()) {
         let mut p = s.path.parent();
         while let Some(d) = p {
             if d.exists() {
@@ -1279,45 +2019,66 @@ fn write_all(staged: &[Staged], durable: bool) -> Result<Vec<PathBuf>, WriteFail
             p = d.parent();
         }
     }
-    let new_dirs: Vec<PathBuf> = new_dirs.into_iter().collect();
-    let io = |written: &[String], e: &dyn std::fmt::Display| WriteFail::Io {
-        written: written.to_vec(),
-        created_dirs: new_dirs.clone(),
-        error: e.to_string(),
-    };
-    for d in &new_dirs {
-        fs::create_dir(d).map_err(|e| io(&[], &e))?;
+    let mut written = Written::default();
+    for d in new_dirs {
+        match fs::create_dir(&d) {
+            Ok(()) => written.created_dirs.push(d),
+            Err(e)
+                if e.kind() == io::ErrorKind::AlreadyExists
+                    && fs::symlink_metadata(&d).is_ok_and(|m| m.is_dir()) => {}
+            Err(e) => {
+                return Err(WriteFail::Io {
+                    written,
+                    error: e.to_string(),
+                })
+            }
+        }
     }
 
     // Bound I/O fanout; no rename starts until every temporary file is ready.
-    let prepared = if staged.len() >= 32 {
-        let chunks: Vec<_> = staged
+    let prepared: io::Result<Vec<_>> = if staged.len() >= 32 {
+        staged
             .par_chunks(staged.len().div_ceil(4))
             .map(|chunk| {
                 chunk
                     .iter()
                     .map(|s| prepare_temp(s, durable))
-                    .collect::<std::io::Result<Vec<_>>>()
+                    .collect::<io::Result<Vec<_>>>()
             })
-            .collect::<std::io::Result<_>>()
-            .map_err(|e| io(&[], &e))?;
-        chunks.into_iter().flatten().collect()
+            .collect::<io::Result<Vec<_>>>()
+            .map(|chunks| chunks.into_iter().flatten().collect())
     } else {
-        staged
-            .iter()
-            .map(|s| prepare_temp(s, durable))
-            .collect::<std::io::Result<Vec<_>>>()
-            .map_err(|e| io(&[], &e))?
+        staged.iter().map(|s| prepare_temp(s, durable)).collect()
     };
-    let mut written = Vec::new();
+    let prepared = match prepared {
+        Ok(files) => files,
+        Err(error) => {
+            return Err(WriteFail::Io {
+                written,
+                error: error.to_string(),
+            })
+        }
+    };
+    let changed = changed_files(root, staged);
+    if !changed.is_empty() {
+        drop(prepared);
+        remove_empty_dirs(&written.created_dirs);
+        return Err(WriteFail::Changed(changed));
+    }
     for (tmp, s) in prepared.into_iter().zip(staged) {
-        let landed = if s.created {
-            tmp.persist_noclobber(&s.path)
-        } else {
-            tmp.persist(&s.path)
+        let landed = match tmp {
+            Some(tmp) => file_lock::publish(tmp, &s.path, !s.created()).map(Some),
+            None => file_lock::remove(&s.path).map(|()| None),
         };
-        landed.map_err(|e| io(&written, &e.error))?;
-        written.push(s.rel.clone());
+        match landed {
+            Ok(file) => written.files.push(file),
+            Err(e) => {
+                return Err(WriteFail::Io {
+                    written,
+                    error: e.to_string(),
+                })
+            }
+        }
     }
     if durable {
         // Make the renames themselves survive a power cut. Not every platform can open a directory.
@@ -1328,7 +2089,7 @@ fn write_all(staged: &[Staged], durable: bool) -> Result<Vec<PathBuf>, WriteFail
             }
         }
     }
-    Ok(new_dirs)
+    Ok(written)
 }
 
 struct Reverted {
@@ -1337,42 +2098,64 @@ struct Reverted {
     kept: Vec<String>,
 }
 
-fn restore(s: &Staged) -> std::io::Result<()> {
+fn restore(s: &Staged, permissions: fs::Permissions, missing: bool) -> io::Result<File> {
     let parent = s.path.parent().unwrap_or(Path::new("."));
     let mut tmp = tempfile::Builder::new()
         .prefix(".batchx-")
         .tempfile_in(parent)?;
     tmp.write_all(&s.original)?;
-    fs::set_permissions(tmp.path(), fs::metadata(&s.path)?.permissions())?;
-    tmp.persist(&s.path).map_err(|e| e.error)?;
-    Ok(())
+    tmp.as_file().set_permissions(permissions)?;
+    file_lock::exclusive(tmp.as_file())?;
+    file_lock::publish(tmp, &s.path, !missing)
 }
 
 /// Put every file back to its original bytes (delete the ones batchx created, then the empty
 /// directories it made). A file whose content is no longer what batchx wrote is left alone: a
 /// verify command such as `prettier --write` or another agent changed it, and that work is not
 /// ours to throw away.
-fn revert(staged: &[&Staged], created_dirs: &[PathBuf]) -> Reverted {
+fn revert(root: &Path, staged: &[Staged], written: &Written) -> Reverted {
     let mut restored = 0;
     let mut kept = Vec::new();
-    for s in staged {
-        let ours = fs::read(&s.path).is_ok_and(|now| now == s.updated.as_bytes());
-        let done = ours
-            && if s.created {
-                fs::remove_file(&s.path).is_ok()
-            } else {
-                restore(s).is_ok()
-            };
+    let mut restored_locks = Vec::new();
+    for (s, file) in staged.iter().zip(&written.files).rev() {
+        let done = match (file, &s.updated, &s.source) {
+            (Some(out), Some(text), source)
+                if resolve_in_root(root, &s.path).as_deref() == Ok(&s.path)
+                    && out.metadata().is_ok_and(|m| {
+                        file_lock::info(out, &m).is_ok_and(|(id, aliases)| {
+                            !aliases && file_matches(&s.path, &m, id, text.as_bytes())
+                        })
+                    }) =>
+            {
+                match source {
+                    None => file_lock::remove(&s.path).is_ok(),
+                    Some(source) => restore(s, source.metadata.permissions(), false)
+                        .map(|f| restored_locks.push(f))
+                        .is_ok(),
+                }
+            }
+            (None, None, Some(source)) if path_still_new(root, &s.path) => {
+                restore(s, source.metadata.permissions(), true)
+                    .map(|f| restored_locks.push(f))
+                    .is_ok()
+            }
+            _ => false,
+        };
         if done {
             restored += 1;
         } else {
             kept.push(s.rel.clone());
         }
     }
-    for d in created_dirs.iter().rev() {
-        let _ = fs::remove_dir(d); // fails, harmlessly, when something else lives there
-    }
+    remove_empty_dirs(&written.created_dirs);
+    kept.reverse();
     Reverted { restored, kept }
+}
+
+fn remove_empty_dirs(created_dirs: &[PathBuf]) {
+    for d in created_dirs.iter().rev() {
+        let _ = fs::remove_dir(d);
+    }
 }
 
 fn run_verify(root: &Path, cmd: &str) -> Result<VerifyReport> {

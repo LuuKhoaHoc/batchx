@@ -5,7 +5,15 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 fn batchx(args: &[&str], stdin: &str) -> (i32, String, String) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_batchx"))
+    batchx_with_state(args, stdin, None)
+}
+
+fn batchx_with_state(args: &[&str], stdin: &str, state: Option<&Path>) -> (i32, String, String) {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_batchx"));
+    if let Some(state) = state {
+        cmd.env("XDG_STATE_HOME", state);
+    }
+    let mut child = cmd
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -721,8 +729,9 @@ fn probe_reads_searches_redacts_and_caps() {
     let (code, out, _) = batchx(&["probe"], &req.to_string());
     assert_eq!(code, 0);
     assert!(out.contains("== ls src (2 entries)"));
-    assert!(out.contains("== read src/a.tsx:2-3 (of 4)\n2:buildQueryParams(1)\n"));
-    assert!(out.contains("[redacted secret file, exists, 18 bytes]"));
+    assert!(out.contains("== read src/a.tsx:2-3 (of 4) if_match="));
+    assert!(out.contains("\n2:buildQueryParams(1)\n"));
+    assert!(out.contains("[redacted secret file, exists, 18 bytes]\n"));
     assert!(!out.contains("TOKEN=super"), "{out}");
     assert!(out.contains("src/a.tsx:2:buildQueryParams(1)"));
     assert!(!out.contains("src/b.ts:"), "glob must filter: {out}");
@@ -1046,6 +1055,177 @@ fn overlapping_literals_abort_the_entire_transaction() {
 }
 
 #[test]
+fn snapshot_rejects_drift_outside_the_read_window_before_any_write() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "port=80\r\nflag=0\r\n");
+    write(d.path(), "b", "before");
+    let probe = json!({"root":root(&d), "reads":[{"file":"a", "start":1, "end":1}]});
+    let (code, out, err) = batchx(&["probe"], &probe.to_string());
+    assert_eq!(code, 0, "{err}");
+    let token = out
+        .lines()
+        .next()
+        .unwrap()
+        .split("if_match=")
+        .nth(1)
+        .unwrap();
+    assert_eq!(token, "f895f81f5e0df21c");
+    assert!(out.contains("\n1:port=80\n"), "{out}");
+    assert!(!out.contains("flag="), "{out}");
+    let mut req = json!({"root":root(&d), "edits":[
+        {"file":"b", "ops":[{"old":"before", "new":"after"}]},
+        {"file":"a", "if_match":token, "ops":[{"old":"port=80", "new":"port=443"}]}
+    ]});
+    write(d.path(), "a", "port=80\r\nflag=1\r\n");
+    let (code, v) = apply(req.clone());
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["kind"], "stale_file");
+    assert_eq!(v["files_written"], 0);
+    assert_eq!(read(d.path(), "b"), "before");
+    assert_eq!(read(d.path(), "a"), "port=80\r\nflag=1\r\n");
+    write(d.path(), "a", "port=80\r\nflag=0\r\n");
+    req["edits"][1]["ops"][0]["old"] = "PORT=80".into();
+    let (code, v) = apply(req.clone());
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["kind"], "count_mismatch");
+    req["edits"][1]["ops"][0]["old"] = "port=80".into();
+    let (code, v) = apply(req);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(read(d.path(), "a"), "port=443\r\nflag=0\r\n");
+    assert_eq!(read(d.path(), "b"), "after");
+}
+
+#[test]
+fn invalid_or_conflicting_snapshot_tags_abort_before_writes() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "one");
+    for (files, kind) in [
+        (
+            json!([{"file":"a", "if_match":"AAAA", "ops":[{"old":"one", "new":"two"}]}]),
+            "invalid_if_match",
+        ),
+        (
+            json!([{"file":"gone", "if_match":"0000000000000000", "ops":[{"old":"one", "new":"two"}]}]),
+            "stale_file",
+        ),
+        (
+            json!([{"file":"new", "if_match":"0000000000000000", "create":"two"}]),
+            "create_with_if_match",
+        ),
+        (
+            json!([
+                {"file":"a", "if_match":"0000000000000000", "ops":[{"old":"one", "new":"two"}]},
+                {"file":"./a", "if_match":"1111111111111111", "ops":[{"old":"two", "new":"three"}]}
+            ]),
+            "conflicting_if_match",
+        ),
+    ] {
+        let (code, v) = apply(json!({"root":root(&d), "edits": files}));
+        assert_eq!(code, 2, "{v}");
+        assert_eq!(v["errors"][0]["kind"], kind);
+        assert_eq!(v["files_written"], 0);
+        assert_eq!(read(d.path(), "a"), "one");
+        assert!(!d.path().join("new").exists());
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn hardlinked_targets_are_refused_even_when_only_one_alias_is_named() {
+    use std::os::unix::fs::MetadataExt;
+    let d = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    write(d.path(), "ordinary", "old\n");
+    write(d.path(), "original", "before\n");
+    fs::hard_link(d.path().join("original"), other.path().join("alias")).unwrap();
+    let (code, v) = apply(serde_json::json!({"root":root(&d), "edits":[
+        {"file":"ordinary", "ops":[{"old":"old", "new":"new"}]},
+        {"file":"original", "ops":[{"old":"before", "new":"after"}]}
+    ]}));
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["kind"], "hardlinked_file");
+    assert_eq!(v["files_written"], 0);
+    assert_eq!(read(d.path(), "ordinary"), "old\n");
+    assert_eq!(read(d.path(), "original"), "before\n");
+    assert_eq!(read(other.path(), "alias"), "before\n");
+    assert_eq!(
+        fs::metadata(d.path().join("original")).unwrap().ino(),
+        fs::metadata(other.path().join("alias")).unwrap().ino()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn verify_locks_published_files_but_allows_an_independent_apply() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "existing", "before\n");
+    write(d.path(), "independent", "before\n");
+    let overlap = json!({"root":root(&d), "edits":[
+        {"file":"existing", "ops":[{"old":"staged", "new":"overwritten"}]},
+        {"file":"created", "ops":[{"old":"staged", "new":"overwritten"}]}
+    ]});
+    let independent = json!({"root":root(&d), "edits":[
+        {"file":"independent", "ops":[{"old":"before", "new":"survives"}]}
+    ]});
+    write(d.path(), "overlap.json", &overlap.to_string());
+    write(d.path(), "independent.json", &independent.to_string());
+    let bin = format!("'{}'", env!("CARGO_BIN_EXE_batchx").replace('\'', "'\\''"));
+    let verify = format!(
+        "{bin} apply < overlap.json > overlap.out; rc=$?; test \"$rc\" = 2 || exit 11; \
+         {bin} apply < independent.json > independent.out || exit 12; exit 7"
+    );
+    let (code, v) = apply(json!({"root":root(&d), "edits":[
+        {"file":"existing", "ops":[{"old":"before", "new":"staged"}]},
+        {"file":"created", "create":"staged\n"}
+    ], "verify":[verify], "on_verify_fail":"revert"}));
+    assert_eq!(code, 3, "{v}");
+    assert_eq!(v["verify"][0]["exit"], 7, "{v}");
+    assert_eq!(v["reverted"], 2);
+    let overlap: Value = serde_json::from_str(&read(d.path(), "overlap.out")).unwrap();
+    assert_eq!(overlap["files_written"], 0);
+    let errors = overlap["errors"].as_array().unwrap();
+    assert_eq!(errors.len(), 2, "{overlap}");
+    assert!(errors.iter().all(|e| e["kind"] == "file_busy"), "{overlap}");
+    assert_eq!(read(d.path(), "existing"), "before\n");
+    assert!(!d.path().join("created").exists());
+    assert_eq!(read(d.path(), "independent"), "survives\n");
+}
+
+#[test]
+fn mixed_forms_run_in_fixed_order_and_abort_together() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "one\n");
+    write(d.path(), "b", "before\n");
+    let mut req = json!({"root":root(&d),
+        "replace":[[".",[["a","two!","three"],["b","missing","after"]]]],
+        "each":[{"after":"!", "at":[["a","two"]]}],
+        "edits":[
+            {"file":"a", "ops":[{"old":"one", "new":"two"}]},
+            {"file":"new/sub.txt", "create":"new\n"}
+        ]
+    });
+    let (code, v) = apply(req.clone());
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["file"], "b");
+    assert_eq!(v["errors"][0]["kind"], "count_mismatch");
+    assert_eq!(read(d.path(), "a"), "one\n");
+    assert_eq!(read(d.path(), "b"), "before\n");
+    assert!(!d.path().join("new").exists());
+    req["replace"][0][1][1][1] = "before".into();
+    let (code, v) = apply(req);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["files_written"], 3);
+    assert_eq!(v["replacements"], 4);
+    assert_eq!(read(d.path(), "a"), "three\n");
+    assert_eq!(read(d.path(), "b"), "after\n");
+    assert_eq!(read(d.path(), "new/sub.txt"), "new\n");
+}
+
+#[test]
 fn grouped_replace_runs_in_order_preserving_bytes_and_supports_revert() {
     use serde_json::json;
     let d = tempfile::tempdir().unwrap();
@@ -1094,7 +1274,7 @@ fn grouped_replace_runs_in_order_preserving_bytes_and_supports_revert() {
 }
 
 #[test]
-fn grouped_replace_rejects_invalid_paths_and_mixed_requests() {
+fn grouped_replace_rejects_invalid_paths_and_malformed_requests() {
     use serde_json::json;
     let d = tempfile::tempdir().unwrap();
     write(d.path(), "a", "one");
@@ -1234,7 +1414,7 @@ fn each_dry_run_and_revert_keep_original_bytes() {
 }
 
 #[test]
-fn each_rejects_malformed_or_mixed_requests() {
+fn each_rejects_malformed_requests() {
     use serde_json::json;
     let d = tempfile::tempdir().unwrap();
     write(d.path(), "a", "one");
@@ -1377,4 +1557,271 @@ fn every_example_request_is_accepted_by_its_own_parser() {
         "{out}{err}"
     );
     assert!(code == 0 || code == 2, "{out}{err}");
+}
+
+#[test]
+fn hashline_and_file_listing_round_trip() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "src/a.rs", "same\r\nsame\r\nline\r\nend");
+    write(d.path(), "src/b.txt", "ignored");
+    write(d.path(), "src/credentials.rs", "must not be listed");
+    let (code, out, err) = batchx(
+        &["probe", "--format", "json"],
+        &json!({"root":root(&d),
+        "hashlines":true, "reads":[{"file":"src/a.rs"}], "files":[{"path":"src","glob":"*.rs"}]})
+        .to_string(),
+    );
+    assert_eq!(code, 0, "{err}");
+    let json: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(json["truncated"], false);
+    let output = json["output"].as_str().unwrap();
+    assert!(
+        output.starts_with("== files src -> 1 files\nsrc/a.rs\n"),
+        "{output}"
+    );
+    assert!(!output.contains("credentials.rs"), "{output}");
+    let lines: Vec<_> = output.lines().collect();
+    let snap = lines[2].split_once("if_match=").unwrap().1;
+    let tag = |i: usize| lines[i + 2].split_once('|').unwrap().0;
+    let mut req = json!({"root":root(&d),"edits":[{"file":"src/a.rs","if_match":snap,"ops":[
+        {"from_hash":tag(3),"to_hash":tag(4),"new":"three\nfour"},
+        {"at_hash":tag(2),"new":"second"}
+    ]}]});
+    let good = req.clone();
+    req["edits"][0]["ops"][1]["at_hash"] = "2:bad".into();
+    let (code, v) = apply(req);
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["kind"], "hashline_mismatch");
+    assert_eq!(read(d.path(), "src/a.rs"), "same\r\nsame\r\nline\r\nend");
+    let (code, v) = apply(good);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(
+        read(d.path(), "src/a.rs"),
+        "same\r\nsecond\r\nthree\r\nfour"
+    );
+}
+
+#[test]
+fn bounded_regex_is_literal_on_output_and_aborts_when_over_bound() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "a1 a2\r\n");
+    let mut req = json!({"root":root(&d),"edits":[{"file":"a","ops":[{"regex":true,"old":"a[0-9]","new":"$1","max_matches":1}]}]});
+    let (code, v) = apply(req.clone());
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["kind"], "count_mismatch");
+    assert_eq!(read(d.path(), "a"), "a1 a2\r\n");
+    req["edits"][0]["ops"][0]["max_matches"] = 2.into();
+    let (code, v) = apply(req);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["replacements"], 2);
+    assert_eq!(read(d.path(), "a"), "$1 $1\r\n");
+}
+
+fn tag_for(d: &tempfile::TempDir, p: &str) -> String {
+    let (code, out, err) = batchx(
+        &["probe"],
+        &serde_json::json!({"root":root(d),"reads":[{"file":p}]}).to_string(),
+    );
+    assert_eq!(code, 0, "{err}");
+    out.lines()
+        .next()
+        .unwrap()
+        .split_once("if_match=")
+        .unwrap()
+        .1
+        .to_string()
+}
+
+#[test]
+fn lifecycle_and_undo_restore_exact_bytes_and_refuse_drift() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    let call = |args: &[&str], req: &str| batchx_with_state(args, req, Some(state.path()));
+    write(d.path(), "old", "export old\r\n");
+    write(d.path(), "extra", "remove me\n");
+    write(d.path(), "import", "from old\n");
+    let req = json!({"root":root(&d),"journal":true,"edits":[
+        {"file":"old","if_match":tag_for(&d,"old"),"rename":"new/name","ops":[{"old":"export old","new":"export name"}]},
+        {"file":"extra","if_match":tag_for(&d,"extra"),"delete":true},
+        {"file":"import","ops":[{"old":"from old","new":"from new/name"}]}
+    ]});
+    let (code, out, err) = call(&["apply"], &req.to_string());
+    assert_eq!(code, 0, "{out} {err}");
+    let v: Value = serde_json::from_str(&out).unwrap();
+    let id = v["tx_id"].as_str().unwrap();
+    assert!(!d.path().join("old").exists() && !d.path().join("extra").exists());
+    assert_eq!(read(d.path(), "new/name"), "export name\r\n");
+    write(d.path(), "extra", "external edit");
+    let (code, out, err) = call(&["undo", id], "");
+    assert_eq!(code, 2, "{out} {err}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&out).unwrap()["not_reverted"],
+        json!(["extra"])
+    );
+    assert_eq!(read(d.path(), "import"), "from new/name\n");
+    assert_eq!(read(d.path(), "extra"), "external edit");
+    fs::remove_file(d.path().join("extra")).unwrap();
+    let (code, out, err) = call(&["undo", id], "");
+    assert_eq!(code, 0, "{out} {err}");
+    assert_eq!(read(d.path(), "old"), "export old\r\n");
+    assert_eq!(read(d.path(), "extra"), "remove me\n");
+    assert_eq!(read(d.path(), "import"), "from old\n");
+    assert!(!d.path().join("new").exists());
+    assert_eq!(call(&["undo", id], "").0, 1);
+}
+
+#[test]
+fn verify_failure_reverts_rename_and_delete() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "old", "contents");
+    write(d.path(), "del", "keep me");
+    let req = json!({"root":root(&d),"edits":[
+        {"file":"old","if_match":tag_for(&d,"old"),"rename":"sub/next"},
+        {"file":"del","if_match":tag_for(&d,"del"),"delete":true}
+    ],"verify":["test -f sub/next && test ! -e old && test ! -e del && exit 17"],"on_verify_fail":"revert"});
+    let (code, v) = apply(req);
+    assert_eq!(code, 3, "{v}");
+    assert_eq!(v["verify"][0]["exit"], 17, "{v}");
+    assert_eq!(v["reverted"], 3);
+    assert_eq!(read(d.path(), "old"), "contents");
+    assert_eq!(read(d.path(), "del"), "keep me");
+    assert!(!d.path().join("sub").exists());
+}
+
+#[test]
+fn structured_edits_preserve_neighbouring_comments_and_format() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "tsconfig.json", "{\r\n  // compiler notes\r\n  \"compilerOptions\": {\r\n    \"strict\": false, // keep this\r\n  },\r\n}\r\n");
+    write(
+        d.path(),
+        "Cargo.toml",
+        "# header\n[package]\nname   = 'demo' # keep\nversion = '1.0.0'\n\n[other]\nanswer = 42\n",
+    );
+    write(d.path(), ".github/workflows/ci.yml", "# pipeline\non: push\njobs:\n  test:\n    # runtime\n    runs-on: ubuntu-22.04 # runner\n    steps: [check, lint]\n    obsolete: true\n");
+    let (code, v) = apply(json!({"root":root(&d),"edits":[
+        {"file":"tsconfig.json","ops":[{"set":"/compilerOptions/strict","value":true}]},
+        {"file":"Cargo.toml","ops":[{"set":"/package/version","value":"1.1.0"},{"set":"/other/more/enabled","value":true}]},
+        {"file":".github/workflows/ci.yml","ops":[
+            {"set":"/jobs/test/runs-on","value":"ubuntu-latest"},
+            {"set":"/jobs/test/steps/-","value":"build"},
+            {"delete":"/jobs/test/obsolete"}
+        ]}
+    ]}));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(read(d.path(), "tsconfig.json"), "{\r\n  // compiler notes\r\n  \"compilerOptions\": {\r\n    \"strict\": true, // keep this\r\n  },\r\n}\r\n");
+    let toml = read(d.path(), "Cargo.toml");
+    assert!(
+        toml.starts_with("# header\n[package]\nname   = 'demo' # keep\nversion = \"1.1.0\"\n"),
+        "{toml}"
+    );
+    assert!(toml.contains("[other.more]\nenabled = true"), "{toml}");
+    assert_eq!(read(d.path(), ".github/workflows/ci.yml"), "# pipeline\non: push\njobs:\n  test:\n    # runtime\n    runs-on: ubuntu-latest # runner\n    steps: [check, lint, build]\n");
+}
+
+#[test]
+fn mcp_stdout_contains_only_protocol_and_edits_real_files() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "before\n");
+    write(d.path(), "b", "before\n");
+    let packet = |id: u32, method: &str, params: Value| json!({"jsonrpc":"2.0","id":id,"method":method,"params":params});
+    let call = |id, name, args| packet(id, "tools/call", json!({"name":name,"arguments":args}));
+    let frames = [
+        packet(1, "initialize", json!({"protocolVersion":"2025-11-25"})),
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+        packet(2, "tools/list", json!({})),
+        call(3, "probe", json!({"reads":[{"file":"a"}]})),
+        call(
+            4,
+            "apply",
+            json!({"edits":[{"file":"a","ops":[{"old":"before","new":"after"}]}]}),
+        ),
+        call(5, "diff_safe", json!({"a":"a","b":"b"})),
+        call(
+            6,
+            "apply",
+            json!({"edits":[{"file":"a","ops":[{"old":"after","new":"bad"}]}],"verify":["exit 1"]}),
+        ),
+        call(7, "probe", json!({"root":"/"})),
+    ];
+    let raw = frames.iter().map(|v| format!("{v}\n")).collect::<String>();
+    let (code, out, err) = batchx(&["mcp", "--root", &root(&d)], &raw);
+    assert_eq!(code, 0, "{err}");
+    let v: Vec<Value> = out
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(v.len(), 7);
+    assert_eq!(v[0]["result"]["protocolVersion"], "2025-11-25");
+    assert_eq!(v[1]["result"]["tools"].as_array().unwrap().len(), 3);
+    assert!(v[2]["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("1:before"));
+    assert_eq!(v[3]["result"]["structuredContent"]["files_written"], 1);
+    assert!(v[4]["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("-after"));
+    assert_eq!(v[5]["result"]["isError"], true);
+    assert_eq!(v[6]["result"]["isError"], true);
+    assert_eq!(read(d.path(), "a"), "after\n");
+}
+
+#[test]
+fn jsonc_appends_after_inline_comment_and_refuses_invalid_trailing_comma() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    for (comma, result_comma) in [("", ""), (",", ",")] {
+        let before = format!("{{\n  \"old\": 1{comma} // belongs to old\n}}\n");
+        write(d.path(), "a.jsonc", &before);
+        let (code, v) = apply(json!({"root":root(&d), "edits":[{"file":"a.jsonc","ops":[
+            {"set":"/new","value":2}
+        ]}]}));
+        assert_eq!(code, 0, "{v}");
+        assert_eq!(
+            read(d.path(), "a.jsonc"),
+            format!("{{\n  \"old\": 1, // belongs to old\n  \"new\": 2{result_comma}\n}}\n")
+        );
+    }
+    let bad = "{\"a\":1,,}";
+    write(d.path(), "a.jsonc", bad);
+    let (code, v) = apply(
+        json!({"root":root(&d), "edits":[{"file":"a.jsonc","ops":[{"set":"/a","value":2}]}]}),
+    );
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["kind"], "json_parse_error");
+    assert_eq!(read(d.path(), "a.jsonc"), bad);
+}
+
+#[test]
+fn lifecycle_never_clobbers_existing_destination_or_accepts_stale_source() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "old", "before");
+    write(d.path(), "existing", "untouched");
+    let tag = tag_for(&d, "old");
+    let rename =
+        |dest| json!({"root":root(&d), "edits":[{"file":"old","if_match":tag,"rename":dest}]});
+    for (dest, kind) in [
+        ("existing", "already_exists"),
+        (".env", "blocked_secret_file"),
+        ("../outside", "outside_root"),
+    ] {
+        let (code, v) = apply(rename(dest));
+        assert_eq!(code, 2, "{v}");
+        assert_eq!(v["errors"][0]["kind"], kind, "{v}");
+    }
+    write(d.path(), "old", "concurrent edit");
+    let (code, v) = apply(rename("new"));
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["kind"], "stale_file");
+    assert_eq!(read(d.path(), "old"), "concurrent edit");
+    assert_eq!(read(d.path(), "existing"), "untouched");
+    assert!(!d.path().join("new").exists());
 }

@@ -1,12 +1,19 @@
 mod apply;
+mod config_edit;
 mod diff_safe;
+mod file_lock;
 mod guard;
+mod hashline;
+mod journal;
 mod json_edit;
+mod mcp;
 mod probe;
 mod schema;
+mod snapshot;
+mod yaml_editing;
 
 use anyhow::{bail, Context, Result};
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -23,10 +30,31 @@ struct Cli {
     command: Cmd,
 }
 
+#[derive(Clone, Copy, ValueEnum)]
+enum ProbeFormat {
+    Text,
+    Json,
+}
+
 #[derive(Subcommand)]
 enum Cmd {
+    /// Serve probe, apply and diff_safe over MCP stdio
+    Mcp {
+        #[arg(long)]
+        root: PathBuf,
+        /// Allow apply.verify to run shell commands (trusted workspaces only)
+        #[arg(long)]
+        allow_verify: bool,
+    },
+    /// Print a Markdown snippet to add to AGENTS.md or an editing skill
+    Init,
+    /// Undo a journaled transaction if its paths still match the recorded result
+    Undo { tx_id: String },
     /// Batch reads, searches, ls and git status in one call (JSON on stdin, capped text out)
-    Probe,
+    Probe {
+        #[arg(long, value_enum, default_value = "text")]
+        format: ProbeFormat,
+    },
     /// Asserted replacements across files: check every anchor, then write all or nothing (JSON on stdin, JSON out)
     Apply,
     /// Unified diff of two files with secret-looking lines redacted
@@ -80,8 +108,21 @@ fn schema(which: &str) -> Result<ExitCode> {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let res = match cli.command {
-        Cmd::Probe => read_stdin().and_then(|raw| probe::run(&raw)),
-        Cmd::Apply => read_stdin().and_then(|raw| apply::run(&raw)),
+        Cmd::Probe { format } => read_stdin().and_then(|raw| {
+            let result = probe::collect(&raw)?;
+            match format {
+                ProbeFormat::Text => print!("{}", result.text()),
+                ProbeFormat::Json => println!("{}", serde_json::to_string(&result)?),
+            }
+            Ok(ExitCode::SUCCESS)
+        }),
+        Cmd::Undo { tx_id } => apply::undo(&tx_id, &mut std::io::stdout().lock()),
+        Cmd::Apply => read_stdin().and_then(|raw| apply::run(&raw, &mut std::io::stdout().lock())),
+        Cmd::Mcp { root, allow_verify } => mcp::run(&root, allow_verify),
+        Cmd::Init => {
+            print!("{}", include_str!("agent-rules.md"));
+            Ok(ExitCode::SUCCESS)
+        }
         Cmd::DiffSafe {
             a,
             b,

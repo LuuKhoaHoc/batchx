@@ -5,9 +5,10 @@
 pub const APPLY: &str = r##"{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "batchx apply request (JSON on stdin)",
+  "description": "Supply one or more nonempty arrays. Ops run per file in edits, each, replace order regardless of JSON key order.",
   "type": "object",
   "required": ["root"],
-  "oneOf": [{"required": ["edits"]}, {"required": ["each"]}, {"required": ["replace"]}],
+  "anyOf": [{"required": ["edits"]}, {"required": ["each"]}, {"required": ["replace"]}],
   "additionalProperties": false,
   "properties": {
     "root": { "type": "string", "description": "Directory every path is resolved in; nothing outside it is touched" },
@@ -27,11 +28,12 @@ pub const APPLY: &str = r##"{
     },
     "each": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/shared" } },
     "edits": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/edit" } },
-    "verify": { "type": "array", "items": { "type": "string" }, "description": "Shell commands run after the write, stopping at the first failure; {touched} expands to the changed paths" },
+    "verify": { "type": "array", "items": { "type": "string" }, "description": "Shell commands run after the write, stopping at the first failure; {touched} expands to the written paths that still exist" },
     "on_verify_fail": { "enum": ["keep", "revert"], "default": "keep", "description": "revert puts every file back (and deletes created ones) when a verify command fails; keep leaves them for a fix-forward" },
     "verify_output": { "enum": ["always", "on_fail"], "default": "always", "description": "on_fail hides the output of verify commands that passed" },
     "dry_run": { "type": "boolean", "default": false, "description": "Check every op and return a diff; write nothing" },
     "diff": { "type": "boolean", "default": false, "description": "Include the unified diff in the result" },
+    "journal": { "type": "boolean", "default": false, "description": "Keep a private, compressed snapshot for batchx undo" },
     "durable": { "type": "boolean", "default": false, "description": "fsync every file before reporting success (slower)" }
   },
   "$defs": {
@@ -49,18 +51,31 @@ pub const APPLY: &str = r##"{
       "type": "object",
       "required": ["file"],
       "additionalProperties": false,
+      "allOf": [
+        { "if": {"required":["create"]}, "then": {"not":{"anyOf":[{"required":["if_match"]},{"required":["delete"]},{"required":["rename"]}]},"properties":{"ops":{"maxItems":0}}} },
+        { "if": {"required":["delete"]}, "then": {"required":["if_match"],"not":{"required":["rename"]},"properties":{"ops":{"maxItems":0}}} },
+        { "if": {"required":["rename"]}, "then": {"required":["if_match"]} }
+      ],
       "properties": {
         "file": { "type": "string" },
+        "if_match": { "type": "string", "pattern": "^[0-9a-f]{16}$", "minLength": 16, "maxLength": 16, "description": "Copy the whole-file snapshot tag from probe. A mismatch aborts the entire batch with stale_file. Existing files only." },
         "ops": { "type": "array", "items": { "$ref": "#/$defs/op" }, "description": "Applied in order to one in-memory copy of the file; all files are checked before any is written" },
+        "delete": { "const": true, "description": "Delete a regular file; requires if_match and cannot be combined with ops" },
+        "rename": { "type": "string", "description": "Move to a new path; requires if_match. Optional ops edit the source before moving" },
         "create": { "type": "string", "description": "Full content of a NEW file (it must not exist; parent directories are created). Use instead of ops" }
       }
     },
     "op": {
       "type": "object",
       "additionalProperties": false,
-      "description": "One of: replace (old+new), insert (old+before|after), range (from+to+new, plus lines when `to` is not unique), JSON edit (set+value | delete)",
+      "description": "Literal, range, hashline, bounded regex, or structured pointer edit",
       "properties": {
-        "old": { "type": "string", "description": "Exact text to find; must match exactly `count` times" },
+        "old": { "type": "string", "description": "Literal text, or a Rust regex pattern when regex is true" },
+        "regex": { "type": "boolean", "description": "Require exactly count or 1..max_matches nonempty matches. Replacement is literal." },
+        "max_matches": { "type": "integer", "minimum": 1 },
+        "at_hash": { "type": "string", "description": "Single line token from probe, without the pipe. Requires file if_match." },
+        "from_hash": { "type": "string", "description": "First line token in a range, inclusive" },
+        "to_hash": { "type": "string", "description": "Last line token in a range, inclusive" },
         "new": { "type": "string", "description": "Replacement for `old`, or for the from..to range" },
         "before": { "type": "string", "description": "Insert this text immediately before `old` (`old` stays untouched)" },
         "after": { "type": "string", "description": "Insert this text immediately after `old` (`old` stays untouched)" },
@@ -69,11 +84,14 @@ pub const APPLY: &str = r##"{
         "to": { "type": "string", "description": "End of the block (inclusive): a match after `from`. If it occurs more than once, `lines` says which" },
         "lines": { "type": "integer", "minimum": 1, "description": "How many lines from..to spans. Optional when `to` occurs once after `from` and the block is at most 40 lines; otherwise required. With it, the `to` whose span equals it is the one used, and it is refused when none does" },
         "set": { "type": "string", "description": "JSON Pointer (RFC 6901, `~1` = `/`, `~0` = `~`) of a member to set or add; `/-` appends to an array. Missing parents are created" },
-        "value": { "description": "Any JSON value (null included) for `set`" },
+        "value": { "anyOf": [{"type":"object"},{"type":"array"},{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"}], "description": "Any JSON value (null included) for `set`" },
         "delete": { "type": "string", "description": "JSON Pointer of a member or array item to remove" }
       },
       "oneOf": [
-        { "required": ["old", "new"] },
+        { "required": ["old", "new"], "properties": {"regex":{"const":false}}, "not":{"required":["max_matches"]} },
+        { "required": ["old", "new", "regex"], "properties": {"regex":{"const":true}}, "oneOf":[{"required":["count"]},{"required":["max_matches"]}] },
+        { "required": ["at_hash", "new"] },
+        { "required": ["from_hash", "to_hash", "new"] },
         { "required": ["old", "before"] },
         { "required": ["old", "after"] },
         { "required": ["from", "to", "new"] },
@@ -82,6 +100,11 @@ pub const APPLY: &str = r##"{
       ]
     }
   }
+}"##;
+
+pub const DIFF_SAFE: &str = r##"{
+  "type": "object", "additionalProperties": false, "required": ["a", "b"],
+  "properties": {"a":{"type":"string"},"b":{"type":"string"},"context":{"type":"integer","minimum":0},"max_bytes":{"type":"integer","minimum":0}}
 }"##;
 
 pub const PROBE: &str = r##"{
@@ -96,6 +119,14 @@ pub const PROBE: &str = r##"{
     "max_total_bytes": { "type": "integer", "default": 16000 },
     "git_status": { "type": "boolean", "default": false },
     "git_diff_stat": { "type": "boolean", "default": false },
+    "hashlines": { "type": "boolean", "default": false },
+    "files": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["glob"],
+      "properties": {
+        "glob": { "oneOf": [{"type":"string"}, {"type":"array","minItems":1,"items":{"type":"string"}}] },
+        "path": { "type": "string" }, "hidden": { "type":"boolean" }, "limit": { "type":"integer", "minimum":1 }
+      }
+    } },
     "ls": { "type": "array", "items": { "type": "string" }, "description": "Directories to list" },
     "reads": {
       "type": "array",
