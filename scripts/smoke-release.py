@@ -12,7 +12,8 @@ from tempfile import TemporaryDirectory
 
 def smoke(archive: Path, version: str) -> None:
     expected, name = archive.with_suffix(archive.suffix + ".sha256").read_text().split()
-    assert name == archive.name
+    # sha256sum prints `*name` in binary mode, which is its default in Git for Windows.
+    assert name.removeprefix("*") == archive.name
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == expected
     with TemporaryDirectory(prefix="batchx-release-smoke-") as temp:
         root = Path(temp).resolve()

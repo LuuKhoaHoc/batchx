@@ -2224,7 +2224,10 @@ fn remove_empty_dirs(created_dirs: &[PathBuf]) {
 }
 
 fn run_verify(root: &Path, cmd: &str) -> Result<VerifyReport> {
-    let script = format!("set -o pipefail 2>/dev/null\n{{ {cmd}\n}} 2>&1");
+    // A POSIX shell exits when `set` gets an option it lacks (dash before 0.5.12 has no pipefail,
+    // and `2>/dev/null` does not stop that), so probe it in a subshell first.
+    let script =
+        format!("if (set -o pipefail) 2>/dev/null; then set -o pipefail; fi\n{{ {cmd}\n}} 2>&1");
     let out = Command::new("sh")
         .arg("-c")
         .arg(&script)
