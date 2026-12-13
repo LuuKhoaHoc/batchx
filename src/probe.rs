@@ -2,13 +2,13 @@
 //! in one call, with per-line and total output caps and secret files redacted.
 
 use crate::guard::{head, is_git_internal, is_secret_path, looks_binary, rel, resolve_in_root};
-use crate::{hashline, snapshot};
+use crate::{hashline, outline, snapshot};
 use anyhow::{Context, Result};
 use ignore::{overrides::OverrideBuilder, WalkBuilder};
 use regex::RegexBuilder;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 pub const EXAMPLE: &str = r#"
@@ -18,9 +18,12 @@ pub const EXAMPLE: &str = r#"
   "max_total_bytes": 16000,
   "git_status": true,
   "git_diff_stat": false,
+  "git_diff": { "paths": ["apps/hr/src"], "context": 3, "max_lines": 200 },
+  "hashlines": true,
   "ls": ["apps/hr/src/features/salary/utils"],
   "reads": [
-    { "file": "apps/hr/src/features/salary/hooks/useTimesheet.ts", "start": 1335, "end": 1380 }
+    { "file": "apps/hr/src/features/salary/hooks/useTimesheet.ts", "start": 1335, "end": 1380 },
+    { "file": "apps/hr/src/features/salary/hooks/useTimesheet.ts", "outline": true }
   ],
   "searches": [
     { "pattern": "buildQueryParams(", "path": "apps/hr/src/features/salary", "glob": "*.tsx", "context": 2, "limit": 20 },
@@ -41,6 +44,9 @@ struct ProbeRequest {
     git_status: bool,
     #[serde(default)]
     git_diff_stat: bool,
+    /// `true`, or `{paths, staged, context, max_lines}`: the working-tree diff, capped.
+    #[serde(default)]
+    git_diff: Option<serde_json::Value>,
     #[serde(default)]
     ls: Vec<PathBuf>,
     #[serde(default)]
@@ -59,6 +65,9 @@ struct ReadReq {
     file: PathBuf,
     start: Option<usize>,
     end: Option<usize>,
+    /// Only the definition lines (functions, types, headings) of the window, not its text.
+    #[serde(default)]
+    outline: bool,
 }
 
 #[derive(Deserialize)]
@@ -184,6 +193,15 @@ pub fn collect(raw: &str) -> Result<ProbeResult> {
     if req.git_diff_stat {
         git(&root, &["diff", "--stat"], "git diff --stat", &mut out);
     }
+    match &req.git_diff {
+        None | Some(serde_json::Value::Null | serde_json::Value::Bool(false)) => {}
+        Some(serde_json::Value::Bool(true)) => git_diff(&root, &GitDiffOpts::default(), &mut out),
+        Some(raw) => {
+            let opts: GitDiffOpts = serde_json::from_value(raw.clone())
+                .context("invalid git_diff: use true or {paths, staged, context, max_lines}")?;
+            git_diff(&root, &opts, &mut out);
+        }
+    }
     for p in &req.ls {
         ls(&root, p, &mut out);
     }
@@ -302,6 +320,17 @@ fn read(root: &Path, r: &ReadReq, hashlines: bool, out: &mut Out) {
             "== read {shown}: start {start} is past the end ({total} lines){tag}"
         ));
     }
+    if r.outline {
+        return outline(
+            &path,
+            &shown,
+            &lines,
+            (start, r.end),
+            hashlines && !tag.is_empty(),
+            &tag,
+            out,
+        );
+    }
     let end = r
         .end
         .unwrap_or(start.saturating_add(DEFAULT_READ_LINES - 1))
@@ -313,6 +342,229 @@ fn read(root: &Path, r: &ReadReq, hashlines: bool, out: &mut Out) {
         } else {
             out.line(&format!("{}:{l}", i + 1));
         }
+    }
+}
+
+const DIFF_CONTEXT: usize = 3;
+const DIFF_LINES: usize = 200;
+const DIFF_PATHS_MAX: usize = 400;
+
+/// `git_diff` as an object. Every field is optional; `true` means all defaults.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GitDiffOpts {
+    /// Limit the diff to these paths (relative to the root).
+    #[serde(default)]
+    paths: Vec<PathBuf>,
+    /// Show the index against HEAD (`git diff --cached`) instead of the working tree.
+    #[serde(default)]
+    staged: bool,
+    #[serde(default = "d_context")]
+    context: usize,
+    #[serde(default = "d_diff_lines")]
+    max_lines: usize,
+}
+
+impl Default for GitDiffOpts {
+    fn default() -> Self {
+        Self {
+            paths: Vec::new(),
+            staged: false,
+            context: DIFF_CONTEXT,
+            max_lines: DIFF_LINES,
+        }
+    }
+}
+
+fn d_context() -> usize {
+    DIFF_CONTEXT
+}
+fn d_diff_lines() -> usize {
+    DIFF_LINES
+}
+
+fn git_bytes(root: &Path, args: &[String]) -> Result<Vec<u8>, String> {
+    let o = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .arg("--literal-pathspecs")
+        .args(args)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if o.status.success() {
+        Ok(o.stdout)
+    } else {
+        Err(String::from_utf8_lossy(&o.stderr).trim().to_string())
+    }
+}
+
+/// Changed files git reports for `args`, secret files dropped (their names are counted, their
+/// content never read), as `(kept, secret_skipped)`.
+fn changed_names(
+    root: &Path,
+    args: &[&str],
+    specs: &[String],
+) -> Result<(Vec<String>, usize), String> {
+    let mut full: Vec<String> = args.iter().map(ToString::to_string).collect();
+    full.push("--".into());
+    full.extend(specs.iter().cloned());
+    let raw = git_bytes(root, &full)?;
+    let (mut kept, mut secret) = (Vec::new(), 0);
+    for name in String::from_utf8_lossy(&raw)
+        .split('\0')
+        .filter(|n| !n.is_empty())
+    {
+        if is_secret_path(&root.join(name)) {
+            secret += 1;
+        } else if !is_git_internal(Path::new(name)) {
+            kept.push(name.to_string());
+        }
+    }
+    Ok((kept, secret))
+}
+
+/// The agent's own changes, capped: `git diff` with secret files left out and `index` lines
+/// dropped. Untracked files are not part of a diff, so they are only counted.
+fn git_diff(root: &Path, o: &GitDiffOpts, out: &mut Out) {
+    let label = if o.staged {
+        "git diff --cached"
+    } else {
+        "git diff"
+    };
+    let mut specs = Vec::new();
+    for p in &o.paths {
+        let inside = if p.is_absolute() {
+            p.strip_prefix(root).map(Path::to_path_buf).ok()
+        } else {
+            Some(p.clone())
+        };
+        match inside {
+            Some(r)
+                if !r.components().any(|c| matches!(c, Component::ParentDir))
+                    && !is_git_internal(&r) =>
+            {
+                specs.push(r.to_string_lossy().replace('\\', "/"));
+            }
+            _ => {
+                return out.line(&format!(
+                    "== {label}: {} is not a path inside the root",
+                    p.display()
+                ))
+            }
+        }
+    }
+    let mut list = vec!["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff"];
+    if o.staged {
+        list.push("--cached");
+    }
+    let (names, secret) = match changed_names(root, &list, &specs) {
+        Ok(found) => found,
+        Err(e) => return out.line(&format!("== {label}: error: {e}")),
+    };
+    let untracked = if o.staged {
+        0
+    } else {
+        changed_names(
+            root,
+            &["ls-files", "--others", "--exclude-standard", "-z"],
+            &specs,
+        )
+        .map_or(0, |(kept, _)| kept.len())
+    };
+    let mut notes = String::new();
+    if secret > 0 {
+        notes.push_str(&format!(", {secret} secret files skipped"));
+    }
+    if untracked > 0 {
+        notes.push_str(&format!(
+            ", {untracked} untracked files not shown (see git_status)"
+        ));
+    }
+    if names.is_empty() {
+        return out.line(&format!("== {label} (clean{notes})"));
+    }
+    let shown_names = &names[..names.len().min(DIFF_PATHS_MAX)];
+    let mut args: Vec<String> = [
+        "diff",
+        "--no-color",
+        "--no-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+    ]
+    .iter()
+    .map(ToString::to_string)
+    .collect();
+    args.push(format!("-U{}", o.context));
+    if o.staged {
+        args.push("--cached".into());
+    }
+    args.push("--".into());
+    args.extend(shown_names.iter().cloned());
+    let text = match git_bytes(root, &args) {
+        Ok(raw) => String::from_utf8_lossy(&raw).into_owned(),
+        Err(e) => return out.line(&format!("== {label}: error: {e}")),
+    };
+    let rows: Vec<&str> = text
+        .lines()
+        .filter(|l| !(l.starts_with("index ") && l.contains("..")))
+        .collect();
+    out.line(&format!(
+        "== {label} ({} files, {} lines{notes})",
+        names.len(),
+        rows.len()
+    ));
+    for l in rows.iter().take(o.max_lines) {
+        out.line(l);
+    }
+    if rows.len() > o.max_lines {
+        out.line(&format!(
+            "... (+{} more lines; narrow with git_diff.paths or raise max_lines)",
+            rows.len() - o.max_lines
+        ));
+    }
+}
+
+const OUTLINE_CAP: usize = 300;
+
+/// Definition lines only (see `outline`), with the same tag format as a line read.
+fn outline(
+    path: &Path,
+    shown: &str,
+    lines: &[&str],
+    window: (usize, Option<usize>),
+    tagged: bool,
+    snapshot_tag: &str,
+    out: &mut Out,
+) {
+    let total = lines.len();
+    let Some(defs) = outline::definitions(path, lines) else {
+        return out.line(&format!(
+            "== outline {shown}: no outline rules for this file type ({}); read a line window instead",
+            outline::SUPPORTED
+        ));
+    };
+    let start = window.0;
+    let end = window.1.unwrap_or(total).clamp(start, total);
+    let picked: Vec<usize> = defs
+        .into_iter()
+        .filter(|i| (start - 1..end).contains(i))
+        .collect();
+    out.line(&format!(
+        "== outline {shown}:{start}-{end} (of {total}, {} definitions){snapshot_tag}",
+        picked.len()
+    ));
+    for &i in picked.iter().take(OUTLINE_CAP) {
+        if tagged {
+            out.line(&format!("{}|{}", hashline::line_tag(i, lines[i]), lines[i]));
+        } else {
+            out.line(&format!("{}:{}", i + 1, lines[i]));
+        }
+    }
+    if picked.len() > OUTLINE_CAP {
+        out.line(&format!(
+            "... (+{} more; narrow with start/end)",
+            picked.len() - OUTLINE_CAP
+        ));
     }
 }
 

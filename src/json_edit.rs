@@ -889,6 +889,11 @@ fn jsonc_splice(text: &str, masked: &str, edits: Vec<Edit>) -> Result<String, Js
     Ok(splice(text, edits))
 }
 
+/// The value of a JSON document that may hold comments and trailing commas.
+pub fn jsonc_value(text: &str) -> Result<Value, JsonError> {
+    serde_json::from_str(&jsonc_view(text)?).map_err(|e| err("json_parse_error", e.to_string()))
+}
+
 pub fn apply_jsonc(text: &str, crlf: bool, op: &JsonOp) -> Result<String, JsonError> {
     let mask = jsonc_view(text)?;
     let toks = tokens(op.pointer())?;

@@ -1,0 +1,96 @@
+{
+ "row": {
+  "task": "rename-01",
+  "kind": "rename",
+  "arm": "batchx",
+  "sample": 0,
+  "ok": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 16.7,
+  "turns": 6,
+  "tool_calls": 5,
+  "tool_errors": 1,
+  "in": 24150,
+  "out": 268,
+  "cached": 0,
+  "first_in": 2412,
+  "ended": "done",
+  "tools_used": [
+   "probe",
+   "probe",
+   "probe",
+   "apply",
+   "probe"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Rename the identifier `workerTypeOption` to `workerTypeOptionV2` everywhere it occurs in the repository (declaration, usages and comments)."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"workerTypeOption\",\"literal\":true,\"limit\":100,\"context\":1}],\"git_status\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "== git status --short\n(clean)\n== search \"workerTypeOption\" in . -> 5 matches in 1 files\npackages/vite/src/node/plugins/worker.ts-313-        : 'module'\npackages/vite/src/node/plugins/worker.ts:314:      const workerTypeOption = `{\npackages/vite/src/node/plugins/worker.ts-315-        ${workerType === 'module' ? `type: \"module\",` : ''}\n--\npackages/vite/src/node/plugins/worker.ts-341-              if (!objURL) throw ''\npackages/vite/src/node/plugins/worker.ts:342:              const worker = new ${workerConstructor}(objURL, ${workerTypeOption});\npackages/vite/src/node/plugins/worker.ts-343-              worker.addEventListener(\"error\", () => {\n--\npackages/vite/src/node/plugins/worker.ts-349-   "
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/plugins/worker.ts\",\"start\":305,\"end\":402,\"hashlines\":true}]}"
+    }
+   ]
+  },
+  {
+   "tool": "invalid probe request JSON: unknown field `hashlines`, expected one of `file`, `start`, `end`, `outline` at line 1 column 94"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/plugins/worker.ts\",\"start\":305,\"end\":402}],\"hashlines\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/plugins/worker.ts:305-402 (of 491) if_match=a20ecc083c37c40e\n305:e3b0c44298fc1c14|\n306:2a97a6c47a39a17c|      const { format } = config.worker\n307:4e44452364e5c2ad|      const workerConstructor =\n308:1fd84043f648e9ad|        workerMatch[1] === 'sharedworker' ? 'SharedWorker' : 'Worker'\n309:a9939503435c813e|      const workerType = isBuild\n310:ce325f613ee3da8d|        ? format === 'es'\n311:03010948e7a1c715|          ? 'module'\n312:6c4576d0b66e1843|          : 'classic'\n313:5c5a330be495ebb0|        : 'module'\n314:e739b0f1aafd5637|      const workerTypeOption = `{\n315:4e416e580aa8f081|        ${workerType === 'module' ? `type: \"module\",` : ''}\n316:d7f2da53a2df10ef"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/worker.ts\",\"if_match\":\"a20ecc083c37c40e\",\"ops\":[{\"old\":\"workerTypeOption\",\"regex\":false,\"count\":5,\"new\":\"workerTypeOptionV2\"}]}],\"return_hashlines\":true,\"diff\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":5,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/plugins/worker.ts\":\"f1688880badfa58e\"},\"after_lines\":{\"packages/vite/src/node/plugins/worker.ts\":\"312:6c4576d0b66e1843|          : 'classic'\\n313:5c5a330be495ebb0|        : 'module'\\n314:b5ac593932243eea|      const workerTypeOptionV2 = `{\\n315:4e416e580aa8f081|        ${workerType === 'module' ? `type: \\\"module\\\",` : ''}\\n316:d7f2da53a2df10ef|        name: options?.name\\n--\\n340:d22026cf3bb3bf85|              objURL = blob && (self.URL || self.webkitURL).createObjectURL(blob);\\n341:1b950aa3f887ace7|              if (!objURL) throw ''\\n342:4ca67f27cfdb21f1|              const worker = new"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"workerTypeOption\",\"literal\":true,\"limit\":100}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"workerTypeOption\" in . -> 5 matches in 1 files\npackages/vite/src/node/plugins/worker.ts:314:      const workerTypeOptionV2 = `{\npackages/vite/src/node/plugins/worker.ts:342:              const worker = new ${workerConstructor}(objURL, ${workerTypeOptionV2});\npackages/vite/src/node/plugins/worker.ts:350:                ${workerTypeOptionV2}\npackages/vite/src/node/plugins/worker.ts:366:              ${workerTypeOptionV2}\npackages/vite/src/node/plugins/worker.ts:396:            ${workerTypeOptionV2}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Renamed `workerTypeOption` to `workerTypeOptionV2` in its declaration and all usages.",
+   "calls": []
+  }
+ ]
+}

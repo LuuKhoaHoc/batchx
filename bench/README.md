@@ -527,6 +527,33 @@ Every tracked strict-JSON file of the checkout under 200 KB (287 files; 23 skipp
 | python-json | 287/287 | 1518 | 24 | +18 |
 | patchloom-doc | 285/287 | 1516 | 24 | +18 |
 
+## Fix-forward loop and outline (no model)
+
+Script: `loop_bench.py`; batchx 0.4.0 @ 439f7db-dirty, vite @ 814120f, tiktoken o200k_base, seed 20261213. Scripted agents run the real tools and parse the real output for the tags and `if_match` they use next, so a wrong tag or a stale `if_match` fails the run; every trial ends with a byte check against the expected file. Tokens are what the agent sends plus what it receives, not its reasoning or the context each extra turn re-sends, so the call count matters on top of them.
+
+**Fix-forward loop** (20 vite files). Edit two lines, the check fails, fix the same two lines, it fails again, fix them and add a line, green: three applies. Medians.
+
+| approach | tool calls | tokens |
+| --- | ---: | ---: |
+| native str_replace | 10 | 894 |
+| batchx literal | 4 | 825 |
+| batchx hashline, re-probe | 6 | 1,735 |
+| batchx hashline, after-state | 4 | 1,691 |
+
+`re-probe` is batchx before `after_tags`: a probe before each follow-up for the new `if_match` and tags. `after-state` is one probe, then `return_hashlines` and `after_tags` feed each fix. It saves calls (a turn each), not tokens: the returned rows cost about what the window they replace did. Literal `old`/`new` needs no tags at all and is cheaper than either hashline flow for short lines; hashlines pay off when the replaced block is long enough that retyping it costs more than a tag per line. `return_hashlines` is off by default and unrelated to the diff-echo review probe above: it returns coordinates, not a review aid.
+
+**Finding a block in a large file** (15 vite files of 600-3,000 lines, a function chosen at random). Medians.
+
+| approach | tool calls | tokens |
+| --- | ---: | ---: |
+| scan 150-line windows | 3 | 4,615 |
+| read the whole file | 1 | 10,594 |
+| outline + window | 2 | 1,357 |
+| search by name (name known) | 1 | 427 |
+
+`outline + window` is an `outline` read of the file, then a 16-line window at the definition. Searching by name is the cheaper path whenever the name is known; the outline is for when it is not.
+
+
 ## Model in the loop
 
 The other suites have no model in them. This one gives a model the same task, the same file excerpt and each tool's own documentation (batchx: its JSON Schema; python-skill: the `batch-with-python` template; patchloom: `patchloom schema --format prompt --tier weak`; native-edit: a *modelled* exact-match edit tool, not a vendor's real one), runs what it writes, and checks every byte of the result. Tasks are generated from real vite source files with the expected result computed in Python: a single-line change, three files at once, a 8-20 line block, an insertion, one of two identical lines, and a CRLF file. Script: `llm_eval.py` (`--selftest` proves every runner and the judge with oracle payloads, no API).
@@ -571,6 +598,48 @@ Right after repair, by task kind (of 15 each):
 
 After the optional range guard change, first-try block results moved from 21/30 to 23/30 for batchx and 27/30 to 24/30 for the unchanged Patchloom control. This run-to-run comparison does not isolate an improvement.
 
+## Agentic loop with a model
+
+[`agent_eval.py`](agent_eval.py) runs the loop an agent really runs, not one edit against a pasted excerpt: the task names a function or quotes a line, the model has to find the file in the 89 non-test `.ts` files of `packages/vite/src/node`, read it, edit it and say when it is done. Same task, same system prompt and same model (`cx/gpt-6-luna`) for both arms; the only difference is the tool set.
+
+| arm | tools the model sees |
+| --- | --- |
+| batchx | the real `batchx mcp --root <fixture>` over stdio: `probe`, `apply`, `diff_safe`, `undo`, `tx_list` with their `tools/list` schemas verbatim, plus the text `batchx init` prints |
+| native | `read_file` (numbered lines, offset/limit), `grep` (ripgrep) and `str_replace` (exact, unique unless `replace_all`) |
+
+Per seed, 24 tasks: 6 each of `rename` (an identifier used 3-6 times in one file), `line-edit` (one quoted line inside a named function), `block` (make a short function read exactly as given) and `multi` (three one-line edits in three files). Two seeds (11 and 13, different tasks) x 2 samples x 2 arms = 192 trials, at most 14 model turns each. A trial is `ok` only when exactly the expected files changed to exactly the expected bytes. Tokens are the API's own usage numbers summed over every turn.
+
+| kind | arm | ok | turns | tool calls | tool errors | tokens (in + out) | first-turn input |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| all | batchx | 92/96 | 4.93 | 3.93 | 0.7 | 17,808 | 2,468 |
+| all | native | 92/96 | 3.94 | 2.94 | 0.02 | 3,555 | 523 |
+| rename | batchx | 24/24 | 4.5 | 3.5 | 0.33 | 15,290 | 2,412 |
+| rename | native | 24/24 | 3.42 | 2.42 | 0 | 2,799 | 467 |
+| line-edit | batchx | 24/24 | 4.83 | 3.83 | 0.5 | 14,939 | 2,422 |
+| line-edit | native | 24/24 | 3.58 | 2.58 | 0.04 | 2,594 | 476 |
+| block | batchx | 22/24 | 4.79 | 3.79 | 0.79 | 17,249 | 2,524 |
+| block | native | 20/24 | 4.75 | 3.75 | 0.04 | 5,799 | 579 |
+| multi | batchx | 22/24 | 5.58 | 4.58 | 1.17 | 23,752 | 2,514 |
+| multi | native | 24/24 | 4 | 3 | 0 | 3,030 | 569 |
+
+Over the 89 task/sample pairs both arms solved, batchx used 1.33x the turns and 5.75x the tokens (medians per pair); it needed fewer turns in 15, the same in 16 and more in 58, and fewer tokens in 1. Full table, failed trials and per-trial conversations: [agent/RESULTS.md](agent/RESULTS.md), [agent/results.json](agent/results.json), [seed 11](agent/seed-11/RESULTS.md) and [seed 13](agent/seed-13/RESULTS.md) with their `traces/`.
+
+**Reading it.**
+
+- **No turn or token advantage here.** Accuracy is a tie (92/96 each, inside the noise). batchx is slower per task on this model and these tasks, and most of the gap is fixed cost: the five MCP schemas are about 2.5k tokens (`apply` alone about 1.5k) and are re-sent every turn, so first-turn input is 2,468 against 523, roughly 12.2k of batchx's 17.4k mean input tokens (2,468 x 4.93 turns). For one edit, `grep` then `str_replace` is two calls and `probe` then `apply` is also two, so nothing offsets that prefix.
+- **`multi` does not favour batchx.** Each `multi` task quotes the file and the exact line, so native needs no search: 24 of 24 trials were three sequential `str_replace` calls. The batchx models began all 96 trials with a `probe` they did not need (the shipped agent rules say to probe first), so they spent about 4.6 calls where one `apply` with three literal ops would have done. The 'one call for N files' argument needs a task whose edits depend on each other, or where a rollback matters; this eval has none.
+- **Tool errors are the model misusing the schema, not the server failing.** 0.7 per trial against 0.02. Of 158 `apply` calls, 28 passed `git_diff` (a `probe` field) to `apply`, 97 set `diff: true` (which returns the diff and costs tokens) and 15 used the legacy grouped `replace` form, 8 of them with the wrong tuple shape. Each rejected call costs one more turn.
+- **Tried and reverted: tell the model to skip the probe.** Agent rules reading 'if you already hold the exact text, call `apply` directly with literal ops; `git_diff` is a `probe` field' cut tokens 10% on seed 13 (15,869 vs 17,605) but raised tool errors from 0.56 to 1.58 per trial and lowered accuracy from 45/48 to 43/48, because unguarded literal anchors were guessed wrong more often than a probed `if_match` allows. Not shipped; [results](agent/rules-skip-probe-seed-13/RESULTS.md).
+- **What it does not measure:** atomic multi-file rollback, concurrent writers, drift guards and `undo`, which are the reasons to use batchx and are covered by the sections above. One model, one repo, 4 task kinds, 2 samples per task: differences of a few trials are noise. `cached_tokens` is not reported by this endpoint, so a provider with prompt caching would bill the static schema prefix at a lower rate than counted here.
+
+Harness history: the first run used seed 7 and a system prompt that also said 'check nothing else changed'. Only the batchx arm has a tool for that (`probe` `git_diff`, `apply` `diff`), so it spent turns and diff tokens the native arm could not; the sentence was removed and seed 7 is not reported. The harness was also given a 60 s timeout on MCP replies so a silent server cannot hang a run.
+
+```bash
+python bench/agent_eval.py --repo ~/path/to/vite --batchx target/release/batchx --out bench/agent/seed-11 --seed 11 --traces
+python bench/agent_eval.py --merge bench/agent/seed-11 bench/agent/seed-13 --out bench/agent   # pool seeds, no API
+python bench/agent_eval.py --repo ~/path/to/vite --selftest                                  # no API: judge, native tools, MCP client
+```
+
 ## Diff-echo probe (tried, not built)
 
 Silent wrong edits are the model's, not the tool's. One idea was to echo the changed lines back after a successful `apply` so the model can see its own mistake. Before building it, each finished trial above was also shown to a model as only the task and the resulting diff, with the question whether the change is exactly right (`llm_eval.py --review`; the tool that made the change does not matter here).
@@ -599,4 +668,4 @@ A gate that fires on 38% of correct edits costs more turns than the silent error
 
 ## Not measured
 
-LLM latency per turn (seconds, it dominates wall time), price per token, model accuracy beyond the 2 model(s) and the 6 task kinds above, any model in the loop on a TypeScript monorepo other than vite, any vendor's real edit tool beyond the modelled semantics, general concurrent-writer behavior beyond the targeted two-process fixture, repositories much larger than the vite checkout. One machine; the main suite timings are medians of 15 runs and move with disk and load (fsync-bound rows vary most).
+LLM latency per turn (seconds, it dominates wall time), price per token, model accuracy beyond the 2 model(s) and the 6 task kinds above, any model in the loop on a TypeScript monorepo other than vite, a model other than `cx/gpt-6-luna` in the agentic loop, any vendor's real edit tool beyond the modelled semantics, general concurrent-writer behavior beyond the targeted two-process fixture, repositories much larger than the vite checkout. One machine; the main suite timings are medians of 15 runs and move with disk and load (fsync-bound rows vary most).

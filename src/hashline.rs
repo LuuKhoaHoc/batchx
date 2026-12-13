@@ -313,6 +313,48 @@ fn splice(text: &str, mut edits: Vec<Edit>) -> String {
     out
 }
 
+/// Line ranges of `new` (0-based, end exclusive) that differ from `old`, each widened by
+/// `context` lines and merged when they touch. A diff that runs out of time is still valid, only
+/// less minimal.
+pub fn changed_ranges(old: &str, new: &str, context: usize) -> Vec<std::ops::Range<usize>> {
+    let (old, new): (Vec<&str>, Vec<&str>) = (old.lines().collect(), new.lines().collect());
+    let diff = similar::TextDiff::configure()
+        .timeout(std::time::Duration::from_millis(500))
+        .diff_slices(&old, &new);
+    diff.grouped_ops(context)
+        .iter()
+        .filter_map(|group| {
+            let range = group.first()?.new_range().start..group.last()?.new_range().end;
+            (range.start < range.end).then_some(range)
+        })
+        .collect()
+}
+
+/// The lines of `text` inside `ranges` as `N:hash|line` rows (the format `probe` prints with
+/// `hashlines: true`), hunks separated by `--`. Stops before `max_bytes`; the flag says it did.
+pub fn tagged_windows(
+    text: &str,
+    ranges: &[std::ops::Range<usize>],
+    max_bytes: usize,
+    max_chars: usize,
+) -> (String, bool) {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = String::new();
+    for (n, range) in ranges.iter().enumerate() {
+        if n > 0 {
+            out.push_str("--\n");
+        }
+        for i in range.clone() {
+            let row = format!("{}|{}\n", line_tag(i, lines[i]), head(lines[i], max_chars));
+            if out.len() + row.len() > max_bytes {
+                return (out, true);
+            }
+            out.push_str(&row);
+        }
+    }
+    (out, false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -511,5 +553,50 @@ mod tests {
         assert_eq!(run(TEXT, &ops), Err(vec![(0, "empty_or_noop")]));
         let ops = [insert(0, TEXT, 2, true, "")];
         assert_eq!(run(TEXT, &ops), Err(vec![(0, "empty_or_noop")]));
+    }
+
+    #[test]
+    fn changed_ranges_cover_each_hunk_with_context_and_merge_close_ones() {
+        let old = "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n";
+        let new = "a\nB\nc\nd\ne\nf\ng\nh\ni\nJ\n";
+        assert_eq!(changed_ranges(old, new, 1), vec![0..3, 8..10]);
+        assert_eq!(changed_ranges(old, new, 4), vec![0..10]);
+        assert_eq!(
+            changed_ranges(old, old, 2),
+            Vec::<std::ops::Range<usize>>::new()
+        );
+        // lines removed leave only their neighbours; the whole file removed leaves nothing
+        assert_eq!(changed_ranges("a\nb\nc\n", "a\nc\n", 1), vec![0..2]);
+        assert!(changed_ranges("a\nb\n", "", 2).is_empty());
+        assert_eq!(changed_ranges("", "x\ny\n", 2), vec![0..2]);
+    }
+
+    #[test]
+    fn tagged_windows_print_probe_rows_and_obey_the_budget() {
+        let text = "alpha\nbeta\ngamma\ndelta\n";
+        let (out, cut) = tagged_windows(text, &[0..1, 3..4], 1000, 200);
+        assert!(!cut);
+        let want = format!(
+            "{}|alpha\n--\n{}|delta\n",
+            line_tag(0, "alpha"),
+            line_tag(3, "delta")
+        );
+        assert_eq!(out, want);
+        // every printed tag is one a hashline op accepts
+        assert!(Snapshot {
+            text,
+            lines: split_lines(text)
+        }
+        .locate(out.split('|').next().unwrap())
+        .is_ok());
+        let (out, cut) = tagged_windows(text, std::slice::from_ref(&(0..4)), 40, 200);
+        assert!(cut && out.len() <= 40, "{out}");
+        let (out, _) = tagged_windows(
+            "x".repeat(30).as_str(),
+            std::slice::from_ref(&(0..1)),
+            1000,
+            10,
+        );
+        assert!(out.trim_end().ends_with("xxxxxxxxxx…"), "{out}");
     }
 }

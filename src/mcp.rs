@@ -72,13 +72,13 @@ impl Server {
         let tools = [
             (
                 "probe",
-                "Read files, list globs and search the workspace",
+                "Read files, list globs, search, outline definitions and show the working-tree diff in one call",
                 schema::PROBE,
                 true,
             ),
             (
                 "apply",
-                "Apply a guarded edit transaction to the workspace. Set journal:true to get a tx_id that `undo` accepts",
+                "Apply a guarded edit transaction to the workspace. A success returns after_tags, the next if_match of each written file, so a follow-up edit needs no probe. Set journal:true to get a tx_id that `undo` accepts",
                 schema::APPLY,
                 false,
             ),
@@ -111,6 +111,7 @@ impl Server {
                     "Absolute workspace directory: one of the roots the client shared, or inside one. Optional when exactly one root is shared"}));
             }
             if name == "apply" && !allow_verify { props.remove("verify"); }
+            flatten_combinators(&mut input);
             if input["required"] == json!(["root"]) { input.as_object_mut().unwrap().remove("required"); }
             Ok(json!({"name": name, "description": description, "inputSchema": input,
                 "annotations": {"readOnlyHint": readonly, "destructiveHint": !readonly, "openWorldHint": name == "apply"}}))
@@ -385,6 +386,25 @@ impl Server {
             out.extend(self.handle(&line));
         }
         out
+    }
+}
+
+/// Some clients (Codex) turn `anyOf`/`oneOf`/`allOf` on an object schema into untyped objects, so
+/// the model loses every field name and guesses. Drop those rules from objects that list their
+/// `properties` (the server still validates each request and explains a refusal); type unions on
+/// a plain value, such as `value` or `glob`, stay.
+fn flatten_combinators(schema: &mut Value) {
+    match schema {
+        Value::Object(map) => {
+            if map.contains_key("properties") {
+                for key in ["anyOf", "oneOf", "allOf", "if", "then", "else", "not"] {
+                    map.remove(key);
+                }
+            }
+            map.values_mut().for_each(flatten_combinators);
+        }
+        Value::Array(items) => items.iter_mut().for_each(flatten_combinators),
+        _ => {}
     }
 }
 

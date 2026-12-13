@@ -34,6 +34,7 @@ pub const APPLY: &str = r##"{
     "dry_run": { "type": "boolean", "default": false, "description": "Check every op and return a diff; write nothing" },
     "diff": { "type": "boolean", "default": false, "description": "Include the unified diff in the result" },
     "journal": { "type": "boolean", "default": false, "description": "Keep a private, compressed snapshot for batchx undo" },
+    "return_hashlines": { "type": "boolean", "default": false, "description": "Also return after_lines: the lines around every changed hunk of each written file as `N:hash|text` rows (hunks split by `--`), ready for the next hashline edit. Every success already returns after_tags, the new if_match of each written file (up to 8 files)" },
     "durable": { "type": "boolean", "default": false, "description": "fsync every file before reporting success (slower)" }
   },
   "$defs": {
@@ -136,6 +137,18 @@ pub const PROBE: &str = r##"{
     "max_total_bytes": { "type": "integer", "default": 16000 },
     "git_status": { "type": "boolean", "default": false },
     "git_diff_stat": { "type": "boolean", "default": false },
+    "git_diff": {
+      "description": "The working-tree diff, capped, secret files left out. true uses the defaults. Untracked files are only counted",
+      "oneOf": [
+        { "type": "boolean" },
+        { "type": "object", "additionalProperties": false, "properties": {
+          "paths": { "type": "array", "items": { "type": "string" }, "description": "Only these paths (relative to root)" },
+          "staged": { "type": "boolean", "default": false, "description": "Index against HEAD (git diff --cached)" },
+          "context": { "type": "integer", "minimum": 0, "default": 3 },
+          "max_lines": { "type": "integer", "minimum": 1, "default": 200 }
+        } }
+      ]
+    },
     "hashlines": { "type": "boolean", "default": false },
     "files": { "type": "array", "items": {
       "type": "object", "additionalProperties": false, "required": ["glob"],
@@ -154,7 +167,8 @@ pub const PROBE: &str = r##"{
         "properties": {
           "file": { "type": "string" },
           "start": { "type": "integer", "description": "First line, 1-based" },
-          "end": { "type": "integer", "description": "Last line, inclusive (default: 150 lines from start)" }
+          "end": { "type": "integer", "description": "Last line, inclusive (default: 150 lines from start, the whole file for an outline)" },
+          "outline": { "type": "boolean", "default": false, "description": "Print only the definition lines (functions, types, classes, Markdown headings, TOML tables) with their line numbers, tagged like a read when hashlines is true. For source files in rs ts tsx js jsx py go md toml rb sh java kt cs swift scala php; then read or edit just the block you need" }
         }
       }
     },

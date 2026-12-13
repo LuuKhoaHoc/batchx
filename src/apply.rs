@@ -54,6 +54,14 @@ const DIFF_BUDGET: usize = 12_000;
 const VERIFY_TAIL_LINES: usize = 40;
 const VERIFY_LINE_CHARS: usize = 200;
 
+/// A success reports each written file's new `if_match` so the next edit needs no probe. That is
+/// a few dozen bytes per file, so only a small batch gets it; a bulk apply stays one short line.
+const AFTER_FILES_MAX: usize = 8;
+/// Context lines around each changed hunk in `after_lines`.
+const AFTER_CONTEXT: usize = 2;
+const AFTER_LINES_BUDGET: usize = 3_000;
+const AFTER_LINE_CHARS: usize = 200;
+
 /// A hint is only offered when the guessed line is at least this similar to the anchor line.
 const HINT_MIN_RATIO: f32 = 0.6;
 /// An anchor line with fewer non-whitespace chars than this is too thin to guess from.
@@ -90,6 +98,9 @@ struct ApplyRequest {
     verify: Vec<String>,
     #[serde(default)]
     journal: bool,
+    /// Also return `after_lines`: hashline-tagged lines around every changed hunk of each file.
+    #[serde(default)]
+    return_hashlines: bool,
 }
 
 #[derive(Deserialize)]
@@ -956,6 +967,11 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
     });
     let created = staged.iter().filter(|s| s.created()).count();
     let deleted = staged.iter().filter(|s| s.updated.is_none()).count();
+    let after = if reverted.is_none() {
+        after_state(&staged, req.return_hashlines)
+    } else {
+        After::default()
+    };
     print_json(
         out,
         serde_json::json!({
@@ -971,6 +987,10 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
                 .filter(|r| !r.kept.is_empty())
                 .map(|r| r.kept.clone()),
             "verify": verify,
+            "after_tags": (!after.tags.is_empty()).then_some(after.tags),
+            "after_omitted": (after.omitted > 0).then_some(after.omitted),
+            "after_lines": (!after.lines.is_empty()).then_some(after.lines),
+            "after_lines_truncated": after.truncated.then_some(true),
             "diff": req.diff.then(|| render_diffs(&staged)),
         }),
     )?;
@@ -1892,6 +1912,50 @@ fn show(line: &str, sq: &Squashed, s: usize, e: usize) -> String {
         out.push('…');
     }
     head(&out, 200)
+}
+
+/// What the written files hold now, read back after verify (a formatter may have rewritten them).
+#[derive(Default)]
+struct After {
+    tags: serde_json::Map<String, serde_json::Value>,
+    lines: serde_json::Map<String, serde_json::Value>,
+    omitted: usize,
+    truncated: bool,
+}
+
+/// Each surviving file's whole-file `if_match`, and with `with_lines` the tagged lines around what
+/// changed, so the agent can chain another edit without probing again.
+fn after_state(staged: &[Staged], with_lines: bool) -> After {
+    let live: Vec<&Staged> = staged.iter().filter(|s| s.updated.is_some()).collect();
+    let mut after = After::default();
+    if live.len() > AFTER_FILES_MAX {
+        after.omitted = live.len();
+        return after;
+    }
+    let mut budget = AFTER_LINES_BUDGET;
+    for s in live {
+        let Ok(bytes) = fs::read(&s.path) else {
+            continue;
+        };
+        let Ok(text) = std::str::from_utf8(&bytes) else {
+            continue;
+        };
+        after
+            .tags
+            .insert(s.rel.clone(), snapshot::tag(&bytes).into());
+        if !with_lines {
+            continue;
+        }
+        let before = String::from_utf8_lossy(&s.original);
+        let ranges = crate::hashline::changed_ranges(&before, text, AFTER_CONTEXT);
+        let (block, cut) = crate::hashline::tagged_windows(text, &ranges, budget, AFTER_LINE_CHARS);
+        budget = budget.saturating_sub(block.len());
+        after.truncated |= cut;
+        if !block.is_empty() {
+            after.lines.insert(s.rel.clone(), block.into());
+        }
+    }
+    after
 }
 
 fn render_diffs(staged: &[Staged]) -> String {

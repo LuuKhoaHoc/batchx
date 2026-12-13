@@ -1,6 +1,6 @@
 [package]
 name = "batchx"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 rust-version = "1.88"
 description = "Transactional probe/edit engine for coding agents (JSON on stdin)"
@@ -11,6 +11,13 @@ readme = "README.md"
 exclude = ["bench/"]
 keywords = ["agent", "llm", "refactoring", "cli", "transactional"]
 categories = ["command-line-utilities", "development-tools"]
+
+# cargo-binstall downloads the release archive instead of compiling: batchx-vX.Y.Z-<target>.tar.gz
+# holds a directory of the same name with the binary inside (scripts/package-release.sh).
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/batchx-v{ version }-{ target }.tar.gz"
+pkg-fmt = "tgz"
+bin-dir = "batchx-v{ version }-{ target }/{ bin }{ binary-ext }"
 
 [dependencies]
 anyhow = "1"

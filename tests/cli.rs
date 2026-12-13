@@ -1761,6 +1761,41 @@ fn mcp_stdout_contains_only_protocol_and_edits_real_files() {
     let tools = v[1]["result"]["tools"].as_array().unwrap();
     let names: Vec<_> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
     assert_eq!(names, ["probe", "apply", "diff_safe", "undo", "tx_list"]);
+    // Codex turns a combinator on an object schema into untyped objects, so the model guesses
+    // field names. No object that lists `properties` may carry one.
+    fn combinators(v: &Value, at: &str, bad: &mut Vec<String>) {
+        match v {
+            Value::Object(m) => {
+                for (k, child) in m {
+                    let here = format!("{at}/{k}");
+                    if m.contains_key("properties")
+                        && ["anyOf", "oneOf", "allOf", "if", "then", "else", "not"]
+                            .contains(&k.as_str())
+                    {
+                        bad.push(here.clone());
+                    }
+                    combinators(child, &here, bad);
+                }
+            }
+            Value::Array(a) => a
+                .iter()
+                .enumerate()
+                .for_each(|(i, c)| combinators(c, &format!("{at}/{i}"), bad)),
+            _ => {}
+        }
+    }
+    let mut bad = Vec::new();
+    for t in tools {
+        combinators(&t["inputSchema"], t["name"].as_str().unwrap(), &mut bad);
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+    let apply_props = &tools[1]["inputSchema"]["properties"];
+    assert!(apply_props["edits"].is_object() && apply_props["journal"].is_object());
+    // Property type unions survive: `glob` may still be a string or an array of strings.
+    assert!(
+        tools[0]["inputSchema"]["properties"]["searches"]["items"]["properties"]["glob"]["oneOf"]
+            .is_array()
+    );
     // Strict `--root`: no tool offers a per-call root.
     assert!(tools
         .iter()
@@ -2292,4 +2327,660 @@ fn mcp_follows_roots_list_changed_and_falls_back_to_the_working_directory() {
         "{}",
         mcp_text(&v[2])
     );
+}
+
+fn probe_text(req: Value) -> String {
+    let (code, out, err) = batchx(&["probe"], &req.to_string());
+    assert_eq!(code, 0, "{out}{err}");
+    out
+}
+
+/// The `if_match` a fresh probe reports for `file`.
+fn probe_tag(d: &tempfile::TempDir, file: &str) -> String {
+    let out = probe_text(serde_json::json!({"root": root(d), "reads": [{"file": file, "end": 1}]}));
+    out.split_once("if_match=")
+        .unwrap()
+        .1
+        .lines()
+        .next()
+        .unwrap()
+        .to_string()
+}
+
+const SEVEN: &str = "one\ntwo\nthree\nfour\nfive\nsix\nseven\n";
+
+#[test]
+fn success_returns_the_next_if_match_and_tagged_lines_so_a_follow_up_needs_no_probe() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.txt", SEVEN);
+    let (code, v) = apply(json!({"root": root(&d), "return_hashlines": true,
+        "edits": [{"file": "a.txt", "ops": [{"old": "four", "new": "FOUR"}]}]}));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["after_tags"]["a.txt"], probe_tag(&d, "a.txt"), "{v}");
+    let rows: Vec<&str> = v["after_lines"]["a.txt"]
+        .as_str()
+        .unwrap()
+        .lines()
+        .collect();
+    assert_eq!(rows.len(), 5, "{v}");
+    assert!(
+        rows[0].ends_with("|two") && rows[4].ends_with("|six"),
+        "{v}"
+    );
+    let tag = rows[2].strip_suffix("|FOUR").unwrap();
+    assert!(tag.starts_with("4:"), "{v}");
+
+    // the second edit uses only what the first reply said
+    let (code, v2) = apply(json!({"root": root(&d), "edits": [{"file": "a.txt",
+        "if_match": v["after_tags"]["a.txt"], "ops": [{"at_hash": tag, "new": "4"}]}]}));
+    assert_eq!(code, 0, "{v2}");
+    assert_eq!(read(d.path(), "a.txt"), SEVEN.replace("four", "4"));
+    assert_ne!(v2["after_tags"]["a.txt"], v["after_tags"]["a.txt"]);
+    assert!(
+        v2.get("after_lines").is_none(),
+        "tagged lines are opt-in: {v2}"
+    );
+}
+
+#[test]
+fn after_state_is_read_back_after_verify_and_survives_a_failed_check() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.txt", SEVEN);
+    // verify rewrites the file, like a formatter would
+    let (code, v) = apply(json!({"root": root(&d), "return_hashlines": true,
+        "edits": [{"file": "a.txt", "ops": [{"old": "two", "new": "TWO"}]}],
+        "verify": ["printf 'appended\\n' >> a.txt", "false"]}));
+    assert_eq!(code, 3, "{v}");
+    assert_eq!(v["status"], "verify_failed");
+    assert_eq!(v["after_tags"]["a.txt"], probe_tag(&d, "a.txt"), "{v}");
+    let tagged = v["after_lines"]["a.txt"].as_str().unwrap();
+    assert!(tagged.contains("|TWO\n"), "{v}");
+    // what verify rewrote shows up too: the lines are the final bytes, not what batchx staged
+    assert!(tagged.contains("|appended\n"), "{v}");
+}
+
+#[test]
+fn no_after_state_for_dry_run_revert_delete_or_a_bulk_apply() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.txt", SEVEN);
+    let edit = json!([{"file": "a.txt", "ops": [{"old": "one", "new": "1"}]}]);
+    let (code, v) = apply(json!({"root": root(&d), "dry_run": true, "edits": edit}));
+    assert_eq!(code, 0, "{v}");
+    assert!(v.get("after_tags").is_none(), "{v}");
+    let (code, v) = apply(json!({"root": root(&d), "edits": edit,
+        "verify": ["false"], "on_verify_fail": "revert"}));
+    assert_eq!(code, 3, "{v}");
+    assert!(
+        v.get("after_tags").is_none() && v["reverted"].is_number(),
+        "{v}"
+    );
+    assert_eq!(read(d.path(), "a.txt"), SEVEN);
+
+    write(d.path(), "gone.txt", "x\n");
+    write(d.path(), "old.txt", "y\n");
+    let (code, v) = apply(json!({"root": root(&d), "edits": [
+        {"file": "gone.txt", "if_match": probe_tag(&d, "gone.txt"), "delete": true},
+        {"file": "old.txt", "if_match": probe_tag(&d, "old.txt"), "rename": "new.txt"},
+        {"file": "made.txt", "create": "z\n"}]}));
+    assert_eq!(code, 0, "{v}");
+    let tags = v["after_tags"].as_object().unwrap();
+    let mut files: Vec<_> = tags.keys().map(String::as_str).collect();
+    files.sort_unstable();
+    assert_eq!(files, ["made.txt", "new.txt"], "{v}");
+    assert_eq!(tags["new.txt"], probe_tag(&d, "new.txt"));
+
+    let many: Vec<Value> = (0..9)
+        .map(|i| {
+            write(d.path(), &format!("f{i}.ts"), "const a = 1;\n");
+            json!({"file": format!("f{i}.ts"), "ops": [{"old": "1", "new": "2"}]})
+        })
+        .collect();
+    let (code, v) = apply(json!({"root": root(&d), "edits": many, "return_hashlines": true}));
+    assert_eq!(code, 0, "{v}");
+    assert!(
+        v.get("after_tags").is_none() && v.get("after_lines").is_none(),
+        "{v}"
+    );
+    assert_eq!(v["after_omitted"], 9);
+}
+
+#[test]
+fn after_lines_cover_each_hunk_and_are_capped() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    let body: String = (1..=40).map(|i| format!("line {i}\n")).collect();
+    write(d.path(), "a.txt", &body);
+    let (code, v) = apply(
+        json!({"root": root(&d), "return_hashlines": true, "edits": [{"file": "a.txt",
+        "ops": [{"old": "line 3\n", "new": "three\n"}, {"old": "line 30\n", "new": "thirty\n"}]}]}),
+    );
+    assert_eq!(code, 0, "{v}");
+    let tagged = v["after_lines"]["a.txt"].as_str().unwrap();
+    assert_eq!(tagged.matches("--\n").count(), 1, "two hunks: {tagged}");
+    assert_eq!(tagged.lines().count(), 5 + 1 + 5, "{tagged}");
+
+    let big: String = (1..=600).map(|i| format!("row number {i}\n")).collect();
+    let (code, v) = apply(json!({"root": root(&d), "return_hashlines": true,
+        "edits": [{"file": "b.txt", "create": big}]}));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["after_lines_truncated"], true, "{v}");
+    assert!(
+        v["after_lines"]["b.txt"].as_str().unwrap().len() <= 3000,
+        "{v}"
+    );
+    assert!(v["after_tags"]["b.txt"].is_string(), "{v}");
+}
+
+#[test]
+fn outline_lists_definitions_with_tags_that_an_edit_accepts() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    let mut src = String::from("use std::fs;\n\n");
+    for i in 0..300 {
+        src.push_str(&format!("fn f{i}() {{\n"));
+        for j in 0..13 {
+            src.push_str(&format!("    let v{j} = {i} + {j};\n"));
+        }
+        src.push_str("}\n\n");
+    }
+    write(d.path(), "src/lib.rs", &src);
+    let full = probe_text(json!({"root": root(&d), "max_total_bytes": 1_000_000,
+        "reads": [{"file": "src/lib.rs", "start": 1, "end": 5000}]}));
+
+    let out = probe_text(json!({"root": root(&d), "hashlines": true,
+        "reads": [{"file": "src/lib.rs", "outline": true, "start": 3, "end": 40}]}));
+    let lines: Vec<&str> = out.lines().collect();
+    assert!(
+        lines[0].starts_with("== outline src/lib.rs:3-40 (of 4802, 3 definitions) if_match="),
+        "{out}"
+    );
+    assert!(
+        lines[1].ends_with("|fn f0() {") && lines[2].ends_with("|fn f1() {"),
+        "{out}"
+    );
+    assert_eq!(lines.len(), 4, "{out}");
+
+    let whole = probe_text(json!({"root": root(&d), "hashlines": true,
+        "reads": [{"file": "src/lib.rs", "outline": true}]}));
+    assert!(
+        whole.contains("(of 4802, 300 definitions)") && !whole.contains("more;"),
+        "{whole}"
+    );
+    assert!(
+        whole.len() * 5 < full.len(),
+        "an outline is much smaller than the text: {} vs {}",
+        whole.len(),
+        full.len()
+    );
+
+    // outline tags are line tags: jump straight to f2 and rename it
+    let header = lines[0].split_once("if_match=").unwrap().1;
+    let f2 = whole.lines().find(|l| l.ends_with("|fn f2() {")).unwrap();
+    let tag = f2.split_once('|').unwrap().0;
+    let (code, v) = apply(json!({"root": root(&d), "edits": [{"file": "src/lib.rs",
+        "if_match": header, "ops": [{"at_hash": tag, "new": "fn renamed() {"}]}]}));
+    assert_eq!(code, 0, "{v}");
+    assert!(read(d.path(), "src/lib.rs").contains("fn renamed() {\n    let v0 = 2 + 0;"));
+    assert_ne!(header, probe_tag(&d, "src/lib.rs"));
+
+    let plain = probe_text(json!({"root": root(&d),
+        "reads": [{"file": "src/lib.rs", "outline": true, "end": 3}]}));
+    assert!(
+        plain.lines().nth(1).unwrap().starts_with("3:fn f0() {"),
+        "{plain}"
+    );
+}
+
+#[test]
+fn outline_says_so_for_unsupported_and_secret_files_and_caps_rows() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "notes.xyz", "fn nothing() {}\n");
+    write(d.path(), ".env", "TOKEN=sekrit\n");
+    let rows: String = (0..400).map(|i| format!("## Section {i}\n")).collect();
+    write(d.path(), "big.md", &rows);
+    let out = probe_text(
+        json!({"root": root(&d), "max_total_bytes": 60000, "reads": [
+        {"file": "notes.xyz", "outline": true}, {"file": ".env", "outline": true},
+        {"file": "big.md", "outline": true}]}),
+    );
+    assert!(
+        out.contains("== outline notes.xyz: no outline rules for this file type"),
+        "{out}"
+    );
+    assert!(out.contains("[redacted secret file"), "{out}");
+    assert!(!out.contains("sekrit"), "{out}");
+    assert!(
+        out.contains("(of 400, 400 definitions)")
+            && out.contains("... (+100 more; narrow with start/end)"),
+        "{out}"
+    );
+}
+
+fn git(d: &tempfile::TempDir, args: &[&str]) {
+    let o = Command::new("git")
+        .current_dir(d.path())
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "commit.gpgsign=false",
+        ])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        o.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+}
+
+fn repo() -> tempfile::TempDir {
+    let d = tempfile::tempdir().unwrap();
+    git(&d, &["init", "-q"]);
+    write(d.path(), "src/a.ts", "const a = 1;\nconst b = 2;\n");
+    write(d.path(), "src/b.ts", "export const b = 1;\n");
+    write(d.path(), ".env", "TOKEN=old-secret\n");
+    git(&d, &["add", "."]);
+    git(&d, &["commit", "-q", "-m", "init"]);
+    d
+}
+
+#[test]
+fn git_diff_shows_the_working_tree_without_secrets_and_counts_untracked_files() {
+    use serde_json::json;
+    let d = repo();
+    write(d.path(), "src/a.ts", "const a = 1;\nconst b = 3;\n");
+    write(d.path(), "src/b.ts", "export const b = 2;\n");
+    write(d.path(), ".env", "TOKEN=new-secret\n");
+    write(d.path(), "src/new.ts", "fresh\n");
+    let out = probe_text(json!({"root": root(&d), "git_diff": true}));
+    assert!(out.starts_with("== git diff (2 files, "), "{out}");
+    assert!(
+        out.contains("1 secret files skipped, 1 untracked files not shown"),
+        "{out}"
+    );
+    assert!(out.contains("-const b = 2;\n+const b = 3;"), "{out}");
+    assert!(out.contains("+export const b = 2;"), "{out}");
+    assert!(!out.contains("secret") || !out.contains("-secret"), "{out}");
+    assert!(
+        !out.contains("old-secret") && !out.contains("new-secret"),
+        "{out}"
+    );
+    assert!(!out.lines().any(|l| l.starts_with("index ")), "{out}");
+
+    let only =
+        probe_text(json!({"root": root(&d), "git_diff": {"paths": ["src/a.ts"], "context": 0}}));
+    assert!(only.starts_with("== git diff (1 files, "), "{only}");
+    assert!(
+        only.contains("+const b = 3;") && !only.contains("export const b"),
+        "{only}"
+    );
+    assert!(
+        !only.lines().any(|l| l.starts_with(" const a")),
+        "context 0: {only}"
+    );
+
+    let none = probe_text(json!({"root": root(&d), "git_diff": false, "git_status": false}));
+    assert_eq!(none, "");
+}
+
+#[test]
+fn git_diff_staged_cap_clean_and_bad_input() {
+    use serde_json::json;
+    let d = repo();
+    let clean = probe_text(json!({"root": root(&d), "git_diff": true}));
+    assert_eq!(clean, "== git diff (clean)\n");
+
+    let body: String = (0..120).map(|i| format!("row {i}\n")).collect();
+    write(d.path(), "src/a.ts", &body);
+    git(&d, &["add", "src/a.ts"]);
+    let unstaged = probe_text(json!({"root": root(&d), "git_diff": true}));
+    assert_eq!(
+        unstaged, "== git diff (clean)\n",
+        "staged changes are not in a plain git diff"
+    );
+    let capped = probe_text(json!({"root": root(&d), "max_total_bytes": 60000,
+        "git_diff": {"staged": true, "max_lines": 20}}));
+    assert!(
+        capped.starts_with("== git diff --cached (1 files, "),
+        "{capped}"
+    );
+    assert!(
+        capped.contains("... (+")
+            && capped.contains(" more lines; narrow with git_diff.paths or raise max_lines)"),
+        "{capped}"
+    );
+    assert!(capped.lines().count() <= 22, "{capped}");
+
+    for bad in [
+        json!({"paths": ["../x"]}),
+        json!({"paths": [".git/config"]}),
+    ] {
+        let out = probe_text(json!({"root": root(&d), "git_diff": bad}));
+        assert!(out.contains("is not a path inside the root"), "{out}");
+    }
+    let (code, out, err) = batchx(
+        &["probe"],
+        &json!({"root": root(&d), "git_diff": {"zzz": 1}}).to_string(),
+    );
+    assert_eq!(code, 1, "{out}");
+    assert!(err.contains("invalid git_diff"), "{err}");
+}
+
+/// `batchx init ...` run in `dir` with a private home, so no real agent config is read or written.
+fn init_in(dir: &Path, home: &Path, args: &[&str]) -> (i32, String, String) {
+    let o = Command::new(env!("CARGO_BIN_EXE_batchx"))
+        .current_dir(dir)
+        .env("HOME", home)
+        .env("USERPROFILE", home)
+        .env_remove("CODEX_HOME")
+        .env_remove("XDG_CONFIG_HOME")
+        .arg("init")
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        o.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&o.stdout).into_owned(),
+        String::from_utf8_lossy(&o.stderr).into_owned(),
+    )
+}
+
+const AGENT_FLAGS: [&str; 4] = ["--claude", "--codex", "--cursor", "--opencode"];
+
+#[test]
+fn init_without_an_agent_still_prints_the_rules() {
+    let d = tempfile::tempdir().unwrap();
+    let (code, out, _) = init_in(d.path(), d.path(), &[]);
+    assert_eq!(code, 0);
+    assert!(out.starts_with("## Editing with batchx"), "{out}");
+    assert!(
+        out.contains("after_tags") && out.contains("outline: true"),
+        "{out}"
+    );
+    assert_eq!(fs::read_dir(d.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn init_wires_every_agent_once_and_a_rerun_changes_nothing() {
+    let proj = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    write(proj.path(), "AGENTS.md", "# Mine\n\nkeep this line\n");
+    write(
+        proj.path(),
+        "opencode.json",
+        "{\n  // my theme\n  \"theme\": \"dracula\"\n}\n",
+    );
+
+    let mut dry = vec!["--dry-run"];
+    dry.extend(AGENT_FLAGS);
+    let (code, out, err) = init_in(proj.path(), home.path(), &dry);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        out.contains("would create .mcp.json") && out.contains("would update AGENTS.md"),
+        "{out}"
+    );
+    assert_eq!(read(proj.path(), "AGENTS.md"), "# Mine\n\nkeep this line\n");
+    assert!(!proj.path().join(".mcp.json").exists());
+
+    let (code, out, err) = init_in(proj.path(), home.path(), &AGENT_FLAGS);
+    assert_eq!(code, 0, "{err}");
+    for line in [
+        "created .mcp.json",
+        "created CLAUDE.md",
+        "created .codex/config.toml",
+        "updated AGENTS.md",
+        "created .cursor/mcp.json",
+        "created .cursor/rules/batchx.mdc",
+        "updated opencode.json",
+    ] {
+        assert!(
+            out.lines().any(|l| l == line),
+            "missing `{line}` in:\n{out}"
+        );
+    }
+    let mcp: Value = serde_json::from_str(&read(proj.path(), ".mcp.json")).unwrap();
+    assert_eq!(
+        mcp["mcpServers"]["batchx"],
+        serde_json::json!({"command": "batchx", "args": ["mcp"]})
+    );
+    let cursor: Value = serde_json::from_str(&read(proj.path(), ".cursor/mcp.json")).unwrap();
+    assert_eq!(cursor, mcp);
+    assert_eq!(
+        read(proj.path(), ".codex/config.toml"),
+        "[mcp_servers.batchx]\ncommand = \"batchx\"\nargs = [\"mcp\"]\n"
+    );
+    let opencode = read(proj.path(), "opencode.json");
+    assert!(
+        opencode.contains("// my theme") && opencode.contains("\"theme\": \"dracula\""),
+        "{opencode}"
+    );
+    let parsed: Value = serde_json::from_str(&opencode.replace("// my theme", "")).unwrap();
+    assert_eq!(
+        parsed["mcp"]["batchx"]["command"],
+        serde_json::json!(["batchx", "mcp"])
+    );
+    // Codex and OpenCode share AGENTS.md: one block, the user's text intact
+    let agents = read(proj.path(), "AGENTS.md");
+    assert!(
+        agents.starts_with("# Mine\n\nkeep this line\n\n<!-- batchx:start -->"),
+        "{agents}"
+    );
+    assert_eq!(agents.matches("batchx:start").count(), 1, "{agents}");
+    assert!(read(proj.path(), ".cursor/rules/batchx.mdc").starts_with("---\n"));
+    assert!(read(proj.path(), "CLAUDE.md").contains("## Editing with batchx"));
+    assert!(
+        !home.path().join(".codex").exists(),
+        "project scope never touches the home"
+    );
+
+    let before: Vec<String> = [
+        ".mcp.json",
+        "CLAUDE.md",
+        ".codex/config.toml",
+        "AGENTS.md",
+        "opencode.json",
+        ".cursor/mcp.json",
+    ]
+    .iter()
+    .map(|f| read(proj.path(), f))
+    .collect();
+    let (code, out, _) = init_in(proj.path(), home.path(), &AGENT_FLAGS);
+    assert_eq!(code, 0);
+    assert!(
+        out.lines().filter(|l| l.starts_with("unchanged ")).count() == 7,
+        "{out}"
+    );
+    assert!(
+        !out.contains("created") && !out.contains("updated"),
+        "{out}"
+    );
+    let after: Vec<String> = [
+        ".mcp.json",
+        "CLAUDE.md",
+        ".codex/config.toml",
+        "AGENTS.md",
+        "opencode.json",
+        ".cursor/mcp.json",
+    ]
+    .iter()
+    .map(|f| read(proj.path(), f))
+    .collect();
+    assert_eq!(before, after);
+}
+
+#[test]
+fn init_keeps_a_customised_entry_unless_forced_and_can_pin_the_binary_path() {
+    let proj = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let custom = r#"{"mcpServers":{"batchx":{"command":"batchx","args":["mcp","--allow-verify"]},"other":{"command":"x"}}}"#;
+    write(proj.path(), ".mcp.json", custom);
+    write(
+        proj.path(),
+        ".codex/config.toml",
+        "[mcp_servers.batchx]\ncommand = \"/opt/batchx\"\nargs = [\"mcp\"]\n",
+    );
+
+    let (code, out, _) = init_in(proj.path(), home.path(), &["--claude", "--codex"]);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("unchanged .mcp.json") && out.contains("kept .mcp.json"),
+        "{out}"
+    );
+    assert!(out.contains("kept config.toml"), "{out}");
+    assert_eq!(read(proj.path(), ".mcp.json"), custom);
+
+    let (code, _, err) = init_in(
+        proj.path(),
+        home.path(),
+        &["--claude", "--codex", "--force", "--absolute"],
+    );
+    assert_eq!(code, 0, "{err}");
+    let mcp: Value = serde_json::from_str(&read(proj.path(), ".mcp.json")).unwrap();
+    let command = mcp["mcpServers"]["batchx"]["command"].as_str().unwrap();
+    assert!(
+        Path::new(command).is_absolute() && command.contains("batchx"),
+        "{command}"
+    );
+    assert_eq!(
+        mcp["mcpServers"]["batchx"]["args"],
+        serde_json::json!(["mcp"])
+    );
+    assert_eq!(mcp["mcpServers"]["other"]["command"], "x");
+    assert!(read(proj.path(), ".codex/config.toml").contains(command));
+}
+
+#[test]
+fn init_global_writes_user_files_and_never_prints_or_loses_other_settings() {
+    let proj = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let existing = "# tokens live here\nmodel = \"gpt\"\n[mcp_servers.other]\ncommand = \"o\"\nenv = { API_KEY = \"sekrit-value\" }\n";
+    write(home.path(), ".codex/config.toml", existing);
+    let mut args = vec!["--global"];
+    args.extend(AGENT_FLAGS);
+    let (code, out, err) = init_in(proj.path(), home.path(), &args);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        !out.contains("sekrit-value") && !err.contains("sekrit-value"),
+        "{out}{err}"
+    );
+    let codex = read(home.path(), ".codex/config.toml");
+    assert!(codex.starts_with(existing), "{codex}");
+    assert!(codex.contains("[mcp_servers.batchx]"));
+    for f in [
+        ".claude/CLAUDE.md",
+        ".codex/AGENTS.md",
+        ".cursor/mcp.json",
+        ".config/opencode/opencode.json",
+        ".config/opencode/AGENTS.md",
+    ] {
+        assert!(home.path().join(f).is_file(), "{f} missing");
+    }
+    assert!(
+        !home.path().join(".claude.json").exists(),
+        "~/.claude.json is never edited"
+    );
+    assert!(
+        out.contains("claude mcp add --scope user batchx -- batchx mcp"),
+        "{out}"
+    );
+    assert_eq!(
+        fs::read_dir(proj.path()).unwrap().count(),
+        0,
+        "global init leaves the project alone"
+    );
+}
+
+#[test]
+fn init_refuses_bad_input_without_writing() {
+    let proj = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let (code, _, err) = init_in(proj.path(), home.path(), &["--global"]);
+    assert_eq!(code, 2, "an option that needs an agent flag: {err}");
+
+    let (code, _, err) = init_in(home.path(), home.path(), &["--claude"]);
+    assert_eq!(code, 1);
+    assert!(err.contains("not a project directory"), "{err}");
+    assert_eq!(fs::read_dir(home.path()).unwrap().count(), 0);
+
+    write(proj.path(), ".mcp.json", "{ not json");
+    write(
+        proj.path(),
+        "CLAUDE.md",
+        "<!-- batchx:start -->\nhalf a block\n",
+    );
+    let (code, _, err) = init_in(proj.path(), home.path(), &["--claude"]);
+    assert_eq!(code, 1);
+    assert!(
+        err.contains(".mcp.json is not valid JSON") || err.contains("unbalanced"),
+        "{err}"
+    );
+    assert_eq!(read(proj.path(), ".mcp.json"), "{ not json");
+
+    fs::remove_file(proj.path().join(".mcp.json")).unwrap();
+    let (code, _, err) = init_in(proj.path(), home.path(), &["--claude"]);
+    assert_eq!(code, 1);
+    assert!(err.contains("unbalanced"), "{err}");
+    assert!(
+        !proj.path().join(".mcp.json").exists(),
+        "nothing is written when any file fails to plan"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn init_writes_through_a_symlinked_rules_file() {
+    let proj = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    write(proj.path(), "AGENTS.md", "# Shared\n");
+    std::os::unix::fs::symlink("AGENTS.md", proj.path().join("CLAUDE.md")).unwrap();
+    let (code, _, err) = init_in(proj.path(), home.path(), &["--claude"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(fs::symlink_metadata(proj.path().join("CLAUDE.md"))
+        .unwrap()
+        .file_type()
+        .is_symlink());
+    assert!(read(proj.path(), "AGENTS.md").starts_with("# Shared\n\n<!-- batchx:start -->"));
+}
+
+/// The MCP Registry entry and the binstall layout must follow the crate, or a release publishes a
+/// `server.json` that names a version crates.io does not have.
+#[test]
+fn server_json_and_binstall_metadata_follow_the_crate_version() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let server: Value =
+        serde_json::from_str(&fs::read_to_string(root.join("server.json")).unwrap()).unwrap();
+    let version = env!("CARGO_PKG_VERSION");
+    assert_eq!(server["version"], version);
+    let pkg = &server["packages"][0];
+    assert_eq!(pkg["registryType"], "cargo");
+    assert_eq!(pkg["identifier"], env!("CARGO_PKG_NAME"));
+    assert_eq!(pkg["version"], version);
+    assert_eq!(pkg["packageArguments"][0]["value"], "mcp");
+    assert!(server["description"].as_str().unwrap().len() <= 100);
+
+    // the registry verifies ownership by this exact visible string in the crate's README
+    let name = server["name"].as_str().unwrap();
+    let readme = fs::read_to_string(root.join("README.md")).unwrap();
+    assert!(
+        readme.contains(&format!("mcp-name: {name}")),
+        "README lacks `mcp-name: {name}`"
+    );
+
+    // binstall: the archive and directory names scripts/package-release.sh builds
+    let cargo = fs::read_to_string(root.join("Cargo.toml")).unwrap();
+    let release = fs::read_to_string(root.join("scripts/package-release.sh")).unwrap();
+    assert!(
+        release.contains("name=batchx-$tag-$target"),
+        "release archive naming changed"
+    );
+    assert!(cargo.contains("/releases/download/v{ version }/batchx-v{ version }-{ target }.tar.gz"));
+    assert!(cargo.contains("bin-dir = \"batchx-v{ version }-{ target }/{ bin }{ binary-ext }\""));
 }

@@ -4,9 +4,11 @@ mod diff_safe;
 mod file_lock;
 mod guard;
 mod hashline;
+mod init;
 mod journal;
 mod json_edit;
 mod mcp;
+mod outline;
 mod probe;
 mod schema;
 mod snapshot;
@@ -48,8 +50,37 @@ enum Cmd {
         #[arg(long)]
         allow_verify: bool,
     },
-    /// Print a Markdown snippet to add to AGENTS.md or an editing skill
-    Init,
+    /// Print the agent rules (Markdown), or with an agent flag write its MCP entry and rules
+    #[command(group(clap::ArgGroup::new("agent").multiple(true).args(["claude", "codex", "cursor", "opencode"])))]
+    Init {
+        /// Claude Code: .mcp.json and CLAUDE.md
+        #[arg(long)]
+        claude: bool,
+        /// Codex: .codex/config.toml and AGENTS.md (with --global: ~/.codex)
+        #[arg(long)]
+        codex: bool,
+        /// Cursor: .cursor/mcp.json and .cursor/rules/batchx.mdc
+        #[arg(long)]
+        cursor: bool,
+        /// OpenCode: opencode.json and AGENTS.md
+        #[arg(long)]
+        opencode: bool,
+        /// Write the user-level files instead of the project's
+        #[arg(long, requires = "agent")]
+        global: bool,
+        /// Project directory (default: the current directory)
+        #[arg(long, requires = "agent")]
+        dir: Option<PathBuf>,
+        /// Show what would change without writing
+        #[arg(long, requires = "agent")]
+        dry_run: bool,
+        /// Replace a batchx entry that differs from the default
+        #[arg(long, requires = "agent")]
+        force: bool,
+        /// Write this binary's absolute path as the server command (default: `batchx` from PATH)
+        #[arg(long, requires = "agent")]
+        absolute: bool,
+    },
     /// Undo a journaled transaction if its paths still match the recorded result
     #[command(group(clap::ArgGroup::new("target").required(true).args(["tx_id", "last", "list"])))]
     Undo {
@@ -161,9 +192,43 @@ fn main() -> ExitCode {
         } => undo(tx_id.as_deref(), list, dry_run, root.as_deref()),
         Cmd::Apply => read_stdin().and_then(|raw| apply::run(&raw, &mut std::io::stdout().lock())),
         Cmd::Mcp { root, allow_verify } => mcp::run(root.as_deref(), allow_verify),
-        Cmd::Init => {
-            print!("{}", include_str!("agent-rules.md"));
-            Ok(ExitCode::SUCCESS)
+        Cmd::Init {
+            claude,
+            codex,
+            cursor,
+            opencode,
+            global,
+            dir,
+            dry_run,
+            force,
+            absolute,
+        } => {
+            let agents: Vec<init::Agent> = [
+                (claude, init::Agent::Claude),
+                (codex, init::Agent::Codex),
+                (cursor, init::Agent::Cursor),
+                (opencode, init::Agent::OpenCode),
+            ]
+            .into_iter()
+            .filter_map(|(on, agent)| on.then_some(agent))
+            .collect();
+            if agents.is_empty() {
+                print!("{}", include_str!("agent-rules.md"));
+                Ok(ExitCode::SUCCESS)
+            } else {
+                init::run(
+                    &init::Options {
+                        agents,
+                        global,
+                        dir: dir.unwrap_or_else(|| PathBuf::from(".")),
+                        dry_run,
+                        force,
+                        absolute,
+                    },
+                    &mut std::io::stdout().lock(),
+                )
+                .map(|()| ExitCode::SUCCESS)
+            }
         }
         Cmd::DiffSafe {
             a,

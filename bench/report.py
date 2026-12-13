@@ -300,6 +300,8 @@ def bench_readme() -> str:
         w("")
         L.extend(corpus_table())
         w("")
+    if LOOP:
+        L.extend(loop_section())
     if LLM:
         w("## Model in the loop\n")
         w("The other suites have no model in them. This one gives a model the same task, the same file excerpt and each tool's own documentation (batchx: its JSON Schema; python-skill: the `batch-with-python` template; patchloom: `patchloom schema --format prompt --tier weak`; native-edit: a *modelled* exact-match edit tool, not a vendor's real one), runs what it writes, and checks every byte of the result. Tasks are generated from real vite source files with the expected result computed in Python: a single-line change, three files at once, a 8-20 line block, an insertion, one of two identical lines, and a CRLF file. Script: `llm_eval.py` (`--selftest` proves every runner and the judge with oracle payloads, no API).\n")
@@ -480,6 +482,33 @@ def race_table():
 
 REV = _load(HERE / "revert" / "revert_results.json")
 JSN = _load(HERE / "json" / "json_results.json")
+LOOP = _load(HERE / "loop" / "results.json")
+
+
+def loop_section() -> list[str]:
+    """Fix-forward loop and outline: scripted agents, real batchx runs, no model."""
+    env, loop, loc = LOOP["env"], LOOP["loop"], LOOP["locate"]
+    L = ["## Fix-forward loop and outline (no model)\n",
+         f"Script: `loop_bench.py`; {env['batchx']}, vite @ {env['vite']}, {env['tokenizer']}, seed {env['seed']}. Scripted agents run the real tools and "
+         "parse the real output for the tags and `if_match` they use next, so a wrong tag or a stale `if_match` fails the run; every trial ends with a byte check "
+         "against the expected file. Tokens are what the agent sends plus what it receives, not its reasoning or the context each extra turn re-sends, so the call count matters on top of them.\n",
+         f"**Fix-forward loop** ({loop['trials']} vite files). Edit two lines, the check fails, fix the same two lines, it fails again, fix them and add a line, green: "
+         "three applies. Medians.\n",
+         "| approach | tool calls | tokens |", "| --- | ---: | ---: |"]
+    for name, r in loop["flows"].items():
+        L.append(f"| {name} | {r['calls']:g} | {r['tokens_median']:,.0f} |")
+    L += ["", "`re-probe` is batchx before `after_tags`: a probe before each follow-up for the new `if_match` and tags. `after-state` is one probe, then `return_hashlines` and `after_tags` "
+          "feed each fix. It saves calls (a turn each), not tokens: the returned rows cost about what the window they replace did. Literal `old`/`new` needs no tags at all and is cheaper "
+          "than either hashline flow for short lines; hashlines pay off when the replaced block is long enough that retyping it costs more than a tag per line. "
+          "`return_hashlines` is off by default and unrelated to the diff-echo review probe above: it returns coordinates, not a review aid.\n",
+          f"**Finding a block in a large file** ({loc['trials']} vite files of 600-3,000 lines, a function chosen at random). Medians.\n",
+          "| approach | tool calls | tokens |", "| --- | ---: | ---: |"]
+    for name, r in loc["approaches"].items():
+        L.append(f"| {name} | {r['calls']:g} | {r['tokens_median']:,.0f} |")
+    L += ["", "`outline + window` is an `outline` read of the file, then a 16-line window at the definition. Searching by name is the cheaper path whenever the name is known; "
+          "the outline is for when it is not.", ""]
+    return L
+
 LLM = {m: _load(HERE / "llm" / m / "llm_results.json") for m in ("luna", "luna56")}
 LLM = {m: v for m, v in LLM.items() if v}
 
@@ -645,7 +674,8 @@ def readme_block() -> str:
         rows += ["", f"**Concurrent writers:** silent lost updates in {losses(RACE)} baseline trials and "
                   f"{losses(LOCKED_RACE)} trials with inode locks (default and durable combined). "
                   "[Reproducer and results by mode](bench/README.md#concurrent-writers)."]
-    rows += ["", "[Method, controls and full tables](bench/README.md) · [Grouped raw data](bench/grouped/) · [Community research](docs/plans/research/261213-1246-agent-batching.md)", ""]
+    loop_link = "[Fix-forward loop and outline](bench/README.md#fix-forward-loop-and-outline-no-model) · " if LOOP else ""
+    rows += ["", "[Method, controls and full tables](bench/README.md) · [Grouped raw data](bench/grouped/) · " + loop_link + "[Community research](docs/plans/research/261213-1246-agent-batching.md)", ""]
     return "\n".join(rows) + "\n"
 
 

@@ -1,0 +1,57 @@
+{
+ "row": {
+  "task": "rename-01",
+  "kind": "rename",
+  "arm": "batchx",
+  "sample": 1,
+  "ok": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 7.5,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "in": 8116,
+  "out": 123,
+  "cached": 0,
+  "first_in": 2412,
+  "ended": "done",
+  "tools_used": [
+   "probe",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Rename the identifier `workerTypeOption` to `workerTypeOptionV2` everywhere it occurs in the repository (declaration, usages and comments)."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"workerTypeOption\",\"literal\":true,\"limit\":100,\"context\":1}],\"git_status\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "== git status --short\n(clean)\n== search \"workerTypeOption\" in . -> 5 matches in 1 files\npackages/vite/src/node/plugins/worker.ts-313-        : 'module'\npackages/vite/src/node/plugins/worker.ts:314:      const workerTypeOption = `{\npackages/vite/src/node/plugins/worker.ts-315-        ${workerType === 'module' ? `type: \"module\",` : ''}\n--\npackages/vite/src/node/plugins/worker.ts-341-              if (!objURL) throw ''\npackages/vite/src/node/plugins/worker.ts:342:              const worker = new ${workerConstructor}(objURL, ${workerTypeOption});\npackages/vite/src/node/plugins/worker.ts-343-              worker.addEventListener(\"error\", () => {\n--\npackages/vite/src/node/plugins/worker.ts-349-   "
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/worker.ts\",\"ops\":[{\"old\":\"workerTypeOption\",\"new\":\"workerTypeOptionV2\",\"count\":5}]}],\"diff\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":5,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/plugins/worker.ts\":\"f1688880badfa58e\"},\"diff\":\"--- a/packages/vite/src/node/plugins/worker.ts\\n+++ b/packages/vite/src/node/plugins/worker.ts\\n@@ -311,7 +311,7 @@\\n           ? 'module'\\n           : 'classic'\\n         : 'module'\\n-      const workerTypeOption = `{\\n+      const workerTypeOptionV2 = `{\\n         ${workerType === 'module' ? `type: \\\"module\\\",` : ''}\\n         name: options?.name\\n       }`\\n@@ -339,7 +339,7 @@\\n             try {\\n               objURL = blob && (self.URL || self.webkitURL).createObjectURL(blob);\\n               if (!objURL) throw ''\\n-              const"
+  },
+  {
+   "assistant": "DONE \u2014 Renamed `workerTypeOption` to `workerTypeOptionV2` throughout the repository.",
+   "calls": []
+  }
+ ]
+}

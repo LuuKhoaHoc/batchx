@@ -1,0 +1,58 @@
+{
+  "env": {
+    "batchx": "batchx 0.4.0 @ 439f7db-dirty",
+    "vite": "814120f",
+    "tokenizer": "tiktoken o200k_base",
+    "seed": 20261213
+  },
+  "loop": {
+    "trials": 20,
+    "flows": {
+      "native str_replace": {
+        "calls": 10.0,
+        "tokens_median": 894.5,
+        "tokens_mean": 890
+      },
+      "batchx literal": {
+        "calls": 4.0,
+        "tokens_median": 825.0,
+        "tokens_mean": 836
+      },
+      "batchx hashline, re-probe": {
+        "calls": 6.0,
+        "tokens_median": 1735.0,
+        "tokens_mean": 1726
+      },
+      "batchx hashline, after-state": {
+        "calls": 4.0,
+        "tokens_median": 1691.0,
+        "tokens_mean": 1703
+      }
+    }
+  },
+  "locate": {
+    "trials": 15,
+    "approaches": {
+      "scan 150-line windows": {
+        "calls": 3,
+        "tokens_median": 4615,
+        "tokens_mean": 5941
+      },
+      "read the whole file": {
+        "calls": 1,
+        "tokens_median": 10594,
+        "tokens_mean": 11171
+      },
+      "outline + window": {
+        "calls": 2,
+        "tokens_median": 1357,
+        "tokens_mean": 1617
+      },
+      "search by name (name known)": {
+        "calls": 1,
+        "tokens_median": 427,
+        "tokens_mean": 438
+      }
+    }
+  }
+}

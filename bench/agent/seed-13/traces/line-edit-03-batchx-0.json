@@ -1,0 +1,70 @@
+{
+ "row": {
+  "task": "line-edit-03",
+  "kind": "line-edit",
+  "arm": "batchx",
+  "sample": 0,
+  "ok": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 12.5,
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 0,
+  "in": 11316,
+  "out": 192,
+  "cached": 0,
+  "first_in": 2426,
+  "ended": "done",
+  "tools_used": [
+   "probe",
+   "probe",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getTSConfckCache` change the line `let cache = tsconfckCacheMap.get(config)` to `let cache = tsconfckCacheMapNext.get(config)`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"let cache = tsconfckCacheMap.get(config)\"}],\"hashlines\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"let cache = tsconfckCacheMap.get(config)\" in . -> 1 matches in 1 files\npackages/vite/src/node/plugins/esbuild.ts:482:  let cache = tsconfckCacheMap.get(config)\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/plugins/esbuild.ts\",\"start\":470,\"end\":490}],\"hashlines\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/plugins/esbuild.ts:470-490 (of 537) if_match=a5e218f80f9a4fdd\n470:d10b36aa74a59bcf|}\n471:e3b0c44298fc1c14|\n472:6d7037e913725374|let globalTSConfckCache: TSConfckCache<TSConfckParseResult> | undefined\n473:337039f72a33b774|const tsconfckCacheMap = new WeakMap<\n474:7cc8f1043bb666fc|  ResolvedConfig,\n475:1b84e0b571bb2abb|  TSConfckCache<TSConfckParseResult>\n476:76d4e9c6abc8963f|>()\n477:e3b0c44298fc1c14|\n478:425731d5a7a7a10c|function getTSConfckCache(config?: ResolvedConfig) {\n479:67da9c08a377f17a|  if (!config) {\n480:0d58315f134e2aa8|    return (globalTSConfckCache ??= new TSConfckCache<TSConfckParseResult>())\n481:737db166c79ae98e|  }\n482:2d820541039058cc|  let cac"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/esbuild.ts\",\"if_match\":\"a5e218f80f9a4fdd\",\"ops\":[{\"old\":\"let cache = tsconfckCacheMap.get(config)\",\"new\":\"let cache = tsconfckCacheMapNext.get(config)\"}]}],\"diff\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/plugins/esbuild.ts\":\"8705c60747afda12\"},\"diff\":\"--- a/packages/vite/src/node/plugins/esbuild.ts\\n+++ b/packages/vite/src/node/plugins/esbuild.ts\\n@@ -479,7 +479,7 @@\\n   if (!config) {\\n     return (globalTSConfckCache ??= new TSConfckCache<TSConfckParseResult>())\\n   }\\n-  let cache = tsconfckCacheMap.get(config)\\n+  let cache = tsconfckCacheMapNext.get(config)\\n   if (!cache) {\\n     cache = new TSConfckCache<TSConfckParseResult>()\\n     tsconfckCacheMap.set(config, cache)\\n\"}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Changed the cache lookup in `getTSConfckCache` to use `tsconfckCacheMapNext`.",
+   "calls": []
+  }
+ ]
+}

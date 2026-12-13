@@ -70,8 +70,30 @@ arguments. `apply` with `"journal": true` returns a `tx_id`; `undo` (newest tran
 default, or `tx_id`; `dry_run` previews) and `tx_list` only see transactions made under the
 workspace roots. Shell commands in `apply.verify` are rejected by default; only use
 `--allow-verify` for a trusted client/workspace. Keep the client's approvals for writes enabled.
-`batchx init` prints a short Markdown snippet for `AGENTS.md` or `SKILL.md` without modifying
-existing instructions.
+
+`batchx init` prints the editing rules (Markdown) for an `AGENTS.md` or `SKILL.md` and writes
+nothing. Add an agent flag to wire that agent in one command: the MCP entry and the rules, in
+the project's files, or in the user-level files with `--global`.
+
+```sh
+batchx init --claude --codex --cursor --opencode   # any subset; --dry-run shows the plan
+```
+
+| flag | MCP entry | rules |
+| --- | --- | --- |
+| `--claude` | `.mcp.json` | `CLAUDE.md` |
+| `--codex` | `.codex/config.toml` | `AGENTS.md` |
+| `--cursor` | `.cursor/mcp.json` | `.cursor/rules/batchx.mdc` |
+| `--opencode` | `opencode.json` / `opencode.jsonc` | `AGENTS.md` |
+
+Safe to re-run: an entry that already matches is left alone, one you customised is kept
+(`--force` replaces it), and the rules live between `<!-- batchx:start -->` and
+`<!-- batchx:end -->`, so a re-run rewrites only that block. Comments, key order and other
+settings in your files survive, symlinked files are written through, and a file that cannot be
+parsed aborts the run before anything is written. `--absolute` writes this binary's full path as
+the server command. With `--global`, Claude Code's rules go to `~/.claude/CLAUDE.md` but its server
+entry lives in `~/.claude.json`, which batchx never edits (it prints the `claude mcp add` command);
+Cursor's user rules are a Settings field, so only its `mcp.json` is written.
 
 ## Quick start
 
@@ -230,6 +252,13 @@ entry with an operation; the tag covers the original file, before any operation 
   at one point keep their request order. A wrong tag returns `hashline_mismatch` with what the
   named line holds now and, when the same content sits elsewhere, its line (`matches_at`) and
   the corrected tag.
+- **No re-read between edits.** Every successful `apply` returns `after_tags`, the new `if_match`
+  of each file it wrote (up to 8 files, a few dozen bytes), read back after `verify` so a
+  formatter's rewrite is included. `"return_hashlines": true` adds `after_lines`: the changed
+  hunks of each written file with two lines of context as `N:hash|text` rows (hunks split by
+  `--`), capped at about 3 KB. A failed `verify` returns them too, so the fix after a red check
+  needs no probe: copy `after_tags` into `if_match` and the tags from `after_lines` into the next
+  hashline ops.
 - A regex op uses `{"old":"foo[0-9]+","new":"bar","regex":true,"count":2}`. Supply exactly
   one positive bound: `count` for an exact match count or `max_matches` for `1..=max_matches`.
   Zero-width matches are refused; `new` is literal, even if it contains `$1`.
@@ -267,6 +296,19 @@ whole file (first 16 hex digits of SHA-256), even when the output only shows a f
 snapshot no longer matches, `stale_file` aborts the batch before writes. With a matching snapshot,
 a wrong literal still returns `count_mismatch`. Secret and binary files do not receive a tag.
 
+Two more ways to read less:
+
+- `"outline": true` on a read prints only the definition lines (functions, types, classes,
+  Markdown headings, TOML tables) with their line numbers, tagged like a read when `hashlines`
+  is true. A 1,000-line file costs a few dozen rows, and a tag from the outline is accepted by
+  a hashline op as it is. Matching is by language-specific regex, not a parser, so a miss costs a
+  line-window read and never a wrong edit. Languages: rs ts tsx js jsx mjs cjs mts cts py go md
+  mdx toml rb sh bash zsh java kt kts cs swift scala php; another file type says so and prints
+  nothing.
+- `"git_diff": true` (or `{"paths": [...], "staged": false, "context": 3, "max_lines": 200}`)
+  appends the capped working-tree diff, so you can check your own change in the same call. Secret
+  files are left out and untracked files are only counted.
+
 Use `"files": [{"path":"src","glob":"**/*.tsx","limit":20}]` to list paths without reading their
 contents. `batchx probe --format json` returns an object with `output`, `truncated`, and `max_total_bytes`.
 The same output budget and secret-file guards apply.
@@ -289,12 +331,13 @@ Real execution on vite @ 814120f (2231 tracked files). Competitor: patchloom 0.3
 | [Capped repo probe](bench/README.md#probe-git-status-ls-3-line-windows-3-searches-on-vite) | 25.9 ms and 3,766 output tokens vs 66.8 ms and 3,747 for the cold capped Python script. One batch request for 8 modelled tool calls, not necessarily that many model turns. |
 | [Failed checker](bench/README.md#rollback-after-a-failed-verify-on_verify_fail) | Batchx `keep` left 3 files changed; `revert` left 0 in 1 call. Patchloom `tx` plus `undo --apply` left 0 in 2 calls. |
 | [One-key JSON edits](bench/README.md#json-edits-by-key) | 287/287 correct, 1,343 diff lines (batchx); 287/287 correct, 1,518 diff lines (Python); 285/287 correct, 1,516 diff lines (Patchloom `doc.set`). |
+| [Agentic loop with a model](bench/README.md#agentic-loop-with-a-model) | 192 trials of `cx/gpt-6-luna` finding and editing real vite code, batchx over MCP vs `read_file` + `grep` + `str_replace`: 92/96 correct each, but batchx took 4.93 vs 3.94 turns and 17.8k vs 3.6k tokens, because its tool schemas are re-sent every turn. No turn or token saving shown. |
 
-**Trade-offs.** Warm Python wins on apply latency in these fixtures. The grouped token win depends on path reuse. Patchloom also supports AST-aware edits. [Model-in-the-loop results](bench/README.md#model-in-the-loop) do not establish an accuracy lead.
+**Trade-offs.** Warm Python wins on apply latency in these fixtures. The grouped token win depends on path reuse. Patchloom also supports AST-aware edits. [Model-in-the-loop results](bench/README.md#model-in-the-loop) do not establish an accuracy lead, and in the agentic loop batchx costs more turns and tokens than native read, grep and `str_replace`: the case for it is rollback, locks and drift guards, not cheaper turns.
 
 **Concurrent writers:** silent lost updates in 40/40 baseline trials and 0/40 trials with inode locks (default and durable combined), re-run on 0.4.0 with the same result. The locks refuse the second writer rather than merge: all 40 concurrent trials report a conflict to retry. [Reproducer and results by mode](bench/README.md#concurrent-writers).
 
-[Method, controls and full tables](bench/README.md) · [Grouped raw data](bench/grouped/) · [Community research](docs/plans/research/261213-1246-agent-batching.md)
+[Method, controls and full tables](bench/README.md) · [Grouped raw data](bench/grouped/) · [Fix-forward loop and outline](bench/README.md#fix-forward-loop-and-outline-no-model) · [Community research](docs/plans/research/261213-1246-agent-batching.md)
 
 <!-- bench:end -->
 
@@ -346,6 +389,11 @@ Batchx is not an AST refactoring engine. See `bench/` for comparisons and `TRIAL
 ```bash
 cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 ```
+
+## Links
+
+- Source and releases: <https://github.com/LuuKhoaHoc/batchx>
+- MCP Registry name: `mcp-name: io.github.luukhoahoc/batchx`
 
 ## License
 

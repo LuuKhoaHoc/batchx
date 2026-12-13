@@ -1,0 +1,83 @@
+{
+ "row": {
+  "task": "rename-05",
+  "kind": "rename",
+  "arm": "batchx",
+  "sample": 1,
+  "ok": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 14.0,
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "in": 14725,
+  "out": 220,
+  "cached": 0,
+  "first_in": 2412,
+  "ended": "done",
+  "tools_used": [
+   "probe",
+   "probe",
+   "probe",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Rename the identifier `normalizedListenerMap` to `normalizedListenerMapV2` everywhere it occurs in the repository (declaration, usages and comments)."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"normalizedListenerMap\",\"literal\":true,\"limit\":200,\"context\":0}],\"git_status\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "== git status --short\n(clean)\n== search \"normalizedListenerMap\" in . -> 3 matches in 1 files\npackages/vite/src/node/server/hmr.ts:177:  const normalizedListenerMap = new WeakMap<\npackages/vite/src/node/server/hmr.ts:254:      normalizedListenerMap.set(fn, listenerWithNormalizedClient)\npackages/vite/src/node/server/hmr.ts:268:      const normalizedListener = normalizedListenerMap.get(fn)\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/server/hmr.ts\",\"start\":170,\"end\":180}],\"hashlines\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/server/hmr.ts:170-180 (of 1182) if_match=bb9b3c9e39740aa2\n170:f3245a7c97e303d9|  api?: Api\n171:d10b36aa74a59bcf|}\n172:e3b0c44298fc1c14|\n173:e0ff05d8a54d2b36|export const normalizeHotChannel = (\n174:126821f69c19ece7|  channel: HotChannel,\n175:8bc8579cdd470e6e|  enableHmr: boolean,\n176:81a2fe8c29eada61|): NormalizedHotChannel => {\n177:11f54cd9436f951a|  const normalizedListenerMap = new WeakMap<\n178:c95d338caf4c3a3d|    (data: any, client: NormalizedHotChannelClient) => void | Promise<void>,\n179:bda84a4edbb44891|    (data: any, client: HotChannelClient) => void | Promise<void>\n180:ac9f342a509d5864|  >()\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/server/hmr.ts\",\"start\":245,\"end\":273}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/server/hmr.ts:245-273 (of 1182) if_match=bb9b3c9e39740aa2\n245:              }\n246:            } else {\n247:              payload = args[0]\n248:            }\n249:            client.send(payload)\n250:          },\n251:        }\n252:        fn(data, normalizedClient)\n253:      }\n254:      normalizedListenerMap.set(fn, listenerWithNormalizedClient)\n255:\n256:      channel.on?.(event, listenerWithNormalizedClient)\n257:      if (!listenersForEvents.has(event)) {\n258:        listenersForEvents.set(event, new Set())\n259:      }\n260:      listenersForEvents.get(event)!.add(listenerWithNormalizedClient)\n261:    },\n262:    off: (event: string, fn: () => void) => {\n263:     "
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/server/hmr.ts\",\"if_match\":\"bb9b3c9e39740aa2\",\"ops\":[{\"old\":\"normalizedListenerMap\",\"new\":\"normalizedListenerMapV2\",\"count\":3}]}],\"diff\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":3,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/server/hmr.ts\":\"661d5ca7fc9b58b5\"},\"diff\":\"--- a/packages/vite/src/node/server/hmr.ts\\n+++ b/packages/vite/src/node/server/hmr.ts\\n@@ -174,7 +174,7 @@\\n   channel: HotChannel,\\n   enableHmr: boolean,\\n ): NormalizedHotChannel => {\\n-  const normalizedListenerMap = new WeakMap<\\n+  const normalizedListenerMapV2 = new WeakMap<\\n     (data: any, client: NormalizedHotChannelClient) => void | Promise<void>,\\n     (data: any, client: HotChannelClient) => void | Promise<void>\\n   >()\\n@@ -251,7 +251,7 @@\\n         }\\n         fn(data, normalizedClient)\\n       }\\n-      normalizedListenerMap.set"
+  },
+  {
+   "assistant": "DONE \u2014 Renamed `normalizedListenerMap` to `normalizedListenerMapV2` at all three occurrences.",
+   "calls": []
+  }
+ ]
+}
