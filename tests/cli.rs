@@ -2688,7 +2688,8 @@ fn init_in(dir: &Path, home: &Path, args: &[&str]) -> (i32, String, String) {
         .unwrap();
     (
         o.status.code().unwrap_or(-1),
-        String::from_utf8_lossy(&o.stdout).into_owned(),
+        // init prints paths with the platform separator; the assertions below spell them with `/`
+        String::from_utf8_lossy(&o.stdout).replace('\\', "/"),
         String::from_utf8_lossy(&o.stderr).into_owned(),
     )
 }
