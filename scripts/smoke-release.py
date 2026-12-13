@@ -56,8 +56,10 @@ def smoke(archive: Path, version: str) -> None:
         responses = subprocess.check_output([binary, "mcp", "--root", work], input=data, text=True, timeout=15)
         init, listed = map(json.loads, responses.splitlines())
         assert init["result"]["protocolVersion"] == "2025-11-25"
-        tools = ["probe", "apply", "diff_safe", "undo", "tx_list"]
-        assert [t["name"] for t in listed["result"]["tools"]] == tools
+        assert [t["name"] for t in listed["result"]["tools"]] == ["probe", "apply", "undo"]
+        responses = subprocess.check_output([binary, "mcp", "--root", work, "--surface", "full"], input=data, text=True, timeout=15)
+        full = json.loads(responses.splitlines()[-1])
+        assert [t["name"] for t in full["result"]["tools"]] == ["probe", "apply", "diff_safe", "undo", "tx_list"]
         # Without --root a client that shares no roots gets the working directory as its workspace.
         probe = {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                  "params": {"name": "probe", "arguments": {"reads": [{"file": "a.toml"}]}}}
