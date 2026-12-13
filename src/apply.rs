@@ -172,6 +172,18 @@ fn valid_component(s: &str) -> bool {
 
 impl ApplyRequest {
     fn take_edits(&mut self) -> Result<Vec<FileEdit>> {
+        let nothing_to_write = self.edits.as_ref().is_none_or(Vec::is_empty)
+            && self.each.as_ref().is_none_or(Vec::is_empty)
+            && self.replace.as_ref().is_none_or(Vec::is_empty);
+        if nothing_to_write && !self.verify.is_empty() {
+            // A model that applied first and now wants "check, then revert" lands here. Running the
+            // check would revert nothing (this call wrote nothing), so say how to get what it wants.
+            bail!(
+                "`verify` runs after this call's own edits, and `on_verify_fail: revert` restores only \
+                 those: send the edits and `verify` in one `apply`. To roll back an earlier apply, use \
+                 `undo` (that apply needs `journal: true`)"
+            );
+        }
         if self.edits.is_none() && self.each.is_none() && self.replace.is_none() {
             bail!("provide at least one of `edits`, `each` or `replace`");
         }

@@ -12,6 +12,7 @@ mod outline;
 mod probe;
 mod schema;
 mod snapshot;
+mod surface;
 mod yaml_editing;
 
 use anyhow::{bail, Context, Result};
@@ -49,6 +50,10 @@ enum Cmd {
         /// Allow apply.verify to run shell commands (trusted workspaces only)
         #[arg(long)]
         allow_verify: bool,
+        /// Tools and schema detail to list: core (probe, apply, undo; default), edit (apply only,
+        /// for agents with their own read and search tools) or full (all five, complete schemas)
+        #[arg(long, value_enum, default_value = "core")]
+        surface: surface::Surface,
     },
     /// Print the agent rules (Markdown), or with an agent flag write its MCP entry and rules
     #[command(group(clap::ArgGroup::new("agent").multiple(true).args(["claude", "codex", "cursor", "opencode"])))]
@@ -191,7 +196,11 @@ fn main() -> ExitCode {
             root,
         } => undo(tx_id.as_deref(), list, dry_run, root.as_deref()),
         Cmd::Apply => read_stdin().and_then(|raw| apply::run(&raw, &mut std::io::stdout().lock())),
-        Cmd::Mcp { root, allow_verify } => mcp::run(root.as_deref(), allow_verify),
+        Cmd::Mcp {
+            root,
+            allow_verify,
+            surface,
+        } => mcp::run(root.as_deref(), allow_verify, surface),
         Cmd::Init {
             claude,
             codex,

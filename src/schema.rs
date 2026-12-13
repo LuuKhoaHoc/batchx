@@ -34,7 +34,7 @@ pub const APPLY: &str = r##"{
     "dry_run": { "type": "boolean", "default": false, "description": "Check every op and return a diff; write nothing" },
     "diff": { "type": "boolean", "default": false, "description": "Include the unified diff in the result" },
     "journal": { "type": "boolean", "default": false, "description": "Keep a private, compressed snapshot for batchx undo" },
-    "return_hashlines": { "type": "boolean", "default": false, "description": "Also return after_lines: the lines around every changed hunk of each written file as `N:hash|text` rows (hunks split by `--`), ready for the next hashline edit. Every success already returns after_tags, the new if_match of each written file (up to 8 files)" },
+    "return_hashlines": { "type": "boolean", "default": false, "description": "Also return after_lines: the lines around each changed hunk as `N:hash|text` rows (hunks split by `--`), ready for the next hashline edit. Every success already returns after_tags, the new if_match of each written file" },
     "durable": { "type": "boolean", "default": false, "description": "fsync every file before reporting success (slower)" }
   },
   "$defs": {
@@ -59,11 +59,11 @@ pub const APPLY: &str = r##"{
       ],
       "properties": {
         "file": { "type": "string" },
-        "if_match": { "type": "string", "pattern": "^[0-9a-f]{16}$", "minLength": 16, "maxLength": 16, "description": "Copy the whole-file snapshot tag from probe. A mismatch aborts the entire batch with stale_file. Existing files only." },
-        "ops": { "type": "array", "items": { "$ref": "#/$defs/op" }, "description": "Applied in order to one in-memory copy of the file; all files are checked before any is written" },
+        "if_match": { "type": "string", "pattern": "^[0-9a-f]{16}$", "minLength": 16, "maxLength": 16, "description": "Whole-file tag from probe. A mismatch aborts the batch (stale_file). Existing files only" },
+        "ops": { "type": "array", "items": { "$ref": "#/$defs/op" }, "description": "Applied in order to one in-memory copy; every file is checked before any is written" },
         "delete": { "const": true, "description": "Delete a regular file; requires if_match and cannot be combined with ops" },
         "rename": { "type": "string", "description": "Move to a new path; requires if_match. Optional ops edit the source before moving" },
-        "create": { "type": "string", "description": "Full content of a NEW file (it must not exist; parent directories are created). Use instead of ops" }
+        "create": { "type": "string", "description": "Full content of a NEW file (must not exist; parent directories are created). Use instead of ops" }
       }
     },
     "op": {
@@ -74,19 +74,19 @@ pub const APPLY: &str = r##"{
         "old": { "type": "string", "description": "Literal text, or a Rust regex pattern when regex is true" },
         "regex": { "type": "boolean", "description": "Require exactly count or 1..max_matches nonempty matches. Replacement is literal." },
         "max_matches": { "type": "integer", "minimum": 1 },
-        "at_hash": { "type": "string", "description": "Single line token `N:hash` from probe (hashlines: true), without the pipe. Requires file if_match. All hashline ops of one file address that snapshot and may be listed in any order; ops touching the same lines abort the batch." },
+        "at_hash": { "type": "string", "description": "Line token `N:hash` from a probe with hashlines: true, without the pipe. Needs the file's if_match. One file's hashline ops may come in any order but must not touch the same lines" },
         "from_hash": { "type": "string", "description": "First line token in a range, inclusive" },
         "to_hash": { "type": "string", "description": "Last line token in a range, inclusive" },
-        "insert_before": { "type": "string", "description": "With at_hash: add these whole lines above the named line, which stays untouched. A trailing newline is optional" },
-        "insert_after": { "type": "string", "description": "With at_hash: add these whole lines below the named line, which stays untouched. A trailing newline is optional" },
+        "insert_before": { "type": "string", "description": "With at_hash: whole lines to add above that line, which stays untouched" },
+        "insert_after": { "type": "string", "description": "With at_hash: whole lines to add below that line, which stays untouched" },
         "new": { "type": "string", "description": "Replacement for `old`, or for the from..to range" },
         "before": { "type": "string", "description": "Insert this text immediately before `old` (`old` stays untouched)" },
         "after": { "type": "string", "description": "Insert this text immediately after `old` (`old` stays untouched)" },
         "count": { "type": "integer", "minimum": 1, "default": 1, "description": "How many places `old` must match" },
         "from": { "type": "string", "description": "Start of a block; matches exactly once" },
         "to": { "type": "string", "description": "End of the block (inclusive): a match after `from`. If it occurs more than once, `lines` says which" },
-        "lines": { "type": "integer", "minimum": 1, "description": "How many lines from..to spans. Optional when `to` occurs once after `from` and the block is at most 40 lines; otherwise required. With it, the `to` whose span equals it is the one used, and it is refused when none does" },
-        "set": { "type": "string", "description": "JSON Pointer (RFC 6901, `~1` = `/`, `~0` = `~`) of a member to set or add; `/-` appends to an array. Missing parents are created" },
+        "lines": { "type": "integer", "minimum": 1, "description": "Line count of the from..to block. Required when `to` repeats after `from` or the block is over 40 lines; the `to` whose span matches is used" },
+        "set": { "type": "string", "description": "JSON Pointer (RFC 6901) of a member to set or add; `/-` appends to an array. Missing parents are created" },
         "value": { "anyOf": [{"type":"object"},{"type":"array"},{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"}], "description": "Any JSON value (null included) for `set`" },
         "delete": { "type": "string", "description": "JSON Pointer of a member or array item to remove" }
       },

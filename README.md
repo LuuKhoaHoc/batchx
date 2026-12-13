@@ -65,11 +65,21 @@ subdirectory, pass `root` in a tool call: it must be a shared root or a director
 `--root /absolute/path` pins one workspace instead (strict: the roots list is ignored, tool
 arguments omit `root`, and a `root` argument is refused).
 
-The server exposes `probe`, `apply`, `diff_safe`, `undo` and `tx_list` with native JSON
-arguments. `apply` with `"journal": true` returns a `tx_id`; `undo` (newest transaction by
-default, or `tx_id`; `dry_run` previews) and `tx_list` only see transactions made under the
-workspace roots. Shell commands in `apply.verify` are rejected by default; only use
-`--allow-verify` for a trusted client/workspace. Keep the client's approvals for writes enabled.
+The client re-sends every tool schema on every model turn, so `--surface` picks how much to list:
+
+| `--surface` | tools | schema size |
+| --- | --- | --- |
+| `core` (default) | `probe`, `apply`, `undo`: literal, block, regex and JSON-pointer edits, no hashline ops | about 3.5 KB |
+| `edit` | `apply` only, for agents that already read and search well; no `if_match`, so no delete or rename | about 1.5 KB |
+| `full` | `probe`, `apply`, `diff_safe`, `undo`, `tx_list` with their complete schemas: hashline ops, `each`/`replace`, `git_diff`, `diff`, `verify_output` | about 9.9 KB |
+
+Every field of a listed tool is still accepted when a call sends it; the surface only changes
+what the model is shown, and `batchx schema apply|probe` prints the whole request. A tool a
+surface does not list is refused. `apply` with `"journal": true` returns a `tx_id`; `undo`
+(newest transaction by default, or `tx_id`; `dry_run` previews) and `tx_list` only see
+transactions made under the workspace roots. Shell commands in `apply.verify` are rejected by
+default; only use `--allow-verify` for a trusted client/workspace. Keep the client's approvals
+for writes enabled.
 
 `batchx init` prints the editing rules (Markdown) for an `AGENTS.md` or `SKILL.md` and writes
 nothing. Add an agent flag to wire that agent in one command: the MCP entry and the rules, in
@@ -331,9 +341,9 @@ Real execution on vite @ 814120f (2231 tracked files). Competitor: patchloom 0.3
 | [Capped repo probe](bench/README.md#probe-git-status-ls-3-line-windows-3-searches-on-vite) | 25.9 ms and 3,766 output tokens vs 66.8 ms and 3,747 for the cold capped Python script. One batch request for 8 modelled tool calls, not necessarily that many model turns. |
 | [Failed checker](bench/README.md#rollback-after-a-failed-verify-on_verify_fail) | Batchx `keep` left 3 files changed; `revert` left 0 in 1 call. Patchloom `tx` plus `undo --apply` left 0 in 2 calls. |
 | [One-key JSON edits](bench/README.md#json-edits-by-key) | 287/287 correct, 1,343 diff lines (batchx); 287/287 correct, 1,518 diff lines (Python); 285/287 correct, 1,516 diff lines (Patchloom `doc.set`). |
-| [Agentic loop with a model](bench/README.md#agentic-loop-with-a-model) | 192 trials of `cx/gpt-6-luna` finding and editing real vite code, batchx over MCP vs `read_file` + `grep` + `str_replace`: 92/96 correct each, but batchx took 4.93 vs 3.94 turns and 17.8k vs 3.6k tokens, because its tool schemas are re-sent every turn. No turn or token saving shown. |
+| [Agentic loop with a model](bench/README.md#agentic-loop-with-a-model) | `cx/gpt-6-luna` finding and editing real vite code, batchx over MCP vs `read_file` + `grep` + `str_replace`. All five tools listed: 92/96 each, 4.93 vs 3.94 turns, 17.8k vs 3.6k tokens. [`--surface core`](bench/README.md#agentic-loop-after---surface-core) (new default): 90/96 vs 93/96, 3.65 vs 4.08 turns, 5.5k vs 3.6k tokens. Twelve edits in one `apply`: 2 turns and 3.6k tokens vs 13 turns and 20.2k. |
 
-**Trade-offs.** Warm Python wins on apply latency in these fixtures. The grouped token win depends on path reuse. Patchloom also supports AST-aware edits. [Model-in-the-loop results](bench/README.md#model-in-the-loop) do not establish an accuracy lead, and in the agentic loop batchx costs more turns and tokens than native read, grep and `str_replace`: the case for it is rollback, locks and drift guards, not cheaper turns.
+**Trade-offs.** Warm Python wins on apply latency in these fixtures. The grouped token win depends on path reuse. Patchloom also supports AST-aware edits. [Model-in-the-loop results](bench/README.md#model-in-the-loop) do not establish an accuracy lead, and in the agentic loop batchx still costs more tokens than native read, grep and `str_replace` on single edits (x1.65 per pair at `--surface core`) and fewer turns and tokens only when one `apply` replaces many calls (12 edits: 13 turns to 2).
 
 **Concurrent writers:** silent lost updates in 40/40 baseline trials and 0/40 trials with inode locks (default and durable combined), re-run on 0.4.0 with the same result. The locks refuse the second writer rather than merge: all 40 concurrent trials report a conflict to retry. [Reproducer and results by mode](bench/README.md#concurrent-writers).
 

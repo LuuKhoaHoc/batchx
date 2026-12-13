@@ -1,7 +1,6 @@
 ## Editing with batchx
 
-- Probe the affected files as a group. On a large source file `outline: true` lists only its definitions, so you read just the block you need; `git_diff: true` re-checks your own changes in the same call. Use `hashlines: true` for line edits.
-- Copy each file's `if_match` tag into the apply request. Hashline ops (`at_hash`, `from_hash` + `to_hash`, `insert_before`, `insert_after`) address the probed lines in any order; ops that touch the same lines abort the batch. Use literal anchors for small sub-line changes.
-- A successful `apply` returns `after_tags`, the new `if_match` of each written file, so a follow-up edit or a fix after a failed `verify` needs no probe. `return_hashlines: true` also returns the tagged lines around what changed.
-- Combine related file changes in one `apply`. Never retry `stale_file`, `file_busy` or `changed_on_disk` without probing again.
-- Check the diff and run targeted tests. Do not treat an aborted batch as a successful edit.
+- Put related changes in one `apply`: every op is checked before any file is written, and a miss aborts the whole batch, so a failed `apply` changed nothing.
+- `if_match` is optional. Use only a tag you were given (a probe read or the last `apply`'s `after_tags`), never one you made up. After `stale_file`, `file_busy` or `changed_on_disk`, read the file again before retrying.
+- Prefer exact `old` text; add `count` when it repeats, or `from`/`to` for a block.
+- To check the result and undo it on failure, put the command in the same `apply`: `verify` plus `on_verify_fail: "revert"`. Do not apply first and verify later.

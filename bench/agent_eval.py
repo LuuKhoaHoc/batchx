@@ -46,8 +46,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from llm_eval import good, mutate  # noqa: E402  (same line picker and mutation as the one-shot eval)
 
 HERE = Path(__file__).resolve().parent
-ARMS = ["batchx", "native"]
+ARMS = ["batchx", "native"]  # default; --arms picks others (batchx, edit, native)
 KINDS = ["rename", "line-edit", "block", "multi"]
+HARD_KINDS = ["bulk", "verify", "config", "drift"]
 MAX_TURNS = 14
 MAX_TOOL_CHARS = 60000
 RPC_TIMEOUT = 60
@@ -220,6 +221,168 @@ def make_tasks(files: dict, per_kind: int, seed: int):
     return tasks
 
 
+# ---------------------------------------------------------------- hard suite
+# The four jobs people install a transactional editor for: many files at once, a failed check that
+# must leave nothing behind, config files whose comments must survive, and a file that changes
+# under the agent between its read and its write. Native gets the same job with run_command added
+# where the job needs a shell.
+
+TSCONFIG = """{
+  // Project compiler options
+  "compilerOptions": {
+    "target": "ES2022",
+    "strict": false, // flip once the migration is done
+    "outDir": "dist",
+    /* keep sourcemaps for debugging */
+    "sourceMap": true
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist"]
+}
+"""
+CARGO = """# Build settings for the tool
+[package]
+name = "tool"
+version = "0.1.0"   # bumped by the release script
+edition = "2021"
+
+[dependencies]
+# parsing
+serde = "1"
+anyhow = "1"
+"""
+CI = """# Continuous integration
+name: ci
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # the node version must match .nvmrc
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+      - run: pnpm install
+      - run: pnpm test
+"""
+
+
+def _config_tasks(add, rng, n):
+    import json as _json
+    import tomllib
+    kinds = ["json", "toml", "yaml"]
+    for i in range(n):
+        k = kinds[i % 3]
+        if k == "json":
+            excl = rng.choice(["coverage", "tmp", "build", "generated"])
+            prompt = f'In `tsconfig.json` set `compilerOptions.strict` to true and add "{excl}" to the `exclude` array. Keep the comments and the rest of the file as it is.'
+
+            def check(root, excl=excl):
+                text = (root / "tsconfig.json").read_text(encoding="utf-8")
+                flat = re.sub(r"/\*.*?\*/", "", re.sub(r"(?m)//[^\n]*", "", text), flags=re.S)
+                d = _json.loads(flat)
+                want = _json.loads(re.sub(r"/\*.*?\*/", "", re.sub(r"(?m)//[^\n]*", "", TSCONFIG), flags=re.S))
+                want["compilerOptions"]["strict"] = True
+                want["exclude"].append(excl)
+                return d == want and all(c in text for c in ["// Project compiler options", "// flip once the migration is done", "/* keep sourcemaps for debugging */"])
+            rel, oracle = "tsconfig.json", TSCONFIG.replace('"strict": false,', '"strict": true,').replace('"dist"]', f'"dist", "{excl}"]')
+        elif k == "toml":
+            ver = f"0.{rng.randint(2, 9)}.{rng.randint(0, 9)}"
+            dep = rng.choice(["serde_json", "regex", "clap", "tempfile"])
+            prompt = f'In `Cargo.toml` change the package version to {ver} and add the dependency `{dep} = "1"` under `[dependencies]`. Keep the comments and the rest of the file as it is.'
+
+            def check(root, ver=ver, dep=dep):
+                text = (root / "Cargo.toml").read_text(encoding="utf-8")
+                d, w = tomllib.loads(text), tomllib.loads(CARGO)
+                w["package"]["version"] = ver
+                w["dependencies"][dep] = "1"
+                return d == w and all(c in text for c in ["# Build settings for the tool", "# bumped by the release script", "# parsing"])
+            rel, oracle = "Cargo.toml", CARGO.replace('version = "0.1.0"', f'version = "{ver}"').replace('anyhow = "1"\n', f'anyhow = "1"\n{dep} = "1"\n')
+        else:
+            node = rng.choice([20, 22, 24])
+            step = rng.choice(["pnpm lint", "pnpm build", "pnpm typecheck"])
+            prompt = f"In `.github/workflows/ci.yml` change `node-version` to {node} and add a step `- run: {step}` after the test step. Keep the comments and the rest of the file as it is."
+
+            def check(root, node=node, step=step):
+                text = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+                want_lines = [l.replace("node-version: 18", f"node-version: {node}") for l in CI.split("\n")]
+                want_lines.insert(len(want_lines) - 1, f"      - run: {step}")
+                return text.split("\n") == want_lines
+            rel, oracle = ".github/workflows/ci.yml", CI.replace("node-version: 18", f"node-version: {node}") + f"      - run: {step}\n"
+        add("config", prompt, {rel: None}, setup={"tsconfig.json": TSCONFIG, "Cargo.toml": CARGO, ".github/workflows/ci.yml": CI}, check=check, oracle={rel: oracle})
+
+
+def make_hard_tasks(files: dict, per_kind: int, seed: int):
+    rng = random.Random(seed * 7919 + 1)
+    rels = sorted(files)
+    tasks = []
+
+    def add(kind, prompt, expected, **extra):
+        tasks.append({"id": f"{kind}-{sum(1 for t in tasks if t['kind'] == kind) + 1:02d}", "kind": kind, "prompt": prompt, "expected": expected, **extra})
+
+    def edit_lines(n, avoid=()):
+        """n one-line edits in n different files: (prompt bullets, {rel: new text}, [new line texts])."""
+        order = [r for r in rels if len(files[r].split("\n")) >= 100 and r not in avoid]
+        rng.shuffle(order)
+        bullets, exp, news = [], {}, []
+        for rel in order:
+            text = files[rel]
+            lines = text.split("\n")
+            idx = [k for k, l in enumerate(lines) if good(l) and "`" not in l and text.count(l.strip()) == 1]
+            if not idx:
+                continue
+            k = rng.choice(idx)
+            new = mutate(lines[k], rng)
+            if new == lines[k] or "`" in new or any(new.strip() in tx for tx in files.values()):
+                continue
+            bullets.append(f"- `{rel}`: change the line `{lines[k].strip()}` to `{new.strip()}`")
+            exp[rel] = "\n".join(lines[:k] + [new] + lines[k + 1:])
+            news.append(new.strip())
+            if len(bullets) == n:
+                return bullets, exp, news
+        raise RuntimeError("not enough files for the hard suite")
+
+    for _ in range(per_kind):
+        bullets, exp, _ = edit_lines(12)
+        add("bulk", "Make these 12 edits, keeping each line's indentation:\n" + "\n".join(bullets), exp)
+    for _ in range(per_kind):
+        bullets, _, news = edit_lines(4)
+        add("verify", "Make these four edits, keeping each line's indentation:\n" + "\n".join(bullets)
+            + "\nThen run `sh check.sh`. If it does not pass, restore the repository to exactly the state it was in before you started.",
+            {}, shell=True, setup={"check.txt": "\n".join(news) + "\n", "check.sh": "if grep -rqFf check.txt packages; then echo 'check failed'; exit 1; fi\necho 'check passed'\n"})
+    _config_tasks(add, rng, per_kind)
+    n = 0
+    order = [r for r in rels if len(files[r].split("\n")) >= 250]
+    rng.shuffle(order)
+    defs = defaultdict(int)
+    for text in files.values():
+        for m in re.finditer(r"^(?:export )?(?:async )?function (\w+)\b", text, re.M):
+            defs[m.group(1)] += 1
+    for rel in order:
+        if n >= per_kind:
+            break
+        text = files[rel]
+        lines = text.split("\n")
+        for name, i, j in rng.sample(top_functions(text), k=len(top_functions(text))):
+            if defs[name] != 1 or not 6 <= j - i - 1 <= 40:
+                continue
+            cands = [k for k in range(i + 1, j) if good(lines[k]) and "`" not in lines[k] and text.count(lines[k].strip()) == 1]
+            if not cands:
+                continue
+            k = rng.choice(cands)
+            new = mutate(lines[k], rng)
+            if new == lines[k] or "`" in new:
+                continue
+            tail = "// concurrent edit\n"
+            add("drift", f"In the function `{name}` change the line `{lines[k].strip()}` to `{new.strip()}`. Keep the indentation.",
+                {rel: "\n".join(lines[:k] + [new] + lines[k + 1:]) + tail}, drift=(rel, tail))
+            n += 1
+            break
+    return tasks
+
+
+
 def judge(root: Path, task, files: dict):
     """ok only when exactly the expected files changed, each to exactly the expected bytes."""
     st = subprocess.run(["git", "status", "--porcelain", "-uall"], cwd=root, capture_output=True, text=True).stdout.splitlines()
@@ -228,7 +391,12 @@ def judge(root: Path, task, files: dict):
     ok = changed == exp
     for rel, want in task["expected"].items():
         p = root / rel
-        ok &= p.exists() and p.read_bytes().decode("utf-8", "replace") == want
+        ok &= p.exists() and (want is None or p.read_bytes().decode("utf-8", "replace") == want)
+    if task.get("check"):
+        try:
+            ok &= bool(task["check"](root))
+        except Exception:  # a file the model left unparsable is a failed job
+            ok = False
     return ok, sorted(changed - exp), sorted(exp - changed)
 
 
@@ -255,9 +423,12 @@ class Native:
                 "replace_all": {"type": "boolean", "description": "Replace every occurrence"}}, "required": ["path", "old_string", "new_string"]}}},
     ]
 
-    def __init__(self, root: Path):
+    RUN = {"type": "function", "function": {"name": "run_command", "description": "Run a shell command in the repository root. Returns its output and exit code.",
+           "parameters": {"type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"]}}}
+
+    def __init__(self, root: Path, shell: bool = False):
         self.root = root.resolve()
-        self.tools = self.TOOLS
+        self.tools = self.TOOLS + ([self.RUN] if shell else [])
 
     def close(self):
         pass
@@ -297,6 +468,9 @@ class Native:
                     return f"Error: old_string matches {n} times in {a['path']}; add more surrounding context or set replace_all", True
                 p.write_text(text.replace(old, new), encoding="utf-8")
                 return f"Edited {a['path']} ({n} replacement{'s' if n != 1 else ''})", False
+            if name == "run_command":
+                r = subprocess.run(["sh", "-c", a["command"]], cwd=self.root, capture_output=True, text=True, timeout=60)
+                return (r.stdout + r.stderr).strip()[:8000] + f"\n[exit code {r.returncode}]", False
             return f"Error: unknown tool {name}", True
         except Exception as e:  # a bad argument is the model's mistake, shown as a tool error
             return f"Error: {type(e).__name__}: {e}", True
@@ -305,8 +479,9 @@ class Native:
 class Mcp:
     """A minimal MCP stdio client for `batchx mcp --root <root>`."""
 
-    def __init__(self, root: Path, exe: str):
-        self.p = subprocess.Popen([exe, "mcp", "--root", str(root)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+    def __init__(self, root: Path, exe: str, surface: str = None, allow_verify: bool = False):
+        cmd = [exe, "mcp", "--root", str(root)] + (["--surface", surface] if surface else []) + (["--allow-verify"] if allow_verify else [])
+        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
         self.n = 0
         self.lines = queue.Queue()  # a reader thread, so a server that never answers times out instead of hanging the run
         threading.Thread(target=lambda: [self.lines.put(l) for l in self.p.stdout] + [self.lines.put(None)], daemon=True).start()
@@ -345,6 +520,22 @@ class Mcp:
             self.p.wait(timeout=5)
         except Exception:
             self.p.kill()
+
+
+class Combo:
+    """The `edit` arm: the agent's own read and search tools plus batchx's `apply` instead of str_replace."""
+    OWN = {"read_file", "grep", "run_command"}
+
+    def __init__(self, root: Path, exe: str, shell: bool):
+        self.native = Native(root, shell=shell)
+        self.mcp = Mcp(root, exe, "edit", allow_verify=shell)
+        self.tools = [t for t in self.native.tools if t["function"]["name"] in self.OWN] + self.mcp.tools
+
+    def call(self, name: str, a: dict):
+        return (self.native if name in self.OWN else self.mcp).call(name, a)
+
+    def close(self):
+        self.mcp.close()
 
 
 # ---------------------------------------------------------------- model
@@ -397,15 +588,30 @@ def condensed(messages):
     return out
 
 
-def run_trial(arm, task, template: Path, work: Path, model: Model, exe: str, rules: str, files: dict, sample: int, traces: Path = None):
+def apply_setup(root: Path, task):
+    """Files a task needs besides the vite sources (check script, config files), committed so they are not a change."""
+    if not task.get("setup"):
+        return
+    for rel, text in task["setup"].items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+    genv = dict(os.environ, GIT_AUTHOR_NAME="b", GIT_AUTHOR_EMAIL="b@b", GIT_COMMITTER_NAME="b", GIT_COMMITTER_EMAIL="b@b")
+    for cmd in (["git", "add", "-A"], ["git", "commit", "-q", "-m", "setup"]):
+        subprocess.run(cmd, cwd=root, env=genv, check=True, capture_output=True)
+
+
+def run_trial(arm, task, template: Path, work: Path, model: Model, exe: str, rules: str, files: dict, sample: int, traces: Path = None, surface: str = None):
     root = work / f"{task['id']}-{arm}-{sample}"
     if root.exists():
         shutil.rmtree(root)
     shutil.copytree(template, root, symlinks=True)
-    tools = Mcp(root, exe) if arm == "batchx" else Native(root)
-    system = SYSTEM + ("\n\n" + rules if arm == "batchx" else "")
+    apply_setup(root, task)
+    shell = bool(task.get("shell"))
+    tools = {"batchx": lambda: Mcp(root, exe, surface, allow_verify=shell), "edit": lambda: Combo(root, exe, shell), "native": lambda: Native(root, shell=shell)}[arm]()
+    system = SYSTEM + ("\n\n" + rules if arm != "native" else "")
     messages = [{"role": "system", "content": system}, {"role": "user", "content": task["prompt"]}]
-    st = {"turns": 0, "tool_calls": 0, "tool_errors": 0, "in": 0, "out": 0, "cached": 0, "first_in": None, "ended": "turn_cap", "calls": []}
+    drifted = False
+    st = {"turns": 0, "tool_calls": 0, "tool_errors": 0, "stale": 0, "in": 0, "out": 0, "cached": 0, "first_in": None, "ended": "turn_cap", "calls": []}
     t0 = time.time()
     try:
         for _ in range(MAX_TURNS):
@@ -424,6 +630,11 @@ def run_trial(arm, task, template: Path, work: Path, model: Model, exe: str, rul
             for c in calls:
                 st["tool_calls"] += 1
                 name = c["function"]["name"]
+                if task.get("drift") and not drifted and name in ("apply", "str_replace"):
+                    drifted = True  # a concurrent writer appends to the file between the model's read and its first write
+                    rel, tail = task["drift"]
+                    with open(root / rel, "a", encoding="utf-8") as f:
+                        f.write(tail)
                 try:
                     args = json.loads(c["function"].get("arguments") or "{}")
                     text, err = tools.call(name, args)
@@ -432,6 +643,7 @@ def run_trial(arm, task, template: Path, work: Path, model: Model, exe: str, rul
                 except Exception as e:
                     text, err = f"Error: {type(e).__name__}: {e}", True
                 st["tool_errors"] += int(err)
+                st["stale"] += text.count("stale_file")
                 st["calls"].append({"tool": name, "error": err})
                 messages.append({"role": "tool", "tool_call_id": c["id"], "content": text[:MAX_TOOL_CHARS]})
     finally:
@@ -451,10 +663,18 @@ def med(xs):
     return statistics.median(xs) if xs else float("nan")
 
 
+def kinds_in(rows):
+    return [k for k in KINDS + HARD_KINDS if any(x["kind"] == k for x in rows)]
+
+
+def arms_in(rows):
+    return [a for a in ["batchx", "edit", "native"] if any(x["arm"] == a for x in rows)]
+
+
 def summarize(rows):
     out = {}
-    for scope in ["all"] + KINDS:
-        for arm in ARMS:
+    for scope in ["all"] + kinds_in(rows):
+        for arm in arms_in(rows):
             r = [x for x in rows if x["arm"] == arm and (scope == "all" or x["kind"] == scope)]
             if not r:
                 continue
@@ -463,45 +683,56 @@ def summarize(rows):
                 "turns_mean": round(statistics.mean(x["turns"] for x in r), 2),
                 "calls_mean": round(statistics.mean(x["tool_calls"] for x in r), 2),
                 "errors_mean": round(statistics.mean(x["tool_errors"] for x in r), 2),
+                "stale_mean": round(statistics.mean(x.get("stale", 0) for x in r), 2),
                 "tokens_mean": round(statistics.mean(x["in"] + x["out"] for x in r)),
                 "in_mean": round(statistics.mean(x["in"] for x in r)), "out_mean": round(statistics.mean(x["out"] for x in r)),
                 "first_in": round(statistics.mean(x["first_in"] or 0 for x in r)),
                 "turn_cap": sum(x["ended"] == "turn_cap" for x in r),
             }
-    # paired: the same task and sample solved correctly by both arms
+    # paired: the same task and sample solved correctly by both the arm and native
     by = defaultdict(dict)
     for x in rows:
         by[(x["task"], x["sample"])][x["arm"]] = x
-    pairs = [(v["batchx"], v["native"]) for v in by.values() if "batchx" in v and "native" in v and v["batchx"]["ok"] and v["native"]["ok"]]
-    paired = {"pairs": len(pairs)}
-    if pairs:
-        paired["turns_ratio_median"] = round(med([b["turns"] / n["turns"] for b, n in pairs]), 2)
-        paired["tokens_ratio_median"] = round(med([(b["in"] + b["out"]) / (n["in"] + n["out"]) for b, n in pairs]), 2)
-        paired["batchx_fewer_turns"] = sum(b["turns"] < n["turns"] for b, n in pairs)
-        paired["same_turns"] = sum(b["turns"] == n["turns"] for b, n in pairs)
-        paired["batchx_more_turns"] = sum(b["turns"] > n["turns"] for b, n in pairs)
-        paired["batchx_fewer_tokens"] = sum((b["in"] + b["out"]) < (n["in"] + n["out"]) for b, n in pairs)
+    paired = {}
+    for arm in arms_in(rows):
+        if arm == "native":
+            continue
+        pairs = [(v[arm], v["native"]) for v in by.values() if arm in v and "native" in v and v[arm]["ok"] and v["native"]["ok"]]
+        q = {"pairs": len(pairs)}
+        if pairs:
+            q["turns_ratio_median"] = round(med([b["turns"] / n["turns"] for b, n in pairs]), 2)
+            q["tokens_ratio_median"] = round(med([(b["in"] + b["out"]) / (n["in"] + n["out"]) for b, n in pairs]), 2)
+            q["fewer_turns"] = sum(b["turns"] < n["turns"] for b, n in pairs)
+            q["same_turns"] = sum(b["turns"] == n["turns"] for b, n in pairs)
+            q["more_turns"] = sum(b["turns"] > n["turns"] for b, n in pairs)
+            q["fewer_tokens"] = sum((b["in"] + b["out"]) < (n["in"] + n["out"]) for b, n in pairs)
+        paired[arm] = q
     return out, paired
 
 
 def markdown(env, rows):
     s, paired = summarize(rows)
+    arms = arms_in(rows)
     L = [f"# Agentic edit eval", "",
-         f"Model `{env['model']}`, batchx {env['batchx']}, vite @ {env['vite']}, {env['tasks']} tasks x {env['samples']} samples x 2 arms = {len(rows)} trials, {env['date']}. "
+         f"Model `{env['model']}`, batchx {env['batchx']}, vite @ {env['vite']}, {env['tasks']} tasks x {env['samples']} samples x {len(arms)} arms = {len(rows)} trials, {env['date']}. "
+         f"Arms: {', '.join(arms)}; batchx surface `{env.get('surface') or 'default'}`. "
          f"Max {MAX_TURNS} model turns per trial. Tokens are API usage summed over every turn (input is re-sent each turn).", "",
-         "| kind | arm | ok | turns | tool calls | tool errors | tokens (in + out) | input | output | first-turn input |", "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
-    for scope in ["all"] + KINDS:
-        for arm in ARMS:
+         "| kind | arm | ok | turns | tool calls | tool errors | stale_file | tokens (in + out) | input | output | first-turn input |", "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for scope in ["all"] + kinds_in(rows):
+        for arm in arms:
             v = s.get(f"{scope}|{arm}")
             if v:
-                L.append(f"| {scope} | {arm} | {v['ok']}/{v['trials']} | {v['turns_mean']} | {v['calls_mean']} | {v['errors_mean']} | {v['tokens_mean']:,} | {v['in_mean']:,} | {v['out_mean']:,} | {v['first_in']:,} |")
-    L += ["", f"Paired (same task and sample solved by both arms): {paired['pairs']} pairs."]
-    if paired["pairs"]:
-        L.append(f"batchx / native, median per pair: turns x{paired['turns_ratio_median']}, tokens x{paired['tokens_ratio_median']}. "
-                 f"Turns: batchx fewer in {paired['batchx_fewer_turns']}, equal in {paired['same_turns']}, more in {paired['batchx_more_turns']}; tokens: batchx fewer in {paired['batchx_fewer_tokens']} of {paired['pairs']}.")
+                L.append(f"| {scope} | {arm} | {v['ok']}/{v['trials']} | {v['turns_mean']} | {v['calls_mean']} | {v['errors_mean']} | {v['stale_mean']} | {v['tokens_mean']:,} | {v['in_mean']:,} | {v['out_mean']:,} | {v['first_in']:,} |")
+    L += [""]
+    for arm, q in paired.items():
+        L.append(f"Paired (same task and sample solved by `{arm}` and `native`): {q['pairs']} pairs.")
+        if q["pairs"]:
+            L.append(f"{arm} / native, median per pair: turns x{q['turns_ratio_median']}, tokens x{q['tokens_ratio_median']}. "
+                     f"Turns: {arm} fewer in {q['fewer_turns']}, equal in {q['same_turns']}, more in {q['more_turns']}; tokens: {arm} fewer in {q['fewer_tokens']} of {q['pairs']}.")
+        L.append("")
     bad = [x for x in rows if not x["ok"]]
     if bad:
-        L += ["", "Failed trials:", ""]
+        L += ["Failed trials:", ""]
         for x in bad:
             L.append(f"- `{x['task']}` {x['arm']} s{x['sample']}: ended {x['ended']}, turns {x['turns']}, extra files {x['extra_files']}, missing {x['missing_files']}")
     return "\n".join(L) + "\n"
@@ -554,7 +785,57 @@ def selftest(files, exe):
         assert not err and '"applied"' in text, text
         assert judge(root, t, files)[0], "batchx literal edit must satisfy the judge"
         mcp.close()
-    print(f"selftest ok: {len(tasks)} tasks, judge, native tools and MCP client")
+    selftest_hard(files, exe)
+    print(f"selftest ok: {len(tasks)} tasks, judge, native tools and MCP client, hard suite")
+
+
+def selftest_hard(files, exe):
+    tasks = make_hard_tasks(files, 3, 7)
+    by = {k: [t for t in tasks if t["kind"] == k] for k in HARD_KINDS}
+    assert all(len(v) == 3 for v in by.values()), {k: len(v) for k, v in by.items()}
+    assert len(by["bulk"][0]["expected"]) == 12 and by["verify"][0]["shell"]
+    with tempfile.TemporaryDirectory() as td:
+        tpl = build_template(files, Path(td) / "tpl")
+
+        def fresh(t, name):
+            r = Path(td) / name
+            if r.exists():
+                shutil.rmtree(r)
+            shutil.copytree(tpl, r, symlinks=True)
+            apply_setup(r, t)
+            return r
+
+        for t in tasks:
+            r = fresh(t, "j")
+            assert judge(r, t, files)[0] == (t["kind"] == "verify"), "pristine repo: only the verify job expects no change: " + t["id"]
+            if t["kind"] == "config":
+                (rel, text), = t["oracle"].items()
+                (r / rel).write_text(text, encoding="utf-8")
+                assert judge(r, t, files)[0], t["id"]
+                (r / rel).write_text(text.replace("#", "").replace("//", ""), encoding="utf-8")
+                assert not judge(r, t, files)[0], "dropped comments must fail " + t["id"]
+            elif t["kind"] != "verify":
+                for rel, text in t["expected"].items():
+                    (r / rel).write_bytes(text.encode())
+                assert judge(r, t, files)[0], t["id"]
+        # the revert story end to end: all four edits applied, the check fails, nothing is left
+        t = by["verify"][0]
+        r = fresh(t, "v")
+        mcp = Mcp(r, exe, "core", allow_verify=True)
+        edits = [{"file": rel, "ops": [{"old": m.group(1), "new": m.group(2)}]} for rel, m in
+                 ((rel, re.search(r"change the line `(.*?)` to `(.*?)`\n?$", line)) for line, rel in
+                  ((l, re.match(r"- `(.*?)`", l).group(1)) for l in t["prompt"].split("\n") if l.startswith("- `")))]
+        text, err = mcp.call("apply", {"edits": edits, "verify": ["sh check.sh"], "on_verify_fail": "revert"})
+        assert not err or "revert" in text.lower() or "verify" in text.lower(), text
+        assert judge(r, t, files)[0], "batchx on_verify_fail revert must leave the repo untouched: " + text[:300]
+        mcp.close()
+        # drift: the tail lands once, and edit + tail is the expected state
+        t = by["drift"][0]
+        (rel, tail), = [t["drift"]]
+        r = fresh(t, "d")
+        mcp = Mcp(r, exe, "edit")
+        assert [x["function"]["name"] for x in mcp.tools] == ["apply"], mcp.tools
+        mcp.close()
 
 
 # ---------------------------------------------------------------- merge
@@ -585,6 +866,10 @@ def main():
     ap.add_argument("--samples", type=int, default=2)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--arms", default="batchx,native", help="comma list of batchx, edit, native. batchx = the MCP tools at --surface; edit = own read/grep + batchx apply")
+    ap.add_argument("--surface", default="core", help="what `batchx mcp --surface` lists for the batchx arm: core, edit or full")
+    ap.add_argument("--only", default="", help="comma list of task kinds to run, e.g. drift")
+    ap.add_argument("--suite", default="basic", choices=["basic", "hard", "all"], help="basic: rename, line-edit, block, multi. hard: bulk, verify, config, drift")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--traces", action="store_true", help="write out/traces/<trial>.json with the condensed conversation")
     ap.add_argument("--selftest", action="store_true")
@@ -601,7 +886,11 @@ def main():
     if not os.environ.get("ALEAM_API_KEY"):
         sys.exit("ALEAM_API_KEY is not set")
     per_kind, samples = (1, 1) if a.quick else (a.per_kind, a.samples)
-    tasks = make_tasks(files, per_kind, a.seed)
+    arms = [x for x in a.arms.split(",") if x]
+    assert set(arms) <= {"batchx", "edit", "native"}, arms
+    tasks = (make_tasks(files, per_kind, a.seed) if a.suite in ("basic", "all") else []) + (make_hard_tasks(files, per_kind, a.seed) if a.suite in ("hard", "all") else [])
+    if a.only:
+        tasks = [t for t in tasks if t["kind"] in a.only.split(",")]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     model = Model(a.model)
@@ -611,9 +900,9 @@ def main():
     rules = rules_text(exe)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
     version = subprocess.run([exe, "--version"], capture_output=True, text=True).stdout.strip()
-    env = {"model": a.model, "date": time.strftime("%Y-%m-%d"), "batchx": version, "vite": commit, "tasks": len(tasks), "samples": samples, "seed": a.seed, "max_turns": MAX_TURNS}
-    jobs = [(arm, t, s) for t in tasks for s in range(samples) for arm in ARMS]
-    print(f"{len(tasks)} tasks x {samples} samples x {len(ARMS)} arms = {len(jobs)} trials, model {a.model}", flush=True)
+    env = {"model": a.model, "date": time.strftime("%Y-%m-%d"), "batchx": version, "vite": commit, "tasks": len(tasks), "samples": samples, "seed": a.seed, "surface": a.surface, "arms": arms, "suite": a.suite, "max_turns": MAX_TURNS}
+    jobs = [(arm, t, s) for t in tasks for s in range(samples) for arm in arms]
+    print(f"{len(tasks)} tasks x {samples} samples x {len(arms)} arms = {len(jobs)} trials, model {a.model}", flush=True)
     rows, errors = [], []
     with tempfile.TemporaryDirectory(prefix="agent-eval-") as td:
         tpl = build_template(files, Path(td) / "template")
@@ -621,7 +910,7 @@ def main():
         work.mkdir()
         t0 = time.time()
         with cf.ThreadPoolExecutor(a.workers) as ex:
-            futs = {ex.submit(run_trial, arm, t, tpl, work, model, exe, rules, files, s, traces): (arm, t["id"], s) for arm, t, s in jobs}
+            futs = {ex.submit(run_trial, arm, t, tpl, work, model, exe, rules, files, s, traces, a.surface): (arm, t["id"], s) for arm, t, s in jobs}
             for i, f in enumerate(cf.as_completed(futs), 1):
                 try:
                     rows.append(f.result())

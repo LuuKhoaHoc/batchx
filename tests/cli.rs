@@ -1274,6 +1274,31 @@ fn grouped_replace_runs_in_order_preserving_bytes_and_supports_revert() {
 }
 
 #[test]
+fn verify_without_edits_is_refused_with_a_hint_and_runs_nothing() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "one");
+    for edits in [json!(null), json!([])] {
+        let mut req =
+            json!({"root": root(&d), "verify": ["touch ran"], "on_verify_fail": "revert"});
+        if !edits.is_null() {
+            req["edits"] = edits;
+        }
+        let (code, _, err) = batchx(&["apply"], &req.to_string());
+        assert_eq!(code, 1, "{req}: {err}");
+        assert!(
+            err.contains("in one `apply`") && err.contains("`undo`") && err.contains("journal"),
+            "{err}"
+        );
+        assert!(
+            !d.path().join("ran").exists(),
+            "verify must not run without edits"
+        );
+        assert_eq!(read(d.path(), "a"), "one");
+    }
+}
+
+#[test]
 fn grouped_replace_rejects_invalid_paths_and_malformed_requests() {
     use serde_json::json;
     let d = tempfile::tempdir().unwrap();
@@ -1750,7 +1775,7 @@ fn mcp_stdout_contains_only_protocol_and_edits_real_files() {
         call(7, "probe", json!({"root":"/"})),
     ];
     let raw = frames.iter().map(|v| format!("{v}\n")).collect::<String>();
-    let (code, out, err) = batchx(&["mcp", "--root", &root(&d)], &raw);
+    let (code, out, err) = batchx(&["mcp", "--root", &root(&d), "--surface", "full"], &raw);
     assert_eq!(code, 0, "{err}");
     let v: Vec<Value> = out
         .lines()
@@ -1791,6 +1816,8 @@ fn mcp_stdout_contains_only_protocol_and_edits_real_files() {
     assert!(bad.is_empty(), "{bad:?}");
     let apply_props = &tools[1]["inputSchema"]["properties"];
     assert!(apply_props["edits"].is_object() && apply_props["journal"].is_object());
+    // `full` lists everything, legacy forms included.
+    assert!(apply_props["each"].is_object() && apply_props["replace"].is_object());
     // Property type unions survive: `glob` may still be a string or an array of strings.
     assert!(
         tools[0]["inputSchema"]["properties"]["searches"]["items"]["properties"]["glob"]["oneOf"]
@@ -2124,6 +2151,105 @@ fn mcp_text(reply: &Value) -> &str {
 }
 
 #[test]
+fn mcp_core_and_edit_list_a_small_schema_but_accept_every_field() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "one\ntwo\n");
+    let r = mcp_session(
+        &["mcp", "--root", &root(&d)],
+        &[
+            mcp_init(1, false),
+            mcp_call(
+                2,
+                "apply",
+                json!({"diff": true, "durable": true, "replace": [[".", [["a", "one", "uno"]]]]}),
+            ),
+            mcp_call(
+                3,
+                "apply",
+                json!({"each": [{"after": "!", "at": [["a", "two"]]}]}),
+            ),
+        ],
+        None,
+        &[],
+    );
+    assert_eq!(r[1]["result"]["structuredContent"]["files_written"], 1);
+    assert!(mcp_text(&r[1]).contains("+uno"), "{}", mcp_text(&r[1]));
+    assert_eq!(r[2]["result"]["structuredContent"]["files_written"], 1);
+    assert_eq!(
+        std::fs::read_to_string(d.path().join("a")).unwrap(),
+        "uno\ntwo!\n"
+    );
+
+    let listed = |surface: &str| -> Vec<Value> {
+        let r = mcp_session(
+            &["mcp", "--root", &root(&d), "--surface", surface],
+            &[mcp_init(1, false), mcp_frame(2, "tools/list", json!({}))],
+            None,
+            &[],
+        );
+        r[1]["result"]["tools"].as_array().unwrap().clone()
+    };
+    let size = |tools: &[Value]| serde_json::to_string(tools).unwrap().len();
+    let (core, edit, full) = (listed("core"), listed("edit"), listed("full"));
+    let names = |tools: &[Value]| -> Vec<String> {
+        tools
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(names(&core), ["probe", "apply", "undo"]);
+    assert_eq!(names(&edit), ["apply"]);
+    assert_eq!(names(&full).len(), 5);
+    // The point of the surfaces: the model pays for these bytes on every turn.
+    assert!(size(&core) < 5_000, "core {}", size(&core));
+    assert!(size(&edit) < 2_500, "edit {}", size(&edit));
+    assert!(size(&core) * 2 < size(&full));
+    // No legacy forms, knobs or hashline ops in the schema the model sees.
+    let core_apply = serde_json::to_string(&core[1]["inputSchema"]).unwrap();
+    for hidden in [
+        "\"each\"",
+        "\"replace\"",
+        "\"diff\"",
+        "\"durable\"",
+        "\"verify_output\"",
+        "at_hash",
+        "return_hashlines",
+        "$schema",
+    ] {
+        assert!(!core_apply.contains(hidden), "{hidden} is listed");
+    }
+    let edit_apply = serde_json::to_string(&edit[0]["inputSchema"]).unwrap();
+    for hidden in ["if_match", "\"rename\"", "\"journal\""] {
+        assert!(!edit_apply.contains(hidden), "{hidden} is listed");
+    }
+    // A property that is named like a validator keyword survives.
+    assert!(
+        core[0]["inputSchema"]["properties"]["searches"]["items"]["properties"]["pattern"]
+            .is_object()
+    );
+    assert_eq!(core[1]["inputSchema"]["required"], json!(["edits"]));
+    // Tools a surface does not list are refused.
+    let r = mcp_session(
+        &["mcp", "--root", &root(&d), "--surface", "edit"],
+        &[
+            mcp_init(1, false),
+            mcp_call(2, "probe", json!({"reads": [{"file": "a"}]})),
+        ],
+        None,
+        &[],
+    );
+    assert!(
+        r[1]["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("Unknown tool"),
+        "{}",
+        r[1]
+    );
+}
+
+#[test]
 fn mcp_undo_and_tx_list_are_scoped_to_the_root() {
     use serde_json::json;
     let d = tempfile::tempdir().unwrap();
@@ -2152,8 +2278,11 @@ fn mcp_undo_and_tx_list_are_scoped_to_the_root() {
         mcp_call(9, "undo", json!({"root": "/"})),
     ];
     let raw: String = frames.iter().map(|v| format!("{v}\n")).collect();
-    let (code, out, err) =
-        batchx_with_state(&["mcp", "--root", &root(&d)], &raw, Some(state.path()));
+    let (code, out, err) = batchx_with_state(
+        &["mcp", "--root", &root(&d), "--surface", "full"],
+        &raw,
+        Some(state.path()),
+    );
     assert_eq!(code, 0, "{err}");
     let v: Vec<Value> = out
         .lines()
@@ -2229,7 +2358,7 @@ fn mcp_uses_client_roots_defers_early_calls_and_refuses_other_directories() {
         ),
         mcp_call(8, "tx_list", json!({})),
     ];
-    let v = mcp_session(&["mcp"], &frames, None, &[]);
+    let v = mcp_session(&["mcp", "--surface", "full"], &frames, None, &[]);
     assert_eq!(v.len(), 9, "{v:?}");
     assert_eq!(v[1]["method"], "roots/list");
     assert_eq!(v[1]["id"], "batchx-roots-1");
@@ -2703,7 +2832,7 @@ fn init_without_an_agent_still_prints_the_rules() {
     assert_eq!(code, 0);
     assert!(out.starts_with("## Editing with batchx"), "{out}");
     assert!(
-        out.contains("after_tags") && out.contains("outline: true"),
+        out.contains("after_tags") && out.contains("`apply`"),
         "{out}"
     );
     assert_eq!(fs::read_dir(d.path()).unwrap().count(), 0);

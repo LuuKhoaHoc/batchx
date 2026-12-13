@@ -3,6 +3,7 @@
 //! The workspace is either fixed by `--root` or taken from the client: the roots it grants through
 //! `roots/list`, else the server's working directory. A tool call may name one of those roots (or
 //! a directory inside one) with `root`; it can never reach outside them.
+use crate::surface::{self, Surface};
 use crate::{apply, diff_safe, journal, probe, schema};
 use anyhow::{bail, ensure, Context, Result};
 use serde::Deserialize;
@@ -44,6 +45,7 @@ struct Server {
     /// `--root`: strict, the only workspace, and a per-call `root` is refused.
     fixed: Option<PathBuf>,
     allow_verify: bool,
+    surface: Surface,
     initialized: bool,
     /// The client advertised the `roots` capability.
     client_roots: bool,
@@ -60,7 +62,7 @@ struct Server {
 type ToolOutput = (String, Option<Value>, bool);
 
 impl Server {
-    fn new(root: Option<&Path>, allow_verify: bool) -> Result<Self> {
+    fn new(root: Option<&Path>, allow_verify: bool, surface: Surface) -> Result<Self> {
         let fixed = root
             .map(|root| -> Result<_> {
                 let root = root.canonicalize().context("MCP root does not exist")?;
@@ -101,7 +103,7 @@ impl Server {
                 true,
             ),
         ];
-        let listed = tools.into_iter().map(|(name, description, raw, readonly)| -> Result<_> {
+        let listed = tools.into_iter().filter(|(name, ..)| surface.tools().contains(name)).map(|(name, description, raw, readonly)| -> Result<_> {
             let mut input: Value = serde_json::from_str(raw)?;
             let props = input["properties"].as_object_mut().unwrap();
             if strict {
@@ -112,6 +114,8 @@ impl Server {
             }
             if name == "apply" && !allow_verify { props.remove("verify"); }
             flatten_combinators(&mut input);
+            surface::curate(name, surface, allow_verify, &mut input);
+            let description = surface::tool_description(name, surface).unwrap_or(description);
             if input["required"] == json!(["root"]) { input.as_object_mut().unwrap().remove("required"); }
             Ok(json!({"name": name, "description": description, "inputSchema": input,
                 "annotations": {"readOnlyHint": readonly, "destructiveHint": !readonly, "openWorldHint": name == "apply"}}))
@@ -119,6 +123,7 @@ impl Server {
         Ok(Self {
             fixed,
             allow_verify,
+            surface,
             initialized: false,
             client_roots: false,
             granted: None,
@@ -308,8 +313,9 @@ impl Server {
             "ping" => json!({}),
             "tools/list" if self.initialized => self.listed.clone(),
             "tools/call" if self.initialized => {
-                let Some(name @ ("apply" | "probe" | "diff_safe" | "undo" | "tx_list")) =
-                    params["name"].as_str()
+                let Some(name) = params["name"]
+                    .as_str()
+                    .filter(|name| self.surface.tools().contains(name))
                 else {
                     return vec![error(id, -32602, "Unknown tool")];
                 };
@@ -478,8 +484,8 @@ fn error(id: &Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
 }
 
-pub fn run(root: Option<&Path>, allow_verify: bool) -> Result<ExitCode> {
-    let mut server = Server::new(root, allow_verify)?;
+pub fn run(root: Option<&Path>, allow_verify: bool, surface: Surface) -> Result<ExitCode> {
+    let mut server = Server::new(root, allow_verify, surface)?;
     let mut stdout = io::stdout().lock();
     for line in io::stdin().lock().lines() {
         for message in server.handle(&line?) {

@@ -604,7 +604,7 @@ After the optional range guard change, first-try block results moved from 21/30 
 
 | arm | tools the model sees |
 | --- | --- |
-| batchx | the real `batchx mcp --root <fixture>` over stdio: `probe`, `apply`, `diff_safe`, `undo`, `tx_list` with their `tools/list` schemas verbatim, plus the text `batchx init` prints |
+| batchx | the real `batchx mcp --root <fixture>` over stdio with its `tools/list` schemas verbatim, plus the text `batchx init` prints. The table below was measured on `--surface full` (`probe`, `apply`, `diff_safe`, `undo`, `tx_list`), the default before the surface change |
 | native | `read_file` (numbered lines, offset/limit), `grep` (ripgrep) and `str_replace` (exact, unique unless `replace_all`) |
 
 Per seed, 24 tasks: 6 each of `rename` (an identifier used 3-6 times in one file), `line-edit` (one quoted line inside a named function), `block` (make a short function read exactly as given) and `multi` (three one-line edits in three files). Two seeds (11 and 13, different tasks) x 2 samples x 2 arms = 192 trials, at most 14 model turns each. A trial is `ok` only when exactly the expected files changed to exactly the expected bytes. Tokens are the API's own usage numbers summed over every turn.
@@ -630,7 +630,7 @@ Over the 89 task/sample pairs both arms solved, batchx used 1.33x the turns and 
 - **`multi` does not favour batchx.** Each `multi` task quotes the file and the exact line, so native needs no search: 24 of 24 trials were three sequential `str_replace` calls. The batchx models began all 96 trials with a `probe` they did not need (the shipped agent rules say to probe first), so they spent about 4.6 calls where one `apply` with three literal ops would have done. The 'one call for N files' argument needs a task whose edits depend on each other, or where a rollback matters; this eval has none.
 - **Tool errors are the model misusing the schema, not the server failing.** 0.7 per trial against 0.02. Of 158 `apply` calls, 28 passed `git_diff` (a `probe` field) to `apply`, 97 set `diff: true` (which returns the diff and costs tokens) and 15 used the legacy grouped `replace` form, 8 of them with the wrong tuple shape. Each rejected call costs one more turn.
 - **Tried and reverted: tell the model to skip the probe.** Agent rules reading 'if you already hold the exact text, call `apply` directly with literal ops; `git_diff` is a `probe` field' cut tokens 10% on seed 13 (15,869 vs 17,605) but raised tool errors from 0.56 to 1.58 per trial and lowered accuracy from 45/48 to 43/48, because unguarded literal anchors were guessed wrong more often than a probed `if_match` allows. Not shipped; [results](agent/rules-skip-probe-seed-13/RESULTS.md).
-- **What it does not measure:** atomic multi-file rollback, concurrent writers, drift guards and `undo`, which are the reasons to use batchx and are covered by the sections above. One model, one repo, 4 task kinds, 2 samples per task: differences of a few trials are noise. `cached_tokens` is not reported by this endpoint, so a provider with prompt caching would bill the static schema prefix at a lower rate than counted here.
+- **What it does not measure:** `undo`, locks and a drift that lands inside the edited region. Rollback after a failed check and a file that changes between read and write are measured in the hard suite below. One model, one repo, 4 task kinds, 2 samples per task: differences of a few trials are noise. `cached_tokens` is not reported by this endpoint, so a provider with prompt caching would bill the static schema prefix at a lower rate than counted here.
 
 Harness history: the first run used seed 7 and a system prompt that also said 'check nothing else changed'. Only the batchx arm has a tool for that (`probe` `git_diff`, `apply` `diff`), so it spent turns and diff tokens the native arm could not; the sentence was removed and seed 7 is not reported. The harness was also given a 60 s timeout on MCP replies so a silent server cannot hang a run.
 
@@ -638,6 +638,49 @@ Harness history: the first run used seed 7 and a system prompt that also said 'c
 python bench/agent_eval.py --repo ~/path/to/vite --batchx target/release/batchx --out bench/agent/seed-11 --seed 11 --traces
 python bench/agent_eval.py --merge bench/agent/seed-11 bench/agent/seed-13 --out bench/agent   # pool seeds, no API
 python bench/agent_eval.py --repo ~/path/to/vite --selftest                                  # no API: judge, native tools, MCP client
+```
+
+## Agentic loop after `--surface core`
+
+The table above was measured with all five tools listed (`--surface full`, 9.9 KB of schema). `batchx mcp` now lists `probe`, `apply` and `undo` with flat, shortened schemas by default (`--surface core`, 3.5 KB), or only `apply` (`--surface edit`, 1.5 KB). The engine accepts every field either way, so a model that sends `each` or `diff` is not refused. The harness has a third arm, `edit`, for the case the surface exists for: the agent's own `read_file` + `grep`, with batchx `apply` in place of `str_replace`.
+
+Same model, repo and judge as above, seeds 11 and 13 (48 tasks, 96 trials per arm):
+
+| arm | ok | turns | tool errors | tokens (in + out) | first-turn input |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| batchx `--surface core` | 90/96 | 3.65 | 0.08 | 5,530 | 947 |
+| edit (`read_file` + `grep` + batchx `apply`) | 91/96 | 3.48 | 0.03 | 4,392 | 820 |
+| native (`read_file` + `grep` + `str_replace`) | 93/96 | 4.08 | 0.02 | 3,623 | 523 |
+| *batchx, all five tools (above)* | *92/96* | *4.93* | *0.70* | *17,808* | *2,468* |
+
+Against the five-tool run, the batchx arm drops from 17.8k to 5.5k tokens per trial (-69%), from 4.93 to 3.65 turns and from 0.70 to 0.08 tool errors. It is not at native's cost: per pair both solved, batchx used the same median turns (x1.0) and x1.65 the tokens (edit: x1.0 and x1.34). First-turn input is 947 tokens, not the 650-800 that was aimed for; the remaining 400 over native is the `probe` and `apply` schemas and the four-bullet rules. Accuracy differences (90, 91, 93 of 96) are inside the noise; every miss is in `block` or `multi` and the traces are in `bench/agent/core-basic`.
+
+Kinds above favour no tool: the model is handed the line or function, so one `str_replace` is already optimal. The hard suite (`--suite hard`) uses the jobs a transactional editor is for. Per seed, 6 tasks per kind x 2 samples; bulk, verify and config pool seeds 21 and 22 (24 trials per kind and arm), drift pools 21, 22 and 23 (36):
+
+| kind | what the model is asked | arm | ok | turns | tokens (in + out) |
+| --- | --- | --- | ---: | ---: | ---: |
+| bulk | 12 one-line edits in 12 files | batchx | 23/24 | 3.12 | 8,529 |
+| | | edit | 24/24 | 2.00 | 3,629 |
+| | | native | 24/24 | 13.04 | 20,198 |
+| verify | 4 edits in 4 files, run `sh check.sh` (always fails), leave the repo as it was | batchx | 23/24 | 3.92 | 15,318 |
+| | | edit | 24/24 | 2.46 | 3,252 |
+| | | native | 24/24 | 5.58 | 6,272 |
+| config | one value plus one added entry in `tsconfig.json` / `Cargo.toml` / `ci.yml`, comments kept | batchx | 24/24 | 3.00 | 3,490 |
+| | | edit | 24/24 | 3.04 | 3,145 |
+| | | native | 24/24 | 3.71 | 2,617 |
+| drift | one line edit; a line is appended to the file just before the model's first write (3 seeds, 36 trials per arm, run separately) | batchx | 35/36 | 4.72 | 6,857 |
+| | | edit | 35/36 | 3.11 | 3,200 |
+| | | native | 36/36 | 3.36 | 2,355 |
+
+- **Bulk is where batchx is cheaper.** One `apply` of 12 edits against 12 sequential `str_replace` calls (native: 13 turns, 20.2k tokens): `edit` took 2 turns and 3.6k tokens, 5.6x fewer tokens. The one miss (batchx) typed a trailing space into one `new` string; the judge compares bytes.
+- **Verify then undo.** Native solved all 24 by running the check and editing back, in 5.6 turns. The `edit` arm put `verify` and `on_verify_fail: "revert"` in the same `apply` (22 of 24), 2.5 turns, half the tokens. The first run of this kind, before the rules said to do that, was 8/12 for batchx: the model applied first and verified in a later call, then had nothing to revert with except hand-written reverse edits, and left up to four edited files behind. It was re-run after one rules bullet was added (the counts above), so this kind was tuned after seeing it; the `core-hard-before-verify-rule` directory keeps the first run. `batchx` still costs 15.3k tokens here because the models read four whole files with `probe` first. One trial sent `apply` with an empty `edits` and a `verify`, expecting it to revert an earlier apply. That is refused on purpose, since it would run the check and revert nothing; the error now says to send the edits and `verify` in one call, or `undo` an earlier journaled apply. The benchmark runs above used the old, shorter message.
+- **Config files: no difference.** All three arms kept every comment and the document structure in 72 of 72 trials. A model asked for two small changes sends two exact-text edits whichever tool it has, so the comment-safe JSON/TOML/YAML editing is not exercised by this task. Native is cheapest on tokens (2.6k vs 3.1-3.5k) because it carries the smallest schema.
+- **Drift: batchx detects it, and it costs turns without changing the result.** The appended line lands just before the first write. In 14 of 36 batchx trials the model had passed the `if_match` tag from its `probe` read, `apply` refused with `stale_file`, and 13 of those 14 then re-read and finished correctly. `edit` (no `if_match`) and native overwrote blindly in 72 of 72 trials, and still ended in the right state: the appended line is unrelated to the edited line, and an exact-text replacement is unaffected by it. So here detection is a cost (4.72 vs 3.36 turns, x1.8 tokens per pair) with no correctness gain; it would pay when the concurrent change touches the edited region or the model edits by position, which this task does not do. The first version of this task appended after the model's first tool call, before most reads, and showed nothing; those rows are in `core-hard` and not used. Drift detection without a model is in [Concurrent writers](#concurrent-writers).
+- **What the suite is not.** One model, one repo, 6 tasks per kind and seed, 2 samples. `verify` and `drift` are single scenarios, `config` has 3 file types. Rows are in `bench/agent/core-hard` and `bench/agent/core-drift`; surfaces `core` and `edit` were run on the binary built from this commit's `src/`, except the `core-basic` runs, which used the rules text without the `verify` bullet.
+
+```bash
+python bench/agent_eval.py --repo ~/path/to/vite --batchx target/release/batchx --out bench/agent/core-basic --seed 11 --arms batchx,edit,native --traces
+python bench/agent_eval.py --repo ~/path/to/vite --batchx target/release/batchx --out bench/agent/core-hard --seed 21 --suite hard --arms batchx,edit,native --traces
 ```
 
 ## Diff-echo probe (tried, not built)
