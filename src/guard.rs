@@ -55,6 +55,37 @@ pub fn resolve_in_root(root: &Path, file: &Path) -> Result<PathBuf, &'static str
     Ok(canon)
 }
 
+/// Like `resolve_in_root` for a file that does not exist yet: the nearest existing ancestor must
+/// be a directory inside `root`, and no `..` may appear, so the new path cannot escape the root.
+pub fn resolve_new_in_root(root: &Path, file: &Path) -> Result<PathBuf, &'static str> {
+    let joined = if file.is_absolute() {
+        file.to_path_buf()
+    } else {
+        root.join(file)
+    };
+    if joined
+        .components()
+        .any(|c| matches!(c, Component::ParentDir))
+    {
+        return Err("outside_root");
+    }
+    let mut tail = Vec::new();
+    let mut anc = joined.as_path();
+    while !anc.exists() {
+        tail.push(anc.file_name().ok_or("outside_root")?);
+        anc = anc.parent().ok_or("outside_root")?;
+    }
+    let canon = anc.canonicalize().map_err(|_| "file_not_found")?;
+    if !canon.starts_with(root) {
+        return Err("outside_root");
+    }
+    // The path itself exists: the caller reports "already exists" with a better message.
+    if !tail.is_empty() && !canon.is_dir() {
+        return Err("parent_not_a_directory");
+    }
+    Ok(tail.into_iter().rev().fold(canon, |p, part| p.join(part)))
+}
+
 pub fn rel(root: &Path, path: &Path) -> String {
     let r = path
         .strip_prefix(root)

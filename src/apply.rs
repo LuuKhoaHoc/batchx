@@ -10,8 +10,9 @@
 
 use crate::guard::{
     cap_bytes, head, is_git_internal, is_secret_path, looks_binary, rel, resolve_in_root,
-    shell_quote,
+    resolve_new_in_root, shell_quote,
 };
+use crate::json_edit::{self, JsonOp};
 use anyhow::{bail, Context, Result};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -29,13 +30,19 @@ pub const EXAMPLE: &str = r#"
   "diff": false,
   "durable": false,
   "verify_output": "always",
+  "on_verify_fail": "keep",
   "edits": [
     { "file": "src/a.ts", "ops": [
       { "old": "const ready = Boolean(open && record);", "new": "const ready = Boolean(open && record && !loading);" },
       { "old": "import { a } from './a';", "after": "\nimport { b } from './b';" },
       { "old": "export function useX(", "new": "export function useX(\n  // ...\n", "count": 1 },
       { "from": "export function old() {", "to": "\n}\n", "new": "export function old() {\n  return 1;\n}\n", "lines": 12 }
-    ] }
+    ] },
+    { "file": "package.json", "ops": [
+      { "set": "/scripts/lint", "value": "eslint ." },
+      { "delete": "/scripts/old" }
+    ] },
+    { "file": "src/new.ts", "create": "export const x = 1;\n" }
   ],
   "verify": ["pnpm exec prettier --check {touched}", "git diff --stat"]
 }
@@ -68,9 +75,99 @@ struct ApplyRequest {
     /// `always` returns each verify command's output tail; `on_fail` only when it failed.
     #[serde(default)]
     verify_output: VerifyOutput,
-    edits: Vec<FileEdit>,
+    /// `keep` leaves the edited files in place for a fix-forward; `revert` restores them.
+    #[serde(default)]
+    on_verify_fail: OnVerifyFail,
+    #[serde(default, deserialize_with = "supplied")]
+    edits: Option<Vec<FileEdit>>,
+    #[serde(default, deserialize_with = "supplied")]
+    each: Option<Vec<SharedEdit>>,
     #[serde(default)]
     verify: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SharedEdit {
+    at: Vec<(PathBuf, String)>,
+    #[serde(default, deserialize_with = "supplied")]
+    new: Option<String>,
+    #[serde(default, deserialize_with = "supplied")]
+    before: Option<String>,
+    #[serde(default, deserialize_with = "supplied")]
+    after: Option<String>,
+    #[serde(default, deserialize_with = "supplied")]
+    below: Option<String>,
+}
+
+// A missing field is optional, but an explicit null must not hide a conflicting action.
+fn supplied<'de, D, T>(d: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(d).map(Some)
+}
+
+impl ApplyRequest {
+    fn take_edits(&mut self) -> Result<Vec<FileEdit>> {
+        let shared = match (self.edits.take(), self.each.take()) {
+            (Some(edits), None) if !edits.is_empty() => return Ok(edits),
+            (None, Some(groups)) if !groups.is_empty() => groups,
+            _ => bail!("provide exactly one nonempty `edits` or `each` array"),
+        };
+        let mut edits = Vec::new();
+        // Avoid expanding a small shared request into unbounded copies of the payload.
+        const MAX_SHARED_BYTES: usize = 32 * 1024 * 1024;
+        let mut remaining = MAX_SHARED_BYTES;
+        for group in shared {
+            if group.at.is_empty() {
+                bail!("`each.at` needs at least one [file, anchor] pair");
+            }
+            if let Some(line) = &group.below {
+                if group.new.is_some() || group.before.is_some() || group.after.is_some() {
+                    bail!("`below` cannot be combined with another action");
+                }
+                if line.is_empty() || line.contains(['\r', '\n']) {
+                    bail!("`below` needs one nonempty line without a line ending");
+                }
+            }
+            let bytes = [&group.new, &group.before, &group.after, &group.below]
+                .into_iter()
+                .flatten()
+                .map(String::len)
+                .sum::<usize>();
+            remaining = remaining
+                .checked_sub(bytes.saturating_mul(group.at.len()))
+                .context("expanded `each` payload exceeds 32 MiB")?;
+            for (file, old) in group.at {
+                let after = if let Some(line) = &group.below {
+                    if old.trim().is_empty() || old.contains(['\r', '\n']) {
+                        bail!("`below` needs a nonblank, single-line anchor");
+                    }
+                    let indent = &old[..old.len() - old.trim_start_matches([' ', '\t']).len()];
+                    Some(format!("\n{indent}{line}"))
+                } else {
+                    group.after.clone()
+                };
+                let op = ReplaceOp {
+                    old: Some(old),
+                    new: group.new.clone(),
+                    before: group.before.clone(),
+                    after,
+                    whole_line: group.below.is_some(),
+                    count: 1,
+                    ..Default::default()
+                };
+                edits.push(FileEdit {
+                    file,
+                    ops: vec![op],
+                    create: None,
+                });
+            }
+        }
+        Ok(edits)
+    }
 }
 
 #[derive(Deserialize, Default, PartialEq, Clone, Copy)]
@@ -81,11 +178,22 @@ enum VerifyOutput {
     OnFail,
 }
 
+#[derive(Deserialize, Default, PartialEq, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum OnVerifyFail {
+    #[default]
+    Keep,
+    Revert,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FileEdit {
     file: PathBuf,
+    #[serde(default)]
     ops: Vec<ReplaceOp>,
+    /// Full content of a new file; the path must not exist yet. Used instead of `ops`.
+    create: Option<String>,
 }
 
 /// Anchor form: `old` is the anchor and exactly one of `new` (replace it), `before` (insert ahead
@@ -93,10 +201,16 @@ struct FileEdit {
 /// byte-identical and spare the agent from writing it out twice.
 ///
 /// Range form: `from` .. `to` (inclusive) is replaced by `new`, so a long block is named by its
-/// first and last line instead of being retyped. `lines` asserts how many lines the block spans.
-#[derive(Deserialize, Clone)]
+/// first and last line instead of being retyped. `lines` says how many lines the block spans; it
+/// is needed only when `to` occurs more than once after `from`, or the block is long.
+///
+/// JSON form: `set` (a JSON Pointer) + `value`, or `delete`, edits one member of a JSON file
+/// without reformatting the rest of it.
+#[derive(Deserialize, Clone, Default)]
 #[serde(deny_unknown_fields)]
 struct ReplaceOp {
+    #[serde(skip)]
+    whole_line: bool,
     old: Option<String>,
     new: Option<String>,
     before: Option<String>,
@@ -106,10 +220,19 @@ struct ReplaceOp {
     from: Option<String>,
     to: Option<String>,
     lines: Option<usize>,
+    set: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    value: Option<serde_json::Value>,
+    delete: Option<String>,
 }
 
 fn one() -> usize {
     1
+}
+
+/// `"value": null` is a real value (set a key to null), not an absent field.
+fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<serde_json::Value>, D::Error> {
+    serde_json::Value::deserialize(d).map(Some)
 }
 
 enum Resolved {
@@ -121,23 +244,47 @@ enum Resolved {
         from: String,
         to: String,
         new: String,
-        lines: usize,
+        lines: Option<usize>,
     },
+    Json(JsonOp),
 }
 
 fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
+    if op.set.is_some() || op.delete.is_some() || op.value.is_some() {
+        if op.old.is_some()
+            || op.new.is_some()
+            || op.before.is_some()
+            || op.after.is_some()
+            || op.from.is_some()
+            || op.to.is_some()
+            || op.lines.is_some()
+            || op.count != 1
+        {
+            return Err("a JSON op uses only `set` + `value`, or only `delete`");
+        }
+        return match (&op.set, &op.value, &op.delete) {
+            (Some(ptr), Some(value), None) => Ok(Resolved::Json(JsonOp::Set {
+                ptr: ptr.clone(),
+                value: value.clone(),
+            })),
+            (None, None, Some(ptr)) => Ok(Resolved::Json(JsonOp::Delete { ptr: ptr.clone() })),
+            _ => Err("a JSON op needs `set` + `value` (set or add a key) or `delete`"),
+        };
+    }
     if op.from.is_some() || op.to.is_some() {
         if op.old.is_some() || op.before.is_some() || op.after.is_some() || op.count != 1 {
             return Err("a range op uses only `from`, `to`, `new` and `lines`");
         }
         return match (&op.from, &op.to, &op.new, op.lines) {
-            (Some(from), Some(to), Some(new), Some(lines)) => Ok(Resolved::Range {
+            (Some(from), Some(to), Some(new), lines) => Ok(Resolved::Range {
                 from: from.clone(),
                 to: to.clone(),
                 new: new.clone(),
                 lines,
             }),
-            _ => Err("a range op needs `from`, `to`, `new` and `lines` (how many lines it spans)"),
+            _ => {
+                Err("a range op needs `from`, `to` and `new` (and `lines` when `to` is not unique)")
+            }
         };
     }
     if op.lines.is_some() {
@@ -207,6 +354,8 @@ struct FileReport {
     replacements: usize,
     #[serde(skip_serializing_if = "is_false")]
     crlf: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    created: bool,
 }
 
 #[derive(Serialize)]
@@ -223,6 +372,8 @@ struct Group {
     path: PathBuf,
     rel: String,
     ops: Vec<ReplaceOp>,
+    /// Content of a file to create (then `ops` is empty).
+    create: Option<String>,
 }
 
 struct Staged {
@@ -232,6 +383,8 @@ struct Staged {
     updated: String,
     replacements: usize,
     crlf: bool,
+    /// A new file: `original` is empty and undoing it means deleting the file.
+    created: bool,
 }
 
 fn file_error(file: &str, kind: &str, hint: Option<String>) -> OpError {
@@ -261,21 +414,26 @@ fn abort(errors: Vec<OpError>) -> Result<ExitCode> {
 }
 
 pub fn run(raw: &str) -> Result<ExitCode> {
-    let req: ApplyRequest = serde_json::from_str(raw).context("invalid apply request JSON")?;
+    let mut req: ApplyRequest = serde_json::from_str(raw).context("invalid apply request JSON")?;
     let root = req
         .root
         .canonicalize()
         .with_context(|| format!("root not found: {}", req.root.display()))?;
-    if req.edits.is_empty() {
-        bail!("`edits` is empty");
-    }
+    let shared = req.each.is_some();
+    let edits = req.take_edits()?;
+    let mut seen = BTreeSet::new();
 
     // Resolve and group by canonical path so two entries for one file apply in order to one buffer.
     let mut errors: Vec<OpError> = Vec::new();
     let mut groups: Vec<Group> = Vec::new();
-    for e in &req.edits {
+    for e in edits {
         let shown = e.file.display().to_string();
-        let path = match resolve_in_root(&root, &e.file) {
+        let resolved = if e.create.is_some() {
+            resolve_new_in_root(&root, &e.file)
+        } else {
+            resolve_in_root(&root, &e.file)
+        };
+        let path = match resolved {
             Ok(p) => p,
             Err(kind) => {
                 errors.push(file_error(&shown, kind, None));
@@ -294,6 +452,35 @@ pub fn run(raw: &str) -> Result<ExitCode> {
             errors.push(file_error(&shown, "blocked_git_internal", None));
             continue;
         }
+        if let Some(content) = &e.create {
+            let problem = if !e.ops.is_empty() {
+                Some((
+                    "create_with_ops",
+                    "`create` and `ops` cannot share one entry",
+                ))
+            } else if path.exists() {
+                Some((
+                    "already_exists",
+                    "`create` only makes new files; edit an existing one with `ops`",
+                ))
+            } else if content.contains('\0') {
+                Some(("binary_content", "`create` writes text only"))
+            } else if groups.iter().any(|g| g.path == path) {
+                Some(("duplicate_file", "the same new file is created twice"))
+            } else {
+                None
+            };
+            match problem {
+                Some((kind, hint)) => errors.push(file_error(&shown, kind, Some(hint.into()))),
+                None => groups.push(Group {
+                    rel: rel(&root, &path),
+                    path,
+                    ops: Vec::new(),
+                    create: Some(content.clone()),
+                }),
+            }
+            continue;
+        }
         if !path.is_file() {
             errors.push(file_error(&shown, "not_a_file", None));
             continue;
@@ -302,12 +489,24 @@ pub fn run(raw: &str) -> Result<ExitCode> {
             errors.push(file_error(&shown, "no_ops", None));
             continue;
         }
+        if shared {
+            let anchor = e.ops[0]
+                .old
+                .as_deref()
+                .unwrap_or_default()
+                .replace("\r\n", "\n");
+            if !seen.insert((path.clone(), anchor)) {
+                errors.push(file_error(&shown, "duplicate_target", None));
+                continue;
+            }
+        }
         match groups.iter_mut().find(|g| g.path == path) {
-            Some(g) => g.ops.extend(e.ops.iter().cloned()),
+            Some(g) => g.ops.extend(e.ops),
             None => groups.push(Group {
                 rel: rel(&root, &path),
                 path,
-                ops: e.ops.clone(),
+                ops: e.ops,
+                create: None,
             }),
         }
     }
@@ -333,6 +532,7 @@ pub fn run(raw: &str) -> Result<ExitCode> {
                 file: s.rel.clone(),
                 replacements: s.replacements,
                 crlf: s.crlf,
+                created: s.created,
             })
             .collect();
         print_json(serde_json::json!({
@@ -345,19 +545,27 @@ pub fn run(raw: &str) -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
 
-    match write_all(&staged, req.durable) {
-        Ok(()) => {}
+    let created_dirs = match write_all(&staged, req.durable) {
+        Ok(dirs) => dirs,
         Err(WriteFail::Changed(errs)) => return abort(errs),
-        Err(WriteFail::Io { written, error }) => {
+        Err(WriteFail::Io {
+            written,
+            created_dirs,
+            error,
+        }) => {
+            // Some renames may already have landed: put those files back so the tree stays whole.
+            let landed: Vec<&Staged> = staged.iter().filter(|s| written.contains(&s.rel)).collect();
+            let back = revert(&landed, &created_dirs);
             print_json(serde_json::json!({
                 "status": "write_failed",
-                "files_written": written.len(),
-                "written": written,
+                "files_written": back.kept.len(),
+                "rolled_back": back.restored,
+                "not_reverted": (!back.kept.is_empty()).then_some(back.kept),
                 "error": error,
             }))?;
             return Ok(ExitCode::from(1));
         }
-    }
+    };
 
     let touched = staged
         .iter()
@@ -378,10 +586,21 @@ pub fn run(raw: &str) -> Result<ExitCode> {
         }
     }
 
+    let reverted = (failed && req.on_verify_fail == OnVerifyFail::Revert).then(|| {
+        let all: Vec<&Staged> = staged.iter().collect();
+        revert(&all, &created_dirs)
+    });
+    let created = staged.iter().filter(|s| s.created).count();
     print_json(serde_json::json!({
         "status": if failed { "verify_failed" } else { "applied" },
-        "files_written": staged.len(),
+        "files_written": reverted.as_ref().map_or(staged.len(), |r| r.kept.len()),
+        "created": (created > 0 && reverted.is_none()).then_some(created),
         "replacements": replacements,
+        "reverted": reverted.as_ref().map(|r| r.restored),
+        "not_reverted": reverted
+            .as_ref()
+            .filter(|r| !r.kept.is_empty())
+            .map(|r| r.kept.clone()),
         "verify": verify,
         "diff": req.diff.then(|| render_diffs(&staged)),
     }))?;
@@ -406,6 +625,17 @@ fn line_of(text: &str, byte_pos: usize) -> usize {
 }
 
 fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
+    if let Some(content) = &g.create {
+        return Ok(Staged {
+            path: g.path.clone(),
+            rel: g.rel.clone(),
+            original: Vec::new(),
+            updated: content.clone(),
+            replacements: 0,
+            crlf: is_pure_crlf(content),
+            created: true,
+        });
+    }
     let original = fs::read(&g.path)
         .map_err(|e| vec![file_error(&g.rel, "read_error", Some(e.to_string()))])?;
     if looks_binary(&original) {
@@ -442,6 +672,21 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
                         e.op = Some(i);
                         errs.push(e);
                     }
+                }
+                continue;
+            }
+            Ok(Resolved::Json(jop)) => {
+                match json_edit::apply(&cur, crlf, &jop) {
+                    Ok(next) => {
+                        cur = next;
+                        replacements += 1;
+                    }
+                    Err(je) => errs.push(OpError {
+                        op: Some(i),
+                        kind: je.kind.into(),
+                        hint: Some(je.hint),
+                        ..file_error(&g.rel, "", None)
+                    }),
                 }
                 continue;
             }
@@ -493,6 +738,23 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
             errs.push(e);
             continue;
         }
+        if op.whole_line {
+            let start = positions[0];
+            let rest = &cur[start + old.len()..];
+            if !(start == 0 || cur[..start].ends_with('\n'))
+                || !(rest.is_empty() || rest.starts_with('\n') || rest.starts_with("\r\n"))
+            {
+                errs.push(OpError {
+                    op: Some(i),
+                    ..file_error(
+                        &g.rel,
+                        "partial_line",
+                        Some("`below` requires the complete line including indentation".into()),
+                    )
+                });
+                continue;
+            }
+        }
         cur = cur.replace(old.as_str(), new.as_str());
         replacements += op.count;
     }
@@ -505,16 +767,26 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
             updated: cur,
             replacements,
             crlf,
+            created: false,
         })
     } else {
         Err(errs)
     }
 }
 
-/// Replace the span from the single `from` match through the first `to` after it with `new`.
-/// `lines` must equal the span's line count: a `to` that matches earlier or later than the
-/// author meant changes the count, so the edit is refused instead of leaving half a block behind
-/// (or eating code past it).
+/// A range span longer than this must be confirmed with `lines`; a shorter one with a `to` that
+/// occurs once after `from` needs no count.
+const UNCHECKED_RANGE_MAX_LINES: usize = 40;
+/// Candidate end lines named in a range error.
+const RANGE_CANDIDATES_SHOWN: usize = 6;
+
+/// Replace the span from the single `from` match through a `to` after it with `new`.
+///
+/// Every `to` after `from` is a candidate end. With `lines`, the candidate whose span covers
+/// exactly that many lines is the one meant: a closer like `}` that also occurs earlier no longer
+/// ends the range early, and a wrong count is refused instead of leaving half a block behind.
+/// Without `lines`, `to` must occur exactly once after `from` and the span must stay short; a
+/// long span is where an overrun costs most, so it has to be confirmed by counting.
 #[allow(clippy::result_large_err)] // an error is built once per failed op, never on a hot path
 fn apply_range(
     text: &str,
@@ -522,7 +794,7 @@ fn apply_range(
     from_raw: &str,
     to_raw: &str,
     new_raw: &str,
-    lines: usize,
+    lines: Option<usize>,
 ) -> Result<String, OpError> {
     let err = |kind: &str, hint: String| OpError {
         kind: kind.into(),
@@ -564,31 +836,126 @@ fn apply_range(
     }
     let start = found[0];
     let after_from = start + from.len();
-    let Some(off) = text[after_from..].find(to.as_str()) else {
+    let first = line_of(text, start);
+
+    // Every `to` after `from`: (end byte, line the match ends on). Lines are counted
+    // incrementally so a closer like `}` that occurs thousands of times stays linear.
+    let mut ends: Vec<(usize, usize)> = Vec::new();
+    let (mut cursor, mut cursor_line) = (start, first);
+    for (off, _) in text[after_from..].match_indices(to.as_str()) {
+        let end = after_from + off + to.len();
+        let last_byte = end - 1;
+        cursor_line += text.as_bytes()[cursor..last_byte]
+            .iter()
+            .filter(|b| **b == b'\n')
+            .count();
+        cursor = last_byte;
+        ends.push((end, cursor_line));
+    }
+    if ends.is_empty() {
         return Err(OpError {
-            matches_at: vec![line_of(text, start)],
+            matches_at: vec![first],
             missing_line: Some(head(to_raw.trim(), 120)),
             ..err(
                 "range_to_not_found",
                 "`to` does not occur after `from`: the range runs forward only".into(),
             )
         });
-    };
-    let end = after_from + off + to.len();
-    let first = line_of(text, start);
-    let last = line_of(text, end.saturating_sub(1));
-    let span = last - first + 1;
-    let span_note = format!("`from` is at line {first}, `to` ends at line {last}: {span} lines");
-    if lines != span {
-        return Err(OpError {
-            expected: Some(lines),
-            actual: Some(span),
-            ..err(
-                "range_lines_mismatch",
-                format!("{span_note}; fix `lines` or tighten `from`/`to`"),
-            )
-        });
     }
+    let span = |last: usize| last - first + 1;
+    let listed = || {
+        let shown: Vec<String> = ends
+            .iter()
+            .take(RANGE_CANDIDATES_SHOWN)
+            .map(|(_, l)| format!("line {l} ({} lines)", span(*l)))
+            .collect();
+        let more = ends.len().saturating_sub(RANGE_CANDIDATES_SHOWN);
+        format!(
+            "{}{}",
+            shown.join(", "),
+            if more > 0 {
+                format!(", and {more} more")
+            } else {
+                String::new()
+            }
+        )
+    };
+    let candidate_lines = || -> Vec<usize> {
+        ends.iter()
+            .take(RANGE_CANDIDATES_SHOWN)
+            .map(|(_, l)| *l)
+            .collect()
+    };
+
+    let end = match lines {
+        Some(n) => {
+            let hits: Vec<&(usize, usize)> = ends.iter().filter(|(_, l)| span(*l) == n).collect();
+            match hits.as_slice() {
+                [hit] => hit.0,
+                [] => {
+                    let hint = if ends.len() == 1 {
+                        format!(
+                            "`from` is at line {first}, `to` ends at line {}: {} lines; fix `lines` or tighten `from`/`to`",
+                            ends[0].1,
+                            span(ends[0].1)
+                        )
+                    } else {
+                        format!(
+                            "`from` is at line {first}; `to` occurs {} times after it, ending at {}: none spans {n} lines; set `lines` to the span you mean or widen `to` until it occurs once",
+                            ends.len(),
+                            listed()
+                        )
+                    };
+                    return Err(OpError {
+                        expected: Some(n),
+                        actual: Some(span(ends[0].1)),
+                        matches_at: candidate_lines(),
+                        ..err("range_lines_mismatch", hint)
+                    });
+                }
+                _ => {
+                    return Err(OpError {
+                        matches_at: vec![hits[0].1],
+                        ..err(
+                            "range_to_ambiguous",
+                            "`to` occurs twice on the line the range would end on: widen `to` until it occurs once".into(),
+                        )
+                    });
+                }
+            }
+        }
+        None => match ends.as_slice() {
+            [(end, last)] if span(*last) <= UNCHECKED_RANGE_MAX_LINES => *end,
+            [(_, last)] => {
+                return Err(OpError {
+                    actual: Some(span(*last)),
+                    matches_at: vec![*last],
+                    ..err(
+                        "range_needs_lines",
+                        format!(
+                            "`from` is at line {first}, `to` ends at line {last}: {} lines, more than {UNCHECKED_RANGE_MAX_LINES}; pass `lines: {}` to confirm the block is that long",
+                            span(*last),
+                            span(*last)
+                        ),
+                    )
+                });
+            }
+            _ => {
+                return Err(OpError {
+                    actual: Some(ends.len()),
+                    matches_at: candidate_lines(),
+                    ..err(
+                        "range_to_ambiguous",
+                        format!(
+                            "`from` is at line {first}; `to` occurs {} times after it, ending at {}: pass `lines` with the span you mean, or widen `to` until it occurs once",
+                            ends.len(),
+                            listed()
+                        ),
+                    )
+                });
+            }
+        },
+    };
     if text[start..end] == *new.as_str() {
         return Err(err(
             "empty_or_noop",
@@ -765,14 +1132,53 @@ fn render_diffs(staged: &[Staged]) -> String {
 
 enum WriteFail {
     Changed(Vec<OpError>),
-    Io { written: Vec<String>, error: String },
+    Io {
+        written: Vec<String>,
+        created_dirs: Vec<PathBuf>,
+        error: String,
+    },
 }
 
-fn write_all(staged: &[Staged], durable: bool) -> Result<(), WriteFail> {
+#[cfg(unix)]
+fn new_file_mode(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o644))
+}
+
+#[cfg(not(unix))]
+fn new_file_mode(_: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
+fn prepare_temp(s: &Staged, durable: bool) -> std::io::Result<tempfile::NamedTempFile> {
+    let parent = s.path.parent().unwrap_or(Path::new("."));
+    let mut tmp = tempfile::Builder::new()
+        .prefix(".batchx-")
+        .tempfile_in(parent)?;
+    tmp.write_all(s.updated.as_bytes())?;
+    if s.created {
+        new_file_mode(tmp.path())?;
+    } else {
+        fs::set_permissions(tmp.path(), fs::metadata(&s.path)?.permissions())?;
+    }
+    if durable {
+        tmp.as_file().sync_all()?;
+    }
+    Ok(tmp)
+}
+
+/// Write every staged file. Returns the directories it had to create, shallowest first.
+fn write_all(staged: &[Staged], durable: bool) -> Result<Vec<PathBuf>, WriteFail> {
     // Another agent may share the checkout: refuse if any file moved under us since phase 1.
     let changed: Vec<OpError> = staged
         .iter()
-        .filter(|s| fs::read(&s.path).map_or(true, |now| now != s.original))
+        .filter(|s| {
+            if s.created {
+                s.path.exists()
+            } else {
+                fs::read(&s.path).map_or(true, |now| now != s.original)
+            }
+        })
         .map(|s| {
             file_error(
                 &s.rel,
@@ -785,31 +1191,55 @@ fn write_all(staged: &[Staged], durable: bool) -> Result<(), WriteFail> {
         return Err(WriteFail::Changed(changed));
     }
 
+    let mut new_dirs: BTreeSet<PathBuf> = BTreeSet::new();
+    for s in staged.iter().filter(|s| s.created) {
+        let mut p = s.path.parent();
+        while let Some(d) = p {
+            if d.exists() {
+                break;
+            }
+            new_dirs.insert(d.to_path_buf());
+            p = d.parent();
+        }
+    }
+    let new_dirs: Vec<PathBuf> = new_dirs.into_iter().collect();
     let io = |written: &[String], e: &dyn std::fmt::Display| WriteFail::Io {
         written: written.to_vec(),
+        created_dirs: new_dirs.clone(),
         error: e.to_string(),
     };
-    let mut temps = Vec::with_capacity(staged.len());
-    for s in staged {
-        let parent = s.path.parent().unwrap_or(Path::new("."));
-        let mut tmp = tempfile::Builder::new()
-            .prefix(".batchx-")
-            .tempfile_in(parent)
-            .map_err(|e| io(&[], &e))?;
-        tmp.write_all(s.updated.as_bytes())
-            .map_err(|e| io(&[], &e))?;
-        if durable {
-            tmp.as_file().sync_all().map_err(|e| io(&[], &e))?;
-        }
-        let perms = fs::metadata(&s.path)
-            .map_err(|e| io(&[], &e))?
-            .permissions();
-        fs::set_permissions(tmp.path(), perms).map_err(|e| io(&[], &e))?;
-        temps.push((tmp, s));
+    for d in &new_dirs {
+        fs::create_dir(d).map_err(|e| io(&[], &e))?;
     }
+
+    // Bound I/O fanout; no rename starts until every temporary file is ready.
+    let prepared = if staged.len() >= 32 {
+        let chunks: Vec<_> = staged
+            .par_chunks(staged.len().div_ceil(4))
+            .map(|chunk| {
+                chunk
+                    .iter()
+                    .map(|s| prepare_temp(s, durable))
+                    .collect::<std::io::Result<Vec<_>>>()
+            })
+            .collect::<std::io::Result<_>>()
+            .map_err(|e| io(&[], &e))?;
+        chunks.into_iter().flatten().collect()
+    } else {
+        staged
+            .iter()
+            .map(|s| prepare_temp(s, durable))
+            .collect::<std::io::Result<Vec<_>>>()
+            .map_err(|e| io(&[], &e))?
+    };
     let mut written = Vec::new();
-    for (tmp, s) in temps {
-        tmp.persist(&s.path).map_err(|e| io(&written, &e.error))?;
+    for (tmp, s) in prepared.into_iter().zip(staged) {
+        let landed = if s.created {
+            tmp.persist_noclobber(&s.path)
+        } else {
+            tmp.persist(&s.path)
+        };
+        landed.map_err(|e| io(&written, &e.error))?;
         written.push(s.rel.clone());
     }
     if durable {
@@ -821,7 +1251,51 @@ fn write_all(staged: &[Staged], durable: bool) -> Result<(), WriteFail> {
             }
         }
     }
+    Ok(new_dirs)
+}
+
+struct Reverted {
+    restored: usize,
+    /// Files left as they are: something else changed them after batchx wrote them.
+    kept: Vec<String>,
+}
+
+fn restore(s: &Staged) -> std::io::Result<()> {
+    let parent = s.path.parent().unwrap_or(Path::new("."));
+    let mut tmp = tempfile::Builder::new()
+        .prefix(".batchx-")
+        .tempfile_in(parent)?;
+    tmp.write_all(&s.original)?;
+    fs::set_permissions(tmp.path(), fs::metadata(&s.path)?.permissions())?;
+    tmp.persist(&s.path).map_err(|e| e.error)?;
     Ok(())
+}
+
+/// Put every file back to its original bytes (delete the ones batchx created, then the empty
+/// directories it made). A file whose content is no longer what batchx wrote is left alone: a
+/// verify command such as `prettier --write` or another agent changed it, and that work is not
+/// ours to throw away.
+fn revert(staged: &[&Staged], created_dirs: &[PathBuf]) -> Reverted {
+    let mut restored = 0;
+    let mut kept = Vec::new();
+    for s in staged {
+        let ours = fs::read(&s.path).is_ok_and(|now| now == s.updated.as_bytes());
+        let done = ours
+            && if s.created {
+                fs::remove_file(&s.path).is_ok()
+            } else {
+                restore(s).is_ok()
+            };
+        if done {
+            restored += 1;
+        } else {
+            kept.push(s.rel.clone());
+        }
+    }
+    for d in created_dirs.iter().rev() {
+        let _ = fs::remove_dir(d); // fails, harmlessly, when something else lives there
+    }
+    Reverted { restored, kept }
 }
 
 fn run_verify(root: &Path, cmd: &str) -> Result<VerifyReport> {

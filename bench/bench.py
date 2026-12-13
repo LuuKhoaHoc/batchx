@@ -658,7 +658,11 @@ def failure_suite(ctx):
         shutil.rmtree(d, ignore_errors=True)
         return dict(status=status["status"], matches_intent=got == intended, file_untouched=got == src, error=(status.get("errors") or [{}])[0].get("kind", "-"), exit=r.returncode)
 
-    out["F8 range `to` also matches an earlier line (intended block is 6 lines)"] = {"batchx range, no `lines`": run_f8(None), "batchx range, `lines: 6`": run_f8(6)}
+    out["F8 range `to` also matches an earlier line (intended block is 6 lines)"] = {
+        "batchx range, no `lines`": run_f8(None),
+        "batchx range, `lines: 6`": run_f8(6),
+        "batchx range, `lines: 5` (miscounted)": run_f8(5),
+    }
     print("[failure] done", flush=True)
     return out
 
@@ -1130,6 +1134,7 @@ def main():
         sh(["git", "clone", "-q", "--depth", "1", "--branch", "v6.0.0", "https://github.com/vitejs/vite", str(ctx.repo)])
     if not shutil.which(BATCHX) and not Path(BATCHX).exists():
         raise SystemExit("batchx not on PATH: cargo install --path . --locked")
+    load0 = os.getloadavg()[0]
     try:
         edit = bench_edit(ctx)
         fail = failure_suite(ctx)
@@ -1138,6 +1143,7 @@ def main():
         probe = bench_probe(ctx)
         startup = bench_startup(ctx)
         env = env_info(ctx)
+        env["load"] = f"1-minute load average {load0:.1f} at start, {os.getloadavg()[0]:.1f} at end, on {os.cpu_count()} threads"
     finally:
         pass
     out = Path(a.out)

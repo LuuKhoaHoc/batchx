@@ -1,0 +1,173 @@
+{
+ "env": {
+  "date": "2026-12-13",
+  "runs": 15,
+  "tokenizer": "o200k_base (proxy)",
+  "load_1min_at_start": 3.4,
+  "threads": 12,
+  "batchx": "batchx 0.3.0",
+  "patchloom": "patchloom 0.37.11",
+  "seed": 7
+ },
+ "scenarios": [
+  {
+   "id": "J1",
+   "title": "nested i18n catalog (336 keys, 2-space), 24 edits",
+   "synthetic": true,
+   "edits": 24,
+   "file_lines": 450,
+   "rows": [
+    {
+     "approach": "batchx-json",
+     "outcome": "ok",
+     "note": "",
+     "exit": 0,
+     "emit_tokens": 458,
+     "diff_lines": 46,
+     "ms": 8.8,
+     "tool_message": ""
+    },
+    {
+     "approach": "python-json",
+     "outcome": "ok",
+     "note": "",
+     "exit": 0,
+     "emit_tokens": 875,
+     "diff_lines": 46,
+     "ms": 25.9,
+     "tool_message": ""
+    },
+    {
+     "approach": "patchloom-doc",
+     "outcome": "ok",
+     "note": "",
+     "exit": 0,
+     "emit_tokens": 653,
+     "diff_lines": 62,
+     "ms": 6.5,
+     "tool_message": ""
+    }
+   ]
+  },
+  {
+   "id": "J2",
+   "title": "flat i18n catalog with dotted keys (336 keys), 11 edits",
+   "synthetic": true,
+   "edits": 11,
+   "file_lines": 338,
+   "rows": [
+    {
+     "approach": "batchx-json",
+     "outcome": "ok",
+     "note": "",
+     "exit": 0,
+     "emit_tokens": 246,
+     "diff_lines": 21,
+     "ms": 6.4,
+     "tool_message": ""
+    },
+    {
+     "approach": "python-json",
+     "outcome": "ok",
+     "note": "",
+     "exit": 0,
+     "emit_tokens": 309,
+     "diff_lines": 21,
+     "ms": 25.9,
+     "tool_message": ""
+    },
+    {
+     "approach": "patchloom-doc",
+     "outcome": "wrong",
+     "note": "missing ['new.dotted.key'] extra ['mod7.group2.key4.263', 'mod0.group2.key3.304', 'mod3']",
+     "exit": 0,
+     "emit_tokens": 325,
+     "diff_lines": 57,
+     "ms": 7.1,
+     "tool_message": ""
+    }
+   ]
+  },
+  {
+   "id": "J3",
+   "title": "real packages/vite/package.json, 7 edits",
+   "synthetic": false,
+   "edits": 7,
+   "file_lines": 203,
+   "rows": [
+    {
+     "approach": "batchx-json",
+     "outcome": "ok",
+     "note": "",
+     "exit": 0,
+     "emit_tokens": 153,
+     "diff_lines": 17,
+     "ms": 4.6,
+     "tool_message": ""
+    },
+    {
+     "approach": "python-json",
+     "outcome": "ok",
+     "note": "",
+     "exit": 0,
+     "emit_tokens": 227,
+     "diff_lines": 17,
+     "ms": 24.8,
+     "tool_message": ""
+    },
+    {
+     "approach": "patchloom-doc",
+     "outcome": "ok",
+     "note": "",
+     "exit": 0,
+     "emit_tokens": 191,
+     "diff_lines": 83,
+     "ms": 6.4,
+     "tool_message": ""
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "files_used": 287,
+  "skipped_not_strict_or_large": 23,
+  "rows": [
+   {
+    "approach": "batchx-json",
+    "ok": 287,
+    "n": 287,
+    "median_diff": 5,
+    "max_diff": 5,
+    "total_diff_lines": 1343,
+    "files_with_extra_lines": 0,
+    "worst_extra": 0,
+    "wrong": []
+   },
+   {
+    "approach": "python-json",
+    "ok": 287,
+    "n": 287,
+    "median_diff": 5,
+    "max_diff": 22,
+    "total_diff_lines": 1518,
+    "files_with_extra_lines": 24,
+    "worst_extra": 18,
+    "wrong": []
+   },
+   {
+    "approach": "patchloom-doc",
+    "ok": 285,
+    "n": 287,
+    "median_diff": 5,
+    "max_diff": 22,
+    "total_diff_lines": 1516,
+    "files_with_extra_lines": 24,
+    "worst_extra": 18,
+    "wrong": [
+     "packages/vite/src/types/package.json: wrong (missing [] extra ['/'])",
+     "packages/vite/types/package.json: wrong (missing [] extra ['/'])"
+    ]
+   }
+  ]
+ }
+}

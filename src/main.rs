@@ -1,7 +1,9 @@
 mod apply;
 mod diff_safe;
 mod guard;
+mod json_edit;
 mod probe;
+mod schema;
 
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
@@ -14,7 +16,7 @@ use std::process::ExitCode;
     name = "batchx",
     version,
     about = "Transactional probe/edit engine for coding agents. Requests are JSON on stdin.",
-    after_help = "Exit codes: 0 ok, 1 usage/IO error, 2 aborted before any write, 3 verify failed (files written).\nRun `batchx example apply|probe` for a request template."
+    after_help = "Exit codes: 0 ok, 1 usage/IO error, 2 aborted before any write, 3 verify failed (files stay written, or are restored with on_verify_fail:revert).\nRun `batchx example apply|probe` for a request template."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -40,6 +42,8 @@ enum Cmd {
     },
     /// Print an example request for `apply` or `probe`
     Example { which: String },
+    /// Print the JSON Schema of the `apply` or `probe` request
+    Schema { which: String },
 }
 
 fn read_stdin() -> Result<String> {
@@ -63,6 +67,16 @@ fn example(which: &str) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
+fn schema(which: &str) -> Result<ExitCode> {
+    let text = match which {
+        "apply" => schema::APPLY,
+        "probe" => schema::PROBE,
+        other => bail!("unknown schema `{other}`: use apply or probe"),
+    };
+    println!("{}", text.trim());
+    Ok(ExitCode::SUCCESS)
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let res = match cli.command {
@@ -75,6 +89,7 @@ fn main() -> ExitCode {
             max_bytes,
         } => diff_safe::run(&a, &b, context, max_bytes),
         Cmd::Example { which } => example(&which),
+        Cmd::Schema { which } => schema(&which),
     };
     match res {
         Ok(code) => code,

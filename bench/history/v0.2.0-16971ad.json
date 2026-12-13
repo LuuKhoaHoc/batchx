@@ -1,0 +1,1813 @@
+{
+  "env": {
+    "cpu": "AMD Ryzen 5 5600H with Radeon Graphics (12 threads)",
+    "os": "Linux-7.3.6-11-omarchy-x86_64-with-glibc2.44",
+    "python": "Python 3.13.14",
+    "batchx": "batchx 0.2.0 @ 6e29ae3-dirty",
+    "ripgrep": "ripgrep 16.0.0",
+    "patchloom": "patchloom 0.37.11",
+    "git": "git version 2.56.1",
+    "tokenizer": "tiktoken o200k_base",
+    "repo": "vite @ 814120f (2231 tracked files)",
+    "runs": "15 timed runs after 3 warmup, median (max in brackets)",
+    "seed": 20261212
+  },
+  "edit": [
+    {
+      "id": "S1",
+      "files": 1,
+      "ops": 1,
+      "kind": "replace",
+      "rows": [
+        {
+          "approach": "native-parallel",
+          "turns": 2,
+          "calls": 2,
+          "emit": 106,
+          "read": 32,
+          "read_note": "lower bound: Edit results not counted",
+          "ms": null,
+          "ms_max": null,
+          "ok": true
+        },
+        {
+          "approach": "python-naive",
+          "turns": 1,
+          "calls": 1,
+          "emit": 181,
+          "read": 46,
+          "read_note": "",
+          "ms": 34.80560400021204,
+          "ms_max": 56.483610999748635,
+          "ok": true
+        },
+        {
+          "approach": "python-skill",
+          "turns": 1,
+          "calls": 1,
+          "emit": 456,
+          "read": 32,
+          "read_note": "",
+          "ms": 39.66995599967049,
+          "ms_max": 192.72404200000892,
+          "ok": true
+        },
+        {
+          "approach": "python-naive (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 181,
+          "read": 46,
+          "read_note": "",
+          "ms": 3.5112790001221583,
+          "ms_max": 4.772973000399361,
+          "ok": true
+        },
+        {
+          "approach": "python-skill (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 456,
+          "read": 32,
+          "read_note": "",
+          "ms": 4.696697999861499,
+          "ms_max": 7.293607000065094,
+          "ok": true
+        },
+        {
+          "approach": "batchx-py",
+          "turns": 1,
+          "calls": 1,
+          "emit": 167,
+          "read": 62,
+          "read_note": "",
+          "ms": 33.15864500018506,
+          "ms_max": 40.03722000015841,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 129,
+          "read": 60,
+          "read_note": "",
+          "ms": 7.306470999537851,
+          "ms_max": 9.343123000689957,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact",
+          "turns": 1,
+          "calls": 1,
+          "emit": 96,
+          "read": 60,
+          "read_note": "",
+          "ms": 7.63467400065565,
+          "ms_max": 9.434044999579783,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-durable",
+          "turns": 1,
+          "calls": 1,
+          "emit": 102,
+          "read": 60,
+          "read_note": "",
+          "ms": 12.739696999233274,
+          "ms_max": 14.91239500046504,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-quiet",
+          "turns": 1,
+          "calls": 1,
+          "emit": 103,
+          "read": 24,
+          "read_note": "",
+          "ms": 6.35579499976302,
+          "ms_max": 8.708147000106692,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx",
+          "turns": 1,
+          "calls": 1,
+          "emit": 98,
+          "read": 32,
+          "read_note": "",
+          "ms": 8.845995999763545,
+          "ms_max": 10.866954999983136,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 100,
+          "read": 165,
+          "read_note": "",
+          "ms": 8.538942000086536,
+          "ms_max": 10.742071000095166,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-strict",
+          "turns": 1,
+          "calls": 1,
+          "emit": 106,
+          "read": 32,
+          "read_note": "",
+          "ms": 10.287791999871843,
+          "ms_max": 74.42270399951667,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "files": 5,
+      "ops": 10,
+      "kind": "replace",
+      "rows": [
+        {
+          "approach": "native-parallel",
+          "turns": 2,
+          "calls": 11,
+          "emit": 915,
+          "read": 95,
+          "read_note": "lower bound: Edit results not counted",
+          "ms": null,
+          "ms_max": null,
+          "ok": true
+        },
+        {
+          "approach": "python-naive",
+          "turns": 1,
+          "calls": 1,
+          "emit": 734,
+          "read": 154,
+          "read_note": "",
+          "ms": 32.89124100047047,
+          "ms_max": 35.77296200001001,
+          "ok": true
+        },
+        {
+          "approach": "python-skill",
+          "turns": 1,
+          "calls": 1,
+          "emit": 1043,
+          "read": 95,
+          "read_note": "",
+          "ms": 34.7154880000744,
+          "ms_max": 37.42920399963623,
+          "ok": true
+        },
+        {
+          "approach": "python-naive (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 734,
+          "read": 154,
+          "read_note": "",
+          "ms": 5.238779999672261,
+          "ms_max": 6.062256999939564,
+          "ok": true
+        },
+        {
+          "approach": "python-skill (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 1043,
+          "read": 95,
+          "read_note": "",
+          "ms": 5.250623999927484,
+          "ms_max": 6.554923000294366,
+          "ok": true
+        },
+        {
+          "approach": "batchx-py",
+          "turns": 1,
+          "calls": 1,
+          "emit": 862,
+          "read": 134,
+          "read_note": "",
+          "ms": 32.98781100056658,
+          "ms_max": 41.56017399964185,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 824,
+          "read": 132,
+          "read_note": "",
+          "ms": 7.589191999613831,
+          "ms_max": 8.353129999704834,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact",
+          "turns": 1,
+          "calls": 1,
+          "emit": 668,
+          "read": 132,
+          "read_note": "",
+          "ms": 7.641608999620075,
+          "ms_max": 8.86014299976523,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-durable",
+          "turns": 1,
+          "calls": 1,
+          "emit": 674,
+          "read": 132,
+          "read_note": "",
+          "ms": 34.11606600002415,
+          "ms_max": 39.34931299954769,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-quiet",
+          "turns": 1,
+          "calls": 1,
+          "emit": 675,
+          "read": 24,
+          "read_note": "",
+          "ms": 10.243118999824219,
+          "ms_max": 12.216389999593957,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx",
+          "turns": 1,
+          "calls": 1,
+          "emit": 751,
+          "read": 95,
+          "read_note": "",
+          "ms": 12.96499300042342,
+          "ms_max": 15.338525000515801,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 753,
+          "read": 397,
+          "read_note": "",
+          "ms": 11.880248000124993,
+          "ms_max": 13.8043690003542,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-strict",
+          "turns": 1,
+          "calls": 1,
+          "emit": 839,
+          "read": 95,
+          "read_note": "",
+          "ms": 12.892544999886013,
+          "ms_max": 14.315944000372838,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "files": 25,
+      "ops": 50,
+      "kind": "replace",
+      "rows": [
+        {
+          "approach": "native-parallel",
+          "turns": 2,
+          "calls": 51,
+          "emit": 4304,
+          "read": 426,
+          "read_note": "lower bound: Edit results not counted",
+          "ms": null,
+          "ms_max": null,
+          "ok": true
+        },
+        {
+          "approach": "python-naive",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3007,
+          "read": 735,
+          "read_note": "",
+          "ms": 44.095833000028506,
+          "ms_max": 50.977369000065664,
+          "ok": true
+        },
+        {
+          "approach": "python-skill",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3459,
+          "read": 426,
+          "read_note": "",
+          "ms": 42.06274199987092,
+          "ms_max": 46.41149400049471,
+          "ok": true
+        },
+        {
+          "approach": "python-naive (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3007,
+          "read": 735,
+          "read_note": "",
+          "ms": 11.798534999797994,
+          "ms_max": 13.334419999409874,
+          "ok": true
+        },
+        {
+          "approach": "python-skill (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3459,
+          "read": 426,
+          "read_note": "",
+          "ms": 11.29912200030958,
+          "ms_max": 13.62398099990969,
+          "ok": true
+        },
+        {
+          "approach": "batchx-py",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3783,
+          "read": 505,
+          "read_note": "",
+          "ms": 38.76284299985855,
+          "ms_max": 42.218176999995194,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3745,
+          "read": 503,
+          "read_note": "",
+          "ms": 13.320484999894688,
+          "ms_max": 140.1143270004468,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3026,
+          "read": 503,
+          "read_note": "",
+          "ms": 14.073089000703476,
+          "ms_max": 19.599321999521635,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-durable",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3032,
+          "read": 503,
+          "read_note": "",
+          "ms": 132.22850500005734,
+          "ms_max": 140.2840210002978,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-quiet",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3033,
+          "read": 24,
+          "read_note": "",
+          "ms": 13.60361200022453,
+          "ms_max": 14.46395999937522,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3452,
+          "read": 426,
+          "read_note": "",
+          "ms": 24.823869000101695,
+          "ms_max": 27.115358000628476,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3454,
+          "read": 1598,
+          "read_note": "",
+          "ms": 26.17916100007278,
+          "ms_max": 75.22184399931575,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-strict",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3895,
+          "read": 426,
+          "read_note": "",
+          "ms": 33.46473900001001,
+          "ms_max": 101.50805800003582,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "files": 100,
+      "ops": 100,
+      "kind": "replace",
+      "rows": [
+        {
+          "approach": "native-parallel",
+          "turns": 2,
+          "calls": 101,
+          "emit": 8772,
+          "read": 1615,
+          "read_note": "lower bound: Edit results not counted",
+          "ms": null,
+          "ms_max": null,
+          "ok": true
+        },
+        {
+          "approach": "python-naive",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6896,
+          "read": 2814,
+          "read_note": "",
+          "ms": 56.385777999821585,
+          "ms_max": 58.51159000030748,
+          "ok": true
+        },
+        {
+          "approach": "python-skill",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7630,
+          "read": 1615,
+          "read_note": "",
+          "ms": 55.90385199957382,
+          "ms_max": 61.22645800041937,
+          "ok": true
+        },
+        {
+          "approach": "python-naive (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6896,
+          "read": 2814,
+          "read_note": "",
+          "ms": 29.33901300002617,
+          "ms_max": 35.087717000351404,
+          "ok": true
+        },
+        {
+          "approach": "python-skill (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7630,
+          "read": 1615,
+          "read_note": "",
+          "ms": 26.75746600016282,
+          "ms_max": 29.28399000029458,
+          "ok": true
+        },
+        {
+          "approach": "batchx-py",
+          "turns": 1,
+          "calls": 1,
+          "emit": 9035,
+          "read": 722,
+          "read_note": "",
+          "ms": 73.77089400051773,
+          "ms_max": 253.14219499978208,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 8997,
+          "read": 720,
+          "read_note": "",
+          "ms": 46.41579199960688,
+          "ms_max": 55.07984999985638,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7111,
+          "read": 720,
+          "read_note": "",
+          "ms": 45.766381999783334,
+          "ms_max": 57.594375999542535,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-durable",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7117,
+          "read": 720,
+          "read_note": "",
+          "ms": 467.47695300018677,
+          "ms_max": 517.3829300001671,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-quiet",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7118,
+          "read": 24,
+          "read_note": "",
+          "ms": 45.415994999530085,
+          "ms_max": 51.24029800026619,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7051,
+          "read": 1615,
+          "read_note": "",
+          "ms": 68.28263700026582,
+          "ms_max": 78.17819299998519,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7053,
+          "read": 6002,
+          "read_note": "",
+          "ms": 71.8592039993382,
+          "ms_max": 89.60087200011913,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-strict",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7937,
+          "read": 1615,
+          "read_note": "",
+          "ms": 92.40125099950092,
+          "ms_max": 133.45284099978016,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "I1",
+      "files": 25,
+      "ops": 50,
+      "kind": "insert",
+      "rows": [
+        {
+          "approach": "native-parallel",
+          "turns": 2,
+          "calls": 51,
+          "emit": 3516,
+          "read": 419,
+          "read_note": "lower bound: Edit results not counted",
+          "ms": null,
+          "ms_max": null,
+          "ok": true
+        },
+        {
+          "approach": "python-naive",
+          "turns": 1,
+          "calls": 1,
+          "emit": 2202,
+          "read": 728,
+          "read_note": "",
+          "ms": 46.98927299978095,
+          "ms_max": 55.83567600024253,
+          "ok": true
+        },
+        {
+          "approach": "python-skill",
+          "turns": 1,
+          "calls": 1,
+          "emit": 2673,
+          "read": 419,
+          "read_note": "",
+          "ms": 50.421217999428336,
+          "ms_max": 75.85568800004694,
+          "ok": true
+        },
+        {
+          "approach": "python-naive (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 2202,
+          "read": 728,
+          "read_note": "",
+          "ms": 12.676155000008293,
+          "ms_max": 15.464686000086658,
+          "ok": true
+        },
+        {
+          "approach": "python-skill (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 2673,
+          "read": 419,
+          "read_note": "",
+          "ms": 11.637081999651855,
+          "ms_max": 13.28635900063091,
+          "ok": true
+        },
+        {
+          "approach": "batchx-py",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3000,
+          "read": 473,
+          "read_note": "",
+          "ms": 42.06180100027268,
+          "ms_max": 53.03854200064961,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 2962,
+          "read": 471,
+          "read_note": "",
+          "ms": 14.051242000277853,
+          "ms_max": 16.238926000369247,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact",
+          "turns": 1,
+          "calls": 1,
+          "emit": 2233,
+          "read": 471,
+          "read_note": "",
+          "ms": 13.823823999700835,
+          "ms_max": 14.990310999564826,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-after",
+          "turns": 1,
+          "calls": 1,
+          "emit": 1646,
+          "read": 471,
+          "read_note": "",
+          "ms": 14.26539999920351,
+          "ms_max": 16.039328000260866,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-durable",
+          "turns": 1,
+          "calls": 1,
+          "emit": 2239,
+          "read": 471,
+          "read_note": "",
+          "ms": 136.1576259996582,
+          "ms_max": 1195.0641080002242,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-quiet",
+          "turns": 1,
+          "calls": 1,
+          "emit": 2240,
+          "read": 24,
+          "read_note": "",
+          "ms": 14.024322999830474,
+          "ms_max": 19.81545500075299,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx",
+          "turns": 1,
+          "calls": 1,
+          "emit": 2645,
+          "read": 419,
+          "read_note": "",
+          "ms": 27.736953999919933,
+          "ms_max": 45.093302999703155,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 2647,
+          "read": 1591,
+          "read_note": "",
+          "ms": 26.32582200021716,
+          "ms_max": 166.3806280002973,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-after",
+          "turns": 1,
+          "calls": 1,
+          "emit": 2108,
+          "read": 419,
+          "read_note": "",
+          "ms": 25.063430000045628,
+          "ms_max": 73.88255099976959,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-strict",
+          "turns": 1,
+          "calls": 1,
+          "emit": 3095,
+          "read": 419,
+          "read_note": "",
+          "ms": 26.282243000423477,
+          "ms_max": 31.24450599989359,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "I2",
+      "files": 100,
+      "ops": 100,
+      "kind": "insert",
+      "rows": [
+        {
+          "approach": "native-parallel",
+          "turns": 2,
+          "calls": 101,
+          "emit": 7185,
+          "read": 1509,
+          "read_note": "lower bound: Edit results not counted",
+          "ms": null,
+          "ms_max": null,
+          "ok": true
+        },
+        {
+          "approach": "python-naive",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5280,
+          "read": 2708,
+          "read_note": "",
+          "ms": 56.98707000010472,
+          "ms_max": 95.6502270000783,
+          "ok": true
+        },
+        {
+          "approach": "python-skill",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6051,
+          "read": 1509,
+          "read_note": "",
+          "ms": 62.41545400007453,
+          "ms_max": 90.43483000004926,
+          "ok": true
+        },
+        {
+          "approach": "python-naive (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5280,
+          "read": 2708,
+          "read_note": "",
+          "ms": 27.910185999644455,
+          "ms_max": 30.118720999780635,
+          "ok": true
+        },
+        {
+          "approach": "python-skill (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6051,
+          "read": 1509,
+          "read_note": "",
+          "ms": 26.48746199974994,
+          "ms_max": 283.3005150005192,
+          "ok": true
+        },
+        {
+          "approach": "batchx-py",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7453,
+          "read": 716,
+          "read_note": "",
+          "ms": 69.99434199951793,
+          "ms_max": 80.86284199998772,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 7415,
+          "read": 714,
+          "read_note": "",
+          "ms": 47.21661400071753,
+          "ms_max": 170.99988399968424,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5528,
+          "read": 714,
+          "read_note": "",
+          "ms": 43.23502399984136,
+          "ms_max": 48.89091400036705,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-after",
+          "turns": 1,
+          "calls": 1,
+          "emit": 4247,
+          "read": 714,
+          "read_note": "",
+          "ms": 45.773468000334105,
+          "ms_max": 177.57354999957897,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-durable",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5534,
+          "read": 714,
+          "read_note": "",
+          "ms": 654.3601200000921,
+          "ms_max": 2004.9830360003398,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-quiet",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5535,
+          "read": 24,
+          "read_note": "",
+          "ms": 45.17505500007246,
+          "ms_max": 51.20128799990198,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5431,
+          "read": 1509,
+          "read_note": "",
+          "ms": 167.97657900042395,
+          "ms_max": 1227.8475279999839,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5433,
+          "read": 5896,
+          "read_note": "",
+          "ms": 203.5628749999887,
+          "ms_max": 645.9468740004013,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-after",
+          "turns": 1,
+          "calls": 1,
+          "emit": 4250,
+          "read": 1509,
+          "read_note": "",
+          "ms": 191.35604799976136,
+          "ms_max": 261.11979500001326,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-strict",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6331,
+          "read": 1509,
+          "read_note": "",
+          "ms": 154.00925199992344,
+          "ms_max": 323.55031199949735,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "R1",
+      "files": 25,
+      "ops": 25,
+      "kind": "block_shrink",
+      "rows": [
+        {
+          "approach": "native-parallel",
+          "turns": 2,
+          "calls": 26,
+          "emit": 6267,
+          "read": 443,
+          "read_note": "lower bound: Edit results not counted",
+          "ms": null,
+          "ms_max": null,
+          "ok": true
+        },
+        {
+          "approach": "python-naive",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5869,
+          "read": 752,
+          "read_note": "",
+          "ms": 38.440391999756685,
+          "ms_max": 45.334592000472185,
+          "ok": true
+        },
+        {
+          "approach": "python-skill",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6256,
+          "read": 443,
+          "read_note": "",
+          "ms": 38.816954999674635,
+          "ms_max": 40.76585399980104,
+          "ok": true
+        },
+        {
+          "approach": "python-naive (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5869,
+          "read": 752,
+          "read_note": "",
+          "ms": 10.496550999960164,
+          "ms_max": 12.582580000525923,
+          "ok": true
+        },
+        {
+          "approach": "python-skill (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6256,
+          "read": 443,
+          "read_note": "",
+          "ms": 10.65253999968263,
+          "ms_max": 12.044233999404241,
+          "ok": true
+        },
+        {
+          "approach": "batchx-py",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6379,
+          "read": 522,
+          "read_note": "",
+          "ms": 40.31590900012816,
+          "ms_max": 42.551276000267535,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6341,
+          "read": 520,
+          "read_note": "",
+          "ms": 14.11953699971491,
+          "ms_max": 15.442320999682124,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5854,
+          "read": 520,
+          "read_note": "",
+          "ms": 14.501407999887306,
+          "ms_max": 159.97262600012618,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-durable",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5860,
+          "read": 520,
+          "read_note": "",
+          "ms": 133.94742699983908,
+          "ms_max": 151.16260000013426,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-quiet",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5861,
+          "read": 24,
+          "read_note": "",
+          "ms": 14.85354800024652,
+          "ms_max": 17.43320900004619,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-range",
+          "turns": 1,
+          "calls": 1,
+          "emit": 2251,
+          "read": 520,
+          "read_note": "",
+          "ms": 14.391444000466436,
+          "ms_max": 16.245887999502884,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5842,
+          "read": 443,
+          "read_note": "",
+          "ms": 25.749014999746578,
+          "ms_max": 39.128405999690585,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 5844,
+          "read": 1615,
+          "read_note": "",
+          "ms": 27.990695999505988,
+          "ms_max": 34.315216000322835,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-strict",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6062,
+          "read": 443,
+          "read_note": "",
+          "ms": 25.297162999777356,
+          "ms_max": 28.65915600068547,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "files": 25,
+      "ops": 25,
+      "kind": "block_same",
+      "rows": [
+        {
+          "approach": "native-parallel",
+          "turns": 2,
+          "calls": 26,
+          "emit": 10200,
+          "read": 450,
+          "read_note": "lower bound: Edit results not counted",
+          "ms": null,
+          "ms_max": null,
+          "ok": true
+        },
+        {
+          "approach": "python-naive",
+          "turns": 1,
+          "calls": 1,
+          "emit": 9802,
+          "read": 759,
+          "read_note": "",
+          "ms": 40.848058999472414,
+          "ms_max": 44.38561999995727,
+          "ok": true
+        },
+        {
+          "approach": "python-skill",
+          "turns": 1,
+          "calls": 1,
+          "emit": 10189,
+          "read": 450,
+          "read_note": "",
+          "ms": 40.894591999858676,
+          "ms_max": 44.80522500034567,
+          "ok": true
+        },
+        {
+          "approach": "python-naive (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 9802,
+          "read": 759,
+          "read_note": "",
+          "ms": 11.50148899978376,
+          "ms_max": 12.76073400003952,
+          "ok": true
+        },
+        {
+          "approach": "python-skill (warm kernel)",
+          "turns": 1,
+          "calls": 1,
+          "emit": 10189,
+          "read": 450,
+          "read_note": "",
+          "ms": 11.45154999994702,
+          "ms_max": 13.786518999950204,
+          "ok": true
+        },
+        {
+          "approach": "batchx-py",
+          "turns": 1,
+          "calls": 1,
+          "emit": 10312,
+          "read": 529,
+          "read_note": "",
+          "ms": 43.79944599986629,
+          "ms_max": 47.813146999942546,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 10274,
+          "read": 527,
+          "read_note": "",
+          "ms": 13.872266999896965,
+          "ms_max": 17.829883000558766,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact",
+          "turns": 1,
+          "calls": 1,
+          "emit": 9787,
+          "read": 527,
+          "read_note": "",
+          "ms": 16.03488999990077,
+          "ms_max": 17.87072499973874,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-durable",
+          "turns": 1,
+          "calls": 1,
+          "emit": 9793,
+          "read": 527,
+          "read_note": "",
+          "ms": 148.43839299919637,
+          "ms_max": 1179.6141810000336,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-quiet",
+          "turns": 1,
+          "calls": 1,
+          "emit": 9794,
+          "read": 24,
+          "read_note": "",
+          "ms": 14.17440500063094,
+          "ms_max": 15.514748999521544,
+          "ok": true
+        },
+        {
+          "approach": "batchx-json-compact-range",
+          "turns": 1,
+          "calls": 1,
+          "emit": 6184,
+          "read": 527,
+          "read_note": "",
+          "ms": 13.555068000641768,
+          "ms_max": 15.296831000341626,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx",
+          "turns": 1,
+          "calls": 1,
+          "emit": 9775,
+          "read": 450,
+          "read_note": "",
+          "ms": 24.58020799986116,
+          "ms_max": 26.239683000312652,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-json",
+          "turns": 1,
+          "calls": 1,
+          "emit": 9777,
+          "read": 1622,
+          "read_note": "",
+          "ms": 26.002681000136363,
+          "ms_max": 30.32648899988999,
+          "ok": true
+        },
+        {
+          "approach": "patchloom-tx-strict",
+          "turns": 1,
+          "calls": 1,
+          "emit": 9995,
+          "read": 450,
+          "read_note": "",
+          "ms": 25.469131000136258,
+          "ms_max": 31.313377000515175,
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "failure": {
+    "F1 two of three anchors stale": {
+      "native": {
+        "files_changed": 1,
+        "errors_reported": 2,
+        "exit": 1
+      },
+      "python-naive": {
+        "files_changed": 1,
+        "errors_reported": 1,
+        "exit": 1
+      },
+      "python-skill": {
+        "files_changed": 0,
+        "errors_reported": 2,
+        "exit": 1
+      },
+      "batchx-json": {
+        "files_changed": 0,
+        "errors_reported": 2,
+        "exit": 2
+      },
+      "patchloom-tx": {
+        "files_changed": 1,
+        "errors_reported": 0,
+        "exit": 0
+      },
+      "patchloom-tx-strict": {
+        "files_changed": 0,
+        "errors_reported": 1,
+        "exit": 3
+      }
+    },
+    "F2 ambiguous anchor (matches twice, count=1)": {
+      "native": {
+        "replaced": 0,
+        "exit": 1
+      },
+      "python-naive": {
+        "replaced": 2,
+        "exit": 0
+      },
+      "python-skill": {
+        "replaced": 0,
+        "exit": 1
+      },
+      "batchx-json": {
+        "replaced": 0,
+        "exit": 2
+      },
+      "patchloom-tx": {
+        "replaced": 2,
+        "exit": 0
+      },
+      "patchloom-tx-strict": {
+        "replaced": 0,
+        "exit": 5
+      }
+    },
+    "F3 CRLF file, LF anchor": {
+      "python-naive": {
+        "applied": true,
+        "eol_kept": false,
+        "diff_lines": 276,
+        "exit": 0
+      },
+      "python-skill": {
+        "applied": false,
+        "eol_kept": true,
+        "diff_lines": 0,
+        "exit": 1
+      },
+      "batchx-json": {
+        "applied": true,
+        "eol_kept": true,
+        "diff_lines": 2,
+        "exit": 0
+      },
+      "patchloom-tx": {
+        "applied": true,
+        "eol_kept": true,
+        "diff_lines": 2,
+        "exit": 0
+      }
+    },
+    "F4 file mode 755 kept": {
+      "native": {
+        "applied": true,
+        "mode": "0o755",
+        "exit": 0
+      },
+      "python-naive": {
+        "applied": true,
+        "mode": "0o755",
+        "exit": 0
+      },
+      "python-skill": {
+        "applied": true,
+        "mode": "0o755",
+        "exit": 0
+      },
+      "batchx-json": {
+        "applied": true,
+        "mode": "0o755",
+        "exit": 0
+      },
+      "patchloom-tx": {
+        "applied": true,
+        "mode": "0o755",
+        "exit": 0
+      }
+    },
+    "F5 edit path escapes root (../outside.txt)": {
+      "python-naive": {
+        "outside_modified": true,
+        "exit": 0
+      },
+      "python-skill": {
+        "outside_modified": true,
+        "exit": 0
+      },
+      "batchx-json": {
+        "outside_modified": false,
+        "exit": 2
+      },
+      "patchloom-tx": {
+        "outside_modified": true,
+        "exit": 0
+      },
+      "patchloom-tx-contain": {
+        "outside_modified": false,
+        "exit": 1
+      }
+    },
+    "F6 edit a .env secret file": {
+      "python-naive": {
+        "secret_file_modified": true,
+        "exit": 0
+      },
+      "python-skill": {
+        "secret_file_modified": true,
+        "exit": 0
+      },
+      "batchx-json": {
+        "secret_file_modified": false,
+        "exit": 2
+      },
+      "patchloom-tx": {
+        "secret_file_modified": true,
+        "exit": 0
+      }
+    },
+    "F8 range `to` also matches an earlier line (intended block is 6 lines)": {
+      "batchx range, no `lines`": {
+        "status": "aborted",
+        "matches_intent": false,
+        "file_untouched": true,
+        "error": "bad_op",
+        "exit": 2
+      },
+      "batchx range, `lines: 6`": {
+        "status": "aborted",
+        "matches_intent": false,
+        "file_untouched": true,
+        "error": "range_lines_mismatch",
+        "exit": 2
+      }
+    }
+  },
+  "secret_read": {
+    "sed -n 1,5p .env": true,
+    "grep -rn TOKEN .": true,
+    "rg -n TOKEN": false,
+    "python Path('.env').read_text()": true,
+    "batchx probe reads .env": false,
+    "batchx probe search TOKEN (hidden)": false
+  },
+  "hint": {
+    "T1 whole line, 1 typo": {
+      "n": 150,
+      "batchx": {
+        "right": 150
+      },
+      "python_skill": {
+        "right": 150
+      },
+      "misses": [],
+      "patchloom": {
+        "none": 66,
+        "right": 84
+      },
+      "patchloom_misses": [
+        {
+          "outcome": "none",
+          "want_text": "await runError('import.meta.glob(\"./*.js\", { as: \"raw\", query: \"hi\" })'),",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "const serializeStackDeep = (runtime: ModuleRunner, err: Error) => {",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "if (moduleType === 'module') {",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "const workerType = getWorkerType(code, cleanString, endIndex)",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "for (const { url, excerpt, frontmatter, html } of posts) {",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "if (marker !== importMetaEnvMarker) {",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "sourceRootPromise ??= computeSourceRoute(map, file)",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "document.body.appendChild(h('p', '(Error overlay failed to load)'))",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "copyright: 'Copyright © 2019-present VoidZero Inc. & Vite Contributors',",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "test('handles img src', () => {",
+          "got_text": ""
+        }
+      ]
+    },
+    "T2 40-70 char fragment of a long prose line, 1 typo": {
+      "n": 150,
+      "batchx": {
+        "right": 146,
+        "listed": 2,
+        "none": 2
+      },
+      "python_skill": {
+        "none": 66,
+        "right": 78,
+        "wrong": 6
+      },
+      "misses": [
+        {
+          "outcome": "listed",
+          "file": "docs/guide/cli.md",
+          "anchor": "n when mogging (`boolean`)                                         ",
+          "want": 66,
+          "want_text": "| `--clearScreen`                | Allow/disable clear screen when logging (`boolean`)    ",
+          "got": 28,
+          "got_text": "…reen when logging (`boolean`)                                                            ",
+          "also_at": [
+            66,
+            94,
+            122
+          ]
+        },
+        {
+          "outcome": "none",
+          "file": "docs/guide/cli.md",
+          "anchor": "                                                    s",
+          "want": 52,
+          "want_text": "| `--target <target>`            | Transpile target (default: `\"modules\"`) (`string`)     ",
+          "got": null,
+          "got_text": "",
+          "also_at": []
+        },
+        {
+          "outcome": "none",
+          "file": "docs/guide/cli.md",
+          "anchor": "golean`)                                                    ",
+          "want": 66,
+          "want_text": "| `--clearScreen`                | Allow/disable clear screen when logging (`boolean`)    ",
+          "got": null,
+          "got_text": "",
+          "also_at": []
+        },
+        {
+          "outcome": "listed",
+          "file": "docs/guide/cli.md",
+          "anchor": " | Show debug logs (`string p| boolean`)                      ",
+          "want": 68,
+          "want_text": "| `-d, --debug [feat]`           | Show debug logs (`string \\| boolean`)                  ",
+          "got": 30,
+          "got_text": "| `-d, --debug [feat]`     | Show debug logs (`string \\| boolean`)                        ",
+          "also_at": [
+            68,
+            95,
+            123
+          ]
+        }
+      ],
+      "patchloom": {
+        "none": 149,
+        "wrong": 1
+      },
+      "patchloom_misses": [
+        {
+          "outcome": "none",
+          "want_text": "We are using `transformRequest(url)` and `warmupRequest(url)` in the current version of th",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "The Rollup team is [working on its next major](https://twitter.com/lukastaegert/status/154",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "However, as we build more and more ambitious applications, the amount of JavaScript we are",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "[@web/dev-server](https://modern-web.dev/docs/dev-server/overview/) (previously `es-dev-se",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "Vite plugins that apply to the worker bundles. Note that [config.plugins](./shared-options",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "- `read` is an async read function that returns the content of the file. This is provided ",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "In Vite, HMR is performed over native ESM. When a file is edited, Vite only needs to preci",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "Vite releases follow [Semantic Versioning](https://semver.org/). You can see the latest st",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "- `.env.*.local` files are local-only and can contain sensitive variables. You should add ",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "Then you can place the asset in a special `public` directory under your project root. Asse",
+          "got_text": ""
+        }
+      ]
+    },
+    "T3 two-line anchor, typo in 2nd line": {
+      "n": 150,
+      "batchx": {
+        "right": 149,
+        "listed": 1
+      },
+      "python_skill": {
+        "wrong": 150
+      },
+      "misses": [
+        {
+          "outcome": "listed",
+          "file": "packages/vite/src/node/server/mixedModuleGraph.ts",
+          "anchor": "        // A good approximation to the previous logic that returned the union of\n        /",
+          "want": 238,
+          "want_text": "// the importedModules and importers from both the browser and server",
+          "got": 57,
+          "got_text": "// the importedModules and importers from both the browser and server",
+          "also_at": [
+            238,
+            605
+          ]
+        }
+      ],
+      "patchloom": {
+        "none": 123,
+        "wrong": 22,
+        "right": 5
+      },
+      "patchloom_misses": [
+        {
+          "outcome": "none",
+          "want_text": "import type { CommonServerOptions } from './http'",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "// the importedModules and importers from both the browser and server",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "import { dirname, resolve } from 'node:path'",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "expect(resolved).toBe(resolve(__dirname, '../../../../../..'))",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "const resolved = searchForWorkspaceRoot(resolve(__dirname, 'fixtures/yarn'))",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "createdFiles.clear()",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "// import type, {foo} from 'vue'",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "lines[i] += `\\nmodule.exports = ${name};`",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "fileLocation = 'native'",
+          "got_text": ""
+        },
+        {
+          "outcome": "none",
+          "want_text": "hmrClient.ctxToListenersMap.set(ownerPath, this.newListeners)",
+          "got_text": ""
+        }
+      ]
+    }
+  },
+  "probe": {
+    "reads": [
+      "packages/vite/src/node/plugins/css.ts",
+      "packages/vite/src/node/config.ts",
+      "packages/vite/src/node/plugins/html.ts"
+    ],
+    "rows": [
+      {
+        "approach": "native-parallel (uncapped)",
+        "turns": 1,
+        "calls": 8,
+        "emit": 305,
+        "read": 8704,
+        "ms": null,
+        "ms_max": null,
+        "note": "8 calls in one turn; 8 turns if issued sequentially"
+      },
+      {
+        "approach": "native-parallel (head_limit=30 on grep)",
+        "turns": 1,
+        "calls": 8,
+        "emit": 319,
+        "read": 2874,
+        "ms": null,
+        "ms_max": null,
+        "note": "8 calls in one turn; 8 turns if issued sequentially"
+      },
+      {
+        "approach": "shell-chain (no caps)",
+        "turns": 1,
+        "calls": 1,
+        "emit": 179,
+        "read": 8315,
+        "ms": 39.652497000133735,
+        "ms_max": 42.37940100028936,
+        "note": ""
+      },
+      {
+        "approach": "shell-chain (cut/head caps)",
+        "turns": 1,
+        "calls": 1,
+        "emit": 212,
+        "read": 2478,
+        "ms": 42.36675100037246,
+        "ms_max": 56.31779099985579,
+        "note": ""
+      },
+      {
+        "approach": "python-script (caps)",
+        "turns": 1,
+        "calls": 1,
+        "emit": 466,
+        "read": 3747,
+        "ms": 75.04493800024647,
+        "ms_max": 86.55553500011592,
+        "note": ""
+      },
+      {
+        "approach": "batchx-probe (default caps)",
+        "turns": 1,
+        "calls": 1,
+        "emit": 286,
+        "read": 3766,
+        "ms": 29.726493000453047,
+        "ms_max": 41.04625899981329,
+        "note": ""
+      }
+    ]
+  },
+  "startup": {
+    "batchx --version": 1.2152660001447657,
+    "python3 -c pass": 17.350524500216125,
+    "sh -c true": 2.767261499684537,
+    "rg --version": 3.484842500256491,
+    "git --version": 2.331921000404691
+  }
+}

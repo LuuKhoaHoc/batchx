@@ -340,7 +340,7 @@ fn range_lines_mismatch_aborts_and_says_where_the_span_runs() {
 }
 
 #[test]
-fn range_requires_lines_even_for_a_long_block() {
+fn range_lines_is_optional_for_a_unique_to_and_a_short_span_only() {
     let d = tempfile::tempdir().unwrap();
     let mut big = String::from("start();\n");
     for i in 0..250 {
@@ -355,14 +355,105 @@ fn range_requires_lines_even_for_a_long_block() {
         }
         serde_json::json!({"root": root(&d), "edits": [{"file": "b.ts", "ops": [o]}]})
     };
+    // 252 lines without a count: an overrun here costs most, so it has to be confirmed.
     let (code, v) = apply(op(None));
     assert_eq!(code, 2);
-    assert_eq!(v["errors"][0]["kind"], "bad_op");
+    assert_eq!(v["errors"][0]["kind"], "range_needs_lines");
+    assert_eq!(v["errors"][0]["actual"], 252);
+    assert!(
+        v["errors"][0]["hint"]
+            .as_str()
+            .unwrap()
+            .contains("lines: 252"),
+        "{v}"
+    );
     assert_eq!(read(d.path(), "b.ts"), big);
 
     let (code, v) = apply(op(Some(252)));
     assert_eq!(code, 0, "{v}");
     assert_eq!(read(d.path(), "b.ts"), "gone();\n");
+
+    // A short block with a unique `to` needs no count.
+    write(d.path(), "s.ts", &block_file());
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "s.ts", "ops": [
+            {"from": "function old() {", "to": "tail();", "new": "function old() {}\ntail();"}
+        ]}]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(
+        read(d.path(), "s.ts"),
+        "head();\nfunction old() {}\ntail();\n"
+    );
+}
+
+/// `}` closes the inner block (line 5) and the function (line 7).
+const NESTED: &str = "head();\nfunction f() {\n  if (a) {\n    x();\n  }\n  y();\n}\ntail();\n";
+
+#[test]
+fn range_without_lines_refuses_a_to_that_occurs_more_than_once() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "n.ts", NESTED);
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "n.ts", "ops": [{"from": "function f() {", "to": "}", "new": "x"}]}]
+    }));
+    assert_eq!(code, 2, "{v}");
+    let e = &v["errors"][0];
+    assert_eq!(e["kind"], "range_to_ambiguous");
+    assert_eq!(e["actual"], 2);
+    assert_eq!(e["matches_at"], serde_json::json!([5, 7]));
+    let hint = e["hint"].as_str().unwrap();
+    assert!(
+        hint.contains("line 5 (4 lines)") && hint.contains("line 7 (6 lines)"),
+        "{v}"
+    );
+    assert_eq!(read(d.path(), "n.ts"), NESTED);
+}
+
+#[test]
+fn range_lines_picks_the_to_that_spans_that_many_lines() {
+    let d = tempfile::tempdir().unwrap();
+    let run = |lines: u64| {
+        apply(serde_json::json!({
+            "root": root(&d),
+            "edits": [{"file": "n.ts", "ops": [
+                {"from": "function f() {", "to": "}", "new": "function g() {}", "lines": lines}
+            ]}]
+        }))
+    };
+    // The whole function: the first `}` would have ended the range early and left `y(); }` behind.
+    write(d.path(), "n.ts", NESTED);
+    let (code, v) = run(6);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(
+        read(d.path(), "n.ts"),
+        "head();\nfunction g() {}\ntail();\n"
+    );
+
+    // The inner block is still reachable by naming its own length.
+    write(d.path(), "n.ts", NESTED);
+    let (code, v) = run(4);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(
+        read(d.path(), "n.ts"),
+        "head();\nfunction g() {}\n  y();\n}\ntail();\n"
+    );
+
+    // A count that fits no `to` is refused and the candidates are listed.
+    write(d.path(), "n.ts", NESTED);
+    let (code, v) = run(5);
+    assert_eq!(code, 2, "{v}");
+    let e = &v["errors"][0];
+    assert_eq!(e["kind"], "range_lines_mismatch");
+    assert_eq!(e["expected"], 5);
+    assert_eq!(e["matches_at"], serde_json::json!([5, 7]));
+    assert!(
+        e["hint"].as_str().unwrap().contains("line 7 (6 lines)"),
+        "{v}"
+    );
+    assert_eq!(read(d.path(), "n.ts"), NESTED);
 }
 
 #[test]
@@ -398,7 +489,6 @@ fn range_keeps_crlf_and_rejects_mixed_forms() {
     assert_eq!(read(d.path(), "w.txt"), "a\r\nB\r\nC\r\nd\r\n");
 
     for op in [
-        serde_json::json!({"from": "a", "to": "d", "new": "x"}),
         serde_json::json!({"from": "a", "to": "d", "old": "a", "new": "x", "lines": 4}),
         serde_json::json!({"from": "a", "new": "x"}),
         serde_json::json!({"old": "a", "new": "x", "lines": 1}),
@@ -675,4 +765,468 @@ fn diff_safe_redacts_and_refuses_missing_file() {
     assert_eq!(code, 1);
     assert!(out.is_empty());
     assert!(err.contains("missing file"));
+}
+
+#[test]
+fn revert_restores_every_file_deletes_created_ones_and_reports_it() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "one\n");
+    write(d.path(), "b.ts", "two\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d), "on_verify_fail": "revert",
+        "edits": [
+            {"file": "a.ts", "ops": [{"old": "one", "new": "ONE"}]},
+            {"file": "b.ts", "ops": [{"old": "two", "new": "TWO"}]},
+            {"file": "sub/dir/new.ts", "create": "x\n"}
+        ],
+        "verify": ["test -f sub/dir/new.ts && exit 9"]
+    }));
+    assert_eq!(code, 3, "{v}");
+    assert_eq!(v["status"], "verify_failed");
+    assert_eq!(v["reverted"], 3);
+    assert_eq!(v["files_written"], 0);
+    assert!(v.get("not_reverted").is_none(), "{v}");
+    assert_eq!(read(d.path(), "a.ts"), "one\n");
+    assert_eq!(read(d.path(), "b.ts"), "two\n");
+    assert!(
+        !d.path().join("sub").exists(),
+        "created directories are removed too"
+    );
+}
+
+#[test]
+fn keep_is_the_default_and_leaves_the_edit_for_a_fix_forward() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "one\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.ts", "ops": [{"old": "one", "new": "ONE"}]}],
+        "verify": ["exit 1"]
+    }));
+    assert_eq!(code, 3, "{v}");
+    assert_eq!(v["files_written"], 1);
+    assert!(v.get("reverted").is_none());
+    assert_eq!(read(d.path(), "a.ts"), "ONE\n");
+}
+
+#[test]
+fn revert_does_not_throw_away_a_file_the_verify_command_rewrote() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "one\n");
+    write(d.path(), "b.ts", "two\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d), "on_verify_fail": "revert",
+        "edits": [
+            {"file": "a.ts", "ops": [{"old": "one", "new": "ONE"}]},
+            {"file": "b.ts", "ops": [{"old": "two", "new": "TWO"}]}
+        ],
+        "verify": ["echo formatted > a.ts; exit 1"]
+    }));
+    assert_eq!(code, 3, "{v}");
+    assert_eq!(v["reverted"], 1);
+    assert_eq!(v["not_reverted"], serde_json::json!(["a.ts"]));
+    assert_eq!(v["files_written"], 1);
+    assert_eq!(read(d.path(), "a.ts"), "formatted\n");
+    assert_eq!(read(d.path(), "b.ts"), "two\n");
+}
+
+#[test]
+fn create_makes_a_new_file_with_parents_and_counts_it() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "one\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [
+            {"file": "a.ts", "ops": [{"old": "one", "new": "two"}]},
+            {"file": "src/deep/new.ts", "create": "export const x = 1;\n"}
+        ],
+        "verify": ["cat {touched}"]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["created"], 1);
+    assert_eq!(v["files_written"], 2);
+    assert_eq!(read(d.path(), "src/deep/new.ts"), "export const x = 1;\n");
+    assert_eq!(v["verify"][0]["tail"], "two\nexport const x = 1;");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(d.path().join("src/deep/new.ts"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o644);
+    }
+}
+
+#[test]
+fn create_refuses_existing_files_escapes_secrets_and_mixed_entries() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "one\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [
+            {"file": "a.ts", "create": "x"},
+            {"file": "../outside.ts", "create": "x"},
+            {"file": "sub/.env", "create": "TOKEN=x"},
+            {"file": "n.ts", "create": "x", "ops": [{"old": "a", "new": "b"}]},
+            {"file": "bin.ts", "create": "a\u{0}b"},
+            {"file": "dup.ts", "create": "x"},
+            {"file": "dup.ts", "create": "y"},
+            {"file": "a.ts/child.ts", "create": "x"}
+        ]
+    }));
+    assert_eq!(code, 2, "{v}");
+    let kinds: Vec<&str> = v["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "already_exists",
+            "outside_root",
+            "blocked_secret_file",
+            "create_with_ops",
+            "binary_content",
+            "duplicate_file",
+            "parent_not_a_directory"
+        ],
+        "{v}"
+    );
+    assert!(!d.path().join("sub").exists() && !d.path().join("dup.ts").exists());
+}
+
+#[test]
+fn dry_run_marks_created_files_and_writes_nothing() {
+    let d = tempfile::tempdir().unwrap();
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d), "dry_run": true,
+        "edits": [{"file": "x/y.ts", "create": "hi\n"}]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["files"][0]["created"], true);
+    assert!(v["diff"].as_str().unwrap().contains("+hi"));
+    assert!(!d.path().join("x").exists());
+}
+
+const PKG: &str = "{\n  \"name\": \"app\",\n  \"scripts\": {\n    \"build\": \"tsc\",\n    \"old\": \"x\"\n  },\n  \"files\": [\"dist\"]\n}\n";
+
+#[test]
+fn json_ops_touch_only_the_edited_member_and_mix_with_text_ops() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "package.json", PKG);
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "package.json", "ops": [
+            {"set": "/scripts/lint", "value": "eslint ."},
+            {"delete": "/scripts/old"},
+            {"set": "/files/-", "value": "lib"},
+            {"set": "/engines", "value": {"node": ">=20"}},
+            {"old": "\"app\"", "new": "\"app2\""}
+        ]}],
+        "verify": ["grep -c lint package.json"]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["replacements"], 5);
+    assert_eq!(
+        read(d.path(), "package.json"),
+        "{\n  \"name\": \"app2\",\n  \"scripts\": {\n    \"build\": \"tsc\",\n    \"lint\": \"eslint .\"\n  },\n  \"files\": [\"dist\", \"lib\"],\n  \"engines\": {\n    \"node\": \">=20\"\n  }\n}\n"
+    );
+}
+
+#[test]
+fn json_op_errors_are_per_op_and_write_nothing() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "package.json", PKG);
+    write(d.path(), "broken.json", "{\n  \"a\": 1,\n}\n");
+    write(d.path(), "ok.ts", "one\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [
+            {"file": "ok.ts", "ops": [{"old": "one", "new": "two"}]},
+            {"file": "package.json", "ops": [
+                {"delete": "/nope"},
+                {"set": "/name", "value": "app"},
+                {"set": "scripts", "value": 1},
+                {"set": "/name", "value": 1, "old": "x"},
+                {"value": 1}
+            ]},
+            {"file": "broken.json", "ops": [{"set": "/a", "value": 2}]}
+        ]
+    }));
+    assert_eq!(code, 2, "{v}");
+    let kinds: Vec<(&str, i64)> = v["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| (e["kind"].as_str().unwrap(), e["op"].as_i64().unwrap_or(-1)))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("json_path_missing", 0),
+            ("empty_or_noop", 1),
+            ("json_bad_pointer", 2),
+            ("bad_op", 3),
+            ("bad_op", 4),
+            ("json_parse_error", 0)
+        ],
+        "{v}"
+    );
+    assert_eq!(read(d.path(), "ok.ts"), "one\n");
+    assert_eq!(read(d.path(), "package.json"), PKG);
+}
+
+#[test]
+fn json_null_is_a_value_and_crlf_files_keep_their_line_endings() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.json", "{\r\n  \"a\": 1\r\n}\r\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.json", "ops": [{"set": "/b", "value": null}]}]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(
+        read(d.path(), "a.json"),
+        "{\r\n  \"a\": 1,\r\n  \"b\": null\r\n}\r\n"
+    );
+}
+
+fn serde_fields(sub: &str, req: &str) -> std::collections::BTreeSet<String> {
+    let (_, out, err) = batchx(&[sub], req);
+    let msg = format!("{out}{err}");
+    msg.split("expected one of ")
+        .nth(1)
+        .unwrap_or_else(|| panic!("no field list in: {msg}"))
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_string)
+        .collect()
+}
+
+fn props(v: &Value) -> std::collections::BTreeSet<String> {
+    v["properties"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect()
+}
+
+fn schema(which: &str) -> Value {
+    let (code, out, err) = batchx(&["schema", which], "");
+    assert_eq!(code, 0, "{err}");
+    serde_json::from_str(&out).unwrap_or_else(|e| panic!("schema {which} is not JSON: {e}"))
+}
+
+#[test]
+fn each_shares_one_action_across_distinct_anchors() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "one\r\ntwo\r\n");
+    write(d.path(), "b", "three\n");
+    let (code, v) = apply(serde_json::json!({"root":root(&d), "each":[
+        {"after":"\nextra", "at":[["a","one"],["b","three"]]},
+        {"new":"second", "at":[["a","two"]]}
+    ]}));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["replacements"], 3);
+    assert_eq!(v["files_written"], 2);
+    assert_eq!(read(d.path(), "a"), "one\r\nextra\r\nsecond\r\n");
+    assert_eq!(read(d.path(), "b"), "three\nextra\n");
+}
+
+#[test]
+fn each_refuses_the_whole_batch_on_a_bad_target() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "one\r\ntwo\r\n");
+    write(d.path(), "b", "three three\n");
+    write(d.path(), ".env", "private\n");
+    for (file, old, kind) in [
+        ("b", "missing", "count_mismatch"),
+        ("b", "three", "count_mismatch"),
+        ("./a", "one\r\ntwo", "duplicate_target"),
+        (".env", "private", "blocked_secret_file"),
+    ] {
+        let (code, v) = apply(serde_json::json!({"root":root(&d), "each":[
+            {"after":"!", "at":[["a","one\ntwo"]]},
+            {"before":"?", "at":[[file,old]]}
+        ]}));
+        assert_eq!(code, 2, "{v}");
+        assert_eq!(v["errors"][0]["kind"], kind, "{v}");
+        assert_eq!(read(d.path(), "a"), "one\r\ntwo\r\n");
+        assert_eq!(read(d.path(), "b"), "three three\n");
+        assert_eq!(read(d.path(), ".env"), "private\n");
+    }
+}
+
+#[test]
+fn each_dry_run_and_revert_keep_original_bytes() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "one\n");
+    write(d.path(), "b", "two\r\n");
+    let mut req = serde_json::json!({"root":root(&d), "dry_run":true,
+        "each":[{"before":"extra\n", "at":[["a","one"],["b","two"]]}]});
+    let (code, v) = apply(req.clone());
+    assert_eq!(code, 0, "{v}");
+    assert!(v["diff"].as_str().unwrap().contains("+extra"));
+    assert_eq!(read(d.path(), "a"), "one\n");
+    assert_eq!(read(d.path(), "b"), "two\r\n");
+    req["dry_run"] = false.into();
+    req["on_verify_fail"] = "revert".into();
+    req["verify"] = serde_json::json!(["exit 7"]);
+    let (code, v) = apply(req);
+    assert_eq!(code, 3, "{v}");
+    assert_eq!(v["reverted"], 2);
+    assert_eq!(v["files_written"], 0);
+    assert_eq!(read(d.path(), "a"), "one\n");
+    assert_eq!(read(d.path(), "b"), "two\r\n");
+}
+
+#[test]
+fn each_rejects_malformed_or_mixed_requests() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "one");
+    let valid = json!([{"new":"two", "at":[["a","one"]]}]);
+    for mut req in [
+        json!({"each":valid, "edits":[]}),
+        json!({"each":[{"below":"x", "after":"y", "at":[["a","one"]]}]}),
+        json!({"each":[{"below":"x\ny", "at":[["a","one"]]}]}),
+        json!({"each":valid, "edits":null}),
+        json!({"each":[]}),
+        json!({"each":[{"after":"!", "at":[]}]}),
+        json!({"each":[{"after":"!", "at":[["a"]]}]}),
+        json!({"each":[{"new":"two", "at":[["a","one"]], "count":1}]}),
+        json!({"each":[{"new":"two", "after":null, "at":[["a","one"]]}]}),
+    ] {
+        req["root"] = root(&d).into();
+        let (code, _, err) = batchx(&["apply"], &req.to_string());
+        assert_eq!(code, 1, "{req}: {err}");
+        assert_eq!(read(d.path(), "a"), "one");
+    }
+}
+
+#[test]
+fn each_below_requires_a_whole_line_and_inherits_its_indent() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "\tfirst\r\nend\r\n");
+    write(d.path(), "b", "  second");
+    for bad in ["second", "  sec", "second missing"] {
+        let (code, v) = apply(serde_json::json!({"root":root(&d), "each":[
+            {"below":"note", "at":[["a","\tfirst"],["b",bad]]}
+        ]}));
+        assert_eq!(code, 2, "{v}");
+        assert_eq!(read(d.path(), "a"), "\tfirst\r\nend\r\n");
+        assert_eq!(read(d.path(), "b"), "  second");
+    }
+    let (code, v) = apply(serde_json::json!({"root":root(&d), "each":[
+        {"below":"note", "at":[["a","\tfirst"],["b","  second"]]}
+    ]}));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(read(d.path(), "a"), "\tfirst\r\n\tnote\r\nend\r\n");
+    assert_eq!(read(d.path(), "b"), "  second\n  note");
+}
+
+#[cfg(unix)]
+#[test]
+fn large_batch_preserves_modes_and_restores_original_bytes_on_verify_failure() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let d = tempfile::tempdir().unwrap();
+    let mut targets = Vec::new();
+    for i in 0..40 {
+        let file = format!("file-{i}");
+        let anchor = format!("original {i}");
+        write(d.path(), &file, &format!("{anchor}\r\n"));
+        let mode = if i % 2 == 0 { 0o755 } else { 0o640 };
+        fs::set_permissions(d.path().join(&file), fs::Permissions::from_mode(mode)).unwrap();
+        targets.push([file, anchor]);
+    }
+    let (code, response) = apply(serde_json::json!({
+        "root": root(&d), "each": [{"after":"!", "at":targets}],
+        "on_verify_fail":"revert", "verify":["test -x file-0 && exit 7"]
+    }));
+    assert_eq!(code, 3, "{response}");
+    assert_eq!(response["verify"][0]["exit"], 7);
+    assert_eq!(response["reverted"], 40);
+    assert_eq!(response["files_written"], 0);
+    for (i, [file, anchor]) in targets.iter().enumerate() {
+        assert_eq!(read(d.path(), file), format!("{anchor}\r\n"));
+        let expected = if i % 2 == 0 { 0o755 } else { 0o640 };
+        assert_eq!(
+            fs::metadata(d.path().join(file))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            expected
+        );
+    }
+    assert_eq!(fs::read_dir(d.path()).unwrap().count(), targets.len());
+}
+
+#[test]
+fn apply_schema_lists_exactly_the_fields_the_parser_accepts() {
+    let s = schema("apply");
+    assert_eq!(
+        props(&s["$defs"]["shared"]),
+        serde_fields("apply", r#"{"root":".","each":[{"at":[],"zzz":1}]}"#)
+    );
+    assert_eq!(
+        props(&s),
+        serde_fields("apply", r#"{"root":".","edits":[],"zzz":1}"#)
+    );
+    assert_eq!(
+        props(&s["$defs"]["edit"]),
+        serde_fields("apply", r#"{"root":".","edits":[{"file":"a","zzz":1}]}"#)
+    );
+    assert_eq!(
+        props(&s["$defs"]["op"]),
+        serde_fields(
+            "apply",
+            r#"{"root":".","edits":[{"file":"a","ops":[{"zzz":1}]}]}"#
+        )
+    );
+}
+
+#[test]
+fn probe_schema_lists_exactly_the_fields_the_parser_accepts() {
+    let s = schema("probe");
+    assert_eq!(props(&s), serde_fields("probe", r#"{"root":".","zzz":1}"#));
+    assert_eq!(
+        props(&s["properties"]["reads"]["items"]),
+        serde_fields("probe", r#"{"root":".","reads":[{"file":"a","zzz":1}]}"#)
+    );
+    assert_eq!(
+        props(&s["properties"]["searches"]["items"]),
+        serde_fields(
+            "probe",
+            r#"{"root":".","searches":[{"pattern":"a","zzz":1}]}"#
+        )
+    );
+}
+
+#[test]
+fn every_example_request_is_accepted_by_its_own_parser() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        d.path(),
+        "src/a.ts",
+        "const ready = Boolean(open && record);\nimport { a } from './a';\nexport function useX(\n",
+    );
+    let (code, out, _) = batchx(&["example", "apply"], "");
+    assert_eq!(code, 0);
+    let mut req: Value = serde_json::from_str(&out).unwrap();
+    req["root"] = root(&d).into();
+    req["dry_run"] = true.into();
+    // only the file-level shape is under test: the example's anchors need not exist here
+    let (code, out, err) = batchx(&["apply"], &req.to_string());
+    assert!(
+        !format!("{out}{err}").contains("unknown field"),
+        "{out}{err}"
+    );
+    assert!(code == 0 || code == 2, "{out}{err}");
 }
