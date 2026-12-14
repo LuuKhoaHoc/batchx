@@ -12,11 +12,11 @@ Run this in a shell. It creates a disposable file, previews the edit, then appli
 demo=$(mktemp -d)
 printf 'port=80\n' > "$demo/config.txt"
 (cd "$demo" && batchx apply <<'EOF'
-{"root":".","dry_run":true,"edits":[{"file":"config.txt","ops":[{"old":"port=80","new":"port=443"}]}]}
+{"dry_run":true,"edits":[{"file":"config.txt","ops":[{"old":"port=80","new":"port=443"}]}]}
 EOF
 )
 (cd "$demo" && batchx apply <<'EOF'
-{"root":".","edits":[{"file":"config.txt","ops":[{"old":"port=80","new":"port=443"}]}]}
+{"edits":[{"file":"config.txt","ops":[{"old":"port=80","new":"port=443"}]}]}
 EOF
 )
 ```
@@ -97,6 +97,8 @@ entry lives in `~/.claude.json`, which batchx never edits (it prints the `claude
 Cursor's user rules are a Settings field, so only its `mcp.json` is written.
 
 ## Usage
+
+On the CLI, `root` defaults to the current directory (0.5.4 and later); the examples below name it to show a workspace other than the one the command runs in.
 
 Edit two files, then run the checker on exactly the touched files:
 
@@ -189,7 +191,7 @@ When an anchor drifted, nothing is written and the error says where to look:
 For different replacements in one directory, use `replace` instead of `edits`:
 
 ```json
-{"root":".","replace":[["src",[["a.ts","port = 80;","port = 443;"],["b.ts","debug = true","debug = false"]]]]}
+{"replace":[["src",[["a.ts","port = 80;","port = 443;"],["b.ts","debug = true","debug = false"]]]]}
 ```
 
 Each group is `[directory, [[filename, old, new], ...]]`. Use `.` for the root or a relative directory such as `src/lib`. Filenames are single components. No absolute paths, `..`, backslashes or colons. Expanded rows are capped at 32 MiB in total. Rows run in order per file. Each `old` must match once. Duplicate targets abort the batch.

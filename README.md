@@ -33,7 +33,7 @@ printf 'port=80\n' > config.txt
 printf 'export const port = 80;\n' > server.ts
 
 batchx apply <<'EOF'
-{"root":".","edits":[
+{"edits":[
   {"file":"config.txt","ops":[{"old":"port=80","new":"port=443"}]},
   {"file":"server.ts","ops":[{"old":"export const prot = 80;","new":"export const port = 443;"}]}]}
 EOF
@@ -58,7 +58,7 @@ Fix the typo and add a checker that fails. The edits are written, the check runs
 
 ```bash
 batchx apply <<'EOF'
-{"root":".","on_verify_fail":"revert","edits":[
+{"on_verify_fail":"revert","edits":[
   {"file":"config.txt","ops":[{"old":"port=80","new":"port=443"}]},
   {"file":"server.ts","ops":[{"old":"port = 80;","new":"port = 443;"}]}],
  "verify":["grep -q 8080 server.ts"]}
