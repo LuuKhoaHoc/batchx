@@ -1,4 +1,4 @@
-//! `batchx init --claude|--codex|--cursor|--opencode`: put the MCP entry and the editing rules where
+//! `batchx init --claude|--codex|--cursor|--opencode|--antigravity|--omp|--zed`: put the MCP entry and the editing rules where
 //! each agent reads them, in one command. Safe to re-run: an entry that already matches is left
 //! alone, one the user customised is kept (`--force` replaces it), and the rules live between
 //! markers so a re-run only rewrites batchx's own block. Nothing is written until every file is
@@ -30,6 +30,9 @@ pub enum Agent {
     Codex,
     Cursor,
     OpenCode,
+    Antigravity,
+    Omp,
+    Zed,
 }
 
 pub struct Options {
@@ -41,6 +44,8 @@ pub struct Options {
     pub force: bool,
     /// Write this binary's absolute path as the server command instead of `batchx`.
     pub absolute: bool,
+    /// Workspace parents for Antigravity, which shares no MCP roots (default: the home directory).
+    pub allow_roots: Vec<PathBuf>,
 }
 
 /// Where user-level files live.
@@ -131,8 +136,9 @@ pub fn run(opts: &Options, out: &mut dyn Write) -> Result<()> {
     let mut plan = Plan::default();
     for agent in &opts.agents {
         let t = targets(*agent, opts.global, &dir, &env);
-        if let Some(path) = &t.mcp {
-            wire_mcp(*agent, path, &command, opts.force, &mut plan)?;
+        let args = server_args(*agent, &opts.allow_roots, &env)?;
+        for path in &t.mcp {
+            wire_mcp(*agent, path, &command, &args, opts.force, &mut plan)?;
         }
         if let Some(path) = &t.rules {
             wire_rules(path, *agent == Agent::Cursor && !opts.global, &mut plan)?;
@@ -173,48 +179,101 @@ pub fn run(opts: &Options, out: &mut dyn Write) -> Result<()> {
 }
 
 struct Targets {
-    mcp: Option<PathBuf>,
+    mcp: Vec<PathBuf>,
     rules: Option<PathBuf>,
     notes: Vec<String>,
 }
 
 fn targets(agent: Agent, global: bool, dir: &Path, env: &Env) -> Targets {
     let mut notes = Vec::new();
+    let one = |p: PathBuf| vec![p];
     let (mcp, rules) = match (agent, global) {
         (Agent::Claude, false) => {
             notes.push("claude: Claude Code asks you to approve a project MCP server the first time it starts".into());
-            (Some(dir.join(".mcp.json")), Some(dir.join("CLAUDE.md")))
+            (one(dir.join(".mcp.json")), Some(dir.join("CLAUDE.md")))
         }
         (Agent::Claude, true) => {
             notes.push("claude: user-level servers live in ~/.claude.json, which batchx never edits; run `claude mcp add --scope user batchx -- batchx mcp`".into());
-            (None, Some(env.home.join(".claude/CLAUDE.md")))
+            (vec![], Some(env.home.join(".claude/CLAUDE.md")))
         }
         (Agent::Codex, false) => {
             notes.push("codex: Codex reads a project .codex/config.toml only in a trusted project; use --global to cover every project".into());
             (
-                Some(dir.join(".codex/config.toml")),
+                one(dir.join(".codex/config.toml")),
                 Some(dir.join("AGENTS.md")),
             )
         }
         (Agent::Codex, true) => (
-            Some(env.codex_home.join("config.toml")),
+            one(env.codex_home.join("config.toml")),
             Some(env.codex_home.join("AGENTS.md")),
         ),
         (Agent::Cursor, false) => (
-            Some(dir.join(".cursor/mcp.json")),
+            one(dir.join(".cursor/mcp.json")),
             Some(dir.join(".cursor/rules/batchx.mdc")),
         ),
         (Agent::Cursor, true) => {
             notes.push("cursor: user rules are set in Cursor Settings; paste the output of `batchx init` there".into());
-            (Some(env.home.join(".cursor/mcp.json")), None)
+            (one(env.home.join(".cursor/mcp.json")), None)
         }
-        (Agent::OpenCode, false) => (Some(opencode_file(dir)), Some(dir.join("AGENTS.md"))),
+        (Agent::OpenCode, false) => (one(opencode_file(dir)), Some(dir.join("AGENTS.md"))),
         (Agent::OpenCode, true) => {
             let base = env.xdg_config.join("opencode");
-            (Some(opencode_file(&base)), Some(base.join("AGENTS.md")))
+            (one(opencode_file(&base)), Some(base.join("AGENTS.md")))
+        }
+        (Agent::Antigravity, false) => {
+            notes.push("antigravity: its MCP servers are user-level only; add --global to write ~/.gemini/*/mcp_config.json".into());
+            (vec![], Some(dir.join("AGENTS.md")))
+        }
+        (Agent::Antigravity, true) => (
+            vec![
+                env.home.join(".gemini/antigravity-ide/mcp_config.json"),
+                env.home.join(".gemini/config/mcp_config.json"),
+            ],
+            Some(env.home.join(".gemini/GEMINI.md")),
+        ),
+        (Agent::Omp, false) => (one(dir.join(".omp/mcp.json")), Some(dir.join("AGENTS.md"))),
+        (Agent::Omp, true) => {
+            let base = env.home.join(".omp/agent");
+            (one(base.join("mcp.json")), Some(base.join("AGENTS.md")))
+        }
+        (Agent::Zed, false) => (
+            one(dir.join(".zed/settings.json")),
+            Some(dir.join("AGENTS.md")),
+        ),
+        (Agent::Zed, true) => {
+            notes.push("zed: user rules live in the Rules Library; paste the output of `batchx init` there".into());
+            (one(env.xdg_config.join("zed/settings.json")), None)
         }
     };
     Targets { mcp, rules, notes }
+}
+
+/// The arguments of the server entry. Antigravity shares no MCP roots and starts the server in
+/// the home directory, so it needs `--allow-root`; Zed has its own read tools, so it lists `apply`
+/// only.
+fn server_args(agent: Agent, allow_roots: &[PathBuf], env: &Env) -> Result<Vec<String>> {
+    let mut args = vec!["mcp".to_string()];
+    match agent {
+        Agent::Antigravity => {
+            let roots = if allow_roots.is_empty() {
+                vec![env.home.clone()]
+            } else {
+                allow_roots.to_vec()
+            };
+            for root in roots {
+                anyhow::ensure!(
+                    root.is_absolute() && root.parent().is_some(),
+                    "--allow-root must be an absolute path below `/`: {}",
+                    root.display()
+                );
+                args.push("--allow-root".into());
+                args.push(root.to_string_lossy().into_owned());
+            }
+        }
+        Agent::Zed => args.extend(["--surface".to_string(), "edit".to_string()]),
+        _ => {}
+    }
+    Ok(args)
 }
 
 /// `opencode.jsonc` when that is the file in use, else `opencode.json`.
@@ -227,7 +286,14 @@ fn opencode_file(dir: &Path) -> PathBuf {
     }
 }
 
-fn wire_mcp(agent: Agent, path: &Path, command: &str, force: bool, plan: &mut Plan) -> Result<()> {
+fn wire_mcp(
+    agent: Agent,
+    path: &Path,
+    command: &str,
+    args: &[String],
+    force: bool,
+    plan: &mut Plan,
+) -> Result<()> {
     let existing = plan.current(path)?;
     let name = path
         .file_name()
@@ -248,9 +314,14 @@ fn wire_mcp(agent: Agent, path: &Path, command: &str, force: bool, plan: &mut Pl
                 json!({"type": "local", "command": [command, "mcp"], "enabled": true}),
                 Some("https://opencode.ai/config.json"),
             ),
+            Agent::Zed => (
+                "/context_servers/batchx",
+                json!({"command": command, "args": args}),
+                None,
+            ),
             _ => (
                 "/mcpServers/batchx",
-                json!({"command": command, "args": ["mcp"]}),
+                json!({"command": command, "args": args}),
                 None,
             ),
         };

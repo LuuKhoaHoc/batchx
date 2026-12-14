@@ -47,6 +47,10 @@ enum Cmd {
         /// roots the MCP client shares, else the current directory (never a home directory)
         #[arg(long)]
         root: Option<PathBuf>,
+        /// Extra workspace parent (repeatable) for a client that shares no roots and starts the
+        /// server in $HOME (Antigravity): a per-call `root` may name it or a directory inside it
+        #[arg(long = "allow-root", value_name = "DIR", conflicts_with = "root")]
+        allow_root: Vec<PathBuf>,
         /// Refuse apply.verify, which runs shell commands (on by default, as from the CLI); use it
         /// for a client you do not trust with a shell
         #[arg(long)]
@@ -60,7 +64,7 @@ enum Cmd {
         surface: surface::Surface,
     },
     /// Print the agent rules (Markdown), or with an agent flag write its MCP entry and rules
-    #[command(group(clap::ArgGroup::new("agent").multiple(true).args(["claude", "codex", "cursor", "opencode"])))]
+    #[command(group(clap::ArgGroup::new("agent").multiple(true).args(["claude", "codex", "cursor", "opencode", "antigravity", "omp", "zed"])))]
     Init {
         /// Claude Code: .mcp.json and CLAUDE.md
         #[arg(long)]
@@ -74,6 +78,19 @@ enum Cmd {
         /// OpenCode: opencode.json and AGENTS.md
         #[arg(long)]
         opencode: bool,
+        /// Antigravity: ~/.gemini/*/mcp_config.json with --allow-root (needs --global) and AGENTS.md
+        /// (with --global: ~/.gemini/GEMINI.md)
+        #[arg(long)]
+        antigravity: bool,
+        /// oh-my-pi: .omp/mcp.json and AGENTS.md (with --global: ~/.omp/agent)
+        #[arg(long)]
+        omp: bool,
+        /// Zed: .zed/settings.json (apply only) and AGENTS.md (with --global: the user settings)
+        #[arg(long)]
+        zed: bool,
+        /// Workspace parent the Antigravity entry allows (repeatable; default: the home directory)
+        #[arg(long = "allow-root", value_name = "DIR", requires = "antigravity")]
+        allow_root: Vec<PathBuf>,
         /// Write the user-level files instead of the project's
         #[arg(long, requires = "agent")]
         global: bool,
@@ -202,15 +219,20 @@ fn main() -> ExitCode {
         Cmd::Apply => read_stdin().and_then(|raw| apply::run(&raw, &mut std::io::stdout().lock())),
         Cmd::Mcp {
             root,
+            allow_root,
             no_verify,
             allow_verify: _,
             surface,
-        } => mcp::run(root.as_deref(), !no_verify, surface),
+        } => mcp::run(root.as_deref(), &allow_root, !no_verify, surface),
         Cmd::Init {
             claude,
             codex,
             cursor,
             opencode,
+            antigravity,
+            omp,
+            zed,
+            allow_root,
             global,
             dir,
             dry_run,
@@ -222,6 +244,9 @@ fn main() -> ExitCode {
                 (codex, init::Agent::Codex),
                 (cursor, init::Agent::Cursor),
                 (opencode, init::Agent::OpenCode),
+                (antigravity, init::Agent::Antigravity),
+                (omp, init::Agent::Omp),
+                (zed, init::Agent::Zed),
             ]
             .into_iter()
             .filter_map(|(on, agent)| on.then_some(agent))
@@ -238,6 +263,7 @@ fn main() -> ExitCode {
                         dry_run,
                         force,
                         absolute,
+                        allow_roots: allow_root,
                     },
                     &mut std::io::stdout().lock(),
                 )

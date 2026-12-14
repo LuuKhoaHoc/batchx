@@ -2578,6 +2578,57 @@ fn mcp_follows_roots_list_changed_and_falls_back_to_the_working_directory() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn mcp_allow_root_serves_a_client_that_shares_no_roots_from_home() {
+    use serde_json::json;
+    let home = tempfile::tempdir().unwrap();
+    let proj = home.path().join("proj");
+    std::fs::create_dir_all(proj.join("app")).unwrap();
+    write(&proj.join("app"), "a", "alpha\n");
+    let outside = tempfile::tempdir().unwrap();
+    let (parent, app) = (
+        proj.display().to_string(),
+        proj.join("app").display().to_string(),
+    );
+    let frames = [
+        mcp_init(1, false),
+        mcp_initialized(),
+        mcp_call(2, "probe", json!({"root": app, "reads": [{"file": "a"}]})),
+        mcp_call(
+            3,
+            "probe",
+            json!({"root": root(&outside), "reads": [{"file": "a"}]}),
+        ),
+    ];
+    let args = ["mcp", "--allow-root", parent.as_str()];
+    let v = mcp_session(&args, &frames, Some(home.path()), &[("HOME", home.path())]);
+    assert_eq!(v.len(), 3, "{v:?}");
+    assert!(mcp_text(&v[1]).contains("1:alpha"), "{}", mcp_text(&v[1]));
+    assert_eq!(v[2]["result"]["isError"], true);
+    assert!(
+        mcp_text(&v[2]).contains("outside the workspace roots"),
+        "{}",
+        mcp_text(&v[2])
+    );
+    // an allowed parent is never a workspace by itself: a call must name a directory inside it
+    let frames = [
+        mcp_init(1, false),
+        mcp_initialized(),
+        mcp_call(2, "probe", json!({"reads": [{"file": "a"}]})),
+    ];
+    let v = mcp_session(&args, &frames, Some(home.path()), &[("HOME", home.path())]);
+    assert_eq!(v[1]["result"]["isError"], true, "{v:?}");
+    assert!(
+        mcp_text(&v[1]).contains("pass `root`"),
+        "{}",
+        mcp_text(&v[1])
+    );
+    let (code, _, err) = batchx(&["mcp", "--allow-root", "/nonexistent-x"], "");
+    assert_ne!(code, 0);
+    assert!(err.contains("does not exist"), "{err}");
+}
+
 fn probe_text(req: Value) -> String {
     let (code, out, err) = batchx(&["probe"], &req.to_string());
     assert_eq!(code, 0, "{out}{err}");
@@ -3146,6 +3197,115 @@ fn init_global_writes_user_files_and_never_prints_or_loses_other_settings() {
         0,
         "global init leaves the project alone"
     );
+}
+
+#[test]
+fn init_wires_antigravity_omp_and_zed_with_their_own_entries() {
+    let proj = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let h = home.path().display().to_string();
+    let json = |dir: &Path, f: &str| -> Value { serde_json::from_str(&read(dir, f)).unwrap() };
+
+    // project scope: omp and zed have project files; antigravity has no project-level server
+    let (code, out, err) = init_in(
+        proj.path(),
+        home.path(),
+        &["--antigravity", "--omp", "--zed"],
+    );
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(
+        json(proj.path(), ".omp/mcp.json")["mcpServers"]["batchx"],
+        serde_json::json!({"command": "batchx", "args": ["mcp"]})
+    );
+    assert_eq!(
+        json(proj.path(), ".zed/settings.json")["context_servers"]["batchx"],
+        serde_json::json!({"command": "batchx", "args": ["mcp", "--surface", "edit"]})
+    );
+    assert_eq!(
+        read(proj.path(), "AGENTS.md")
+            .matches("batchx:start")
+            .count(),
+        1
+    );
+    assert!(
+        out.contains("antigravity: its MCP servers are user-level only"),
+        "{out}"
+    );
+    assert!(!home.path().join(".gemini").exists());
+
+    // global scope: both Antigravity configs allow the home directory unless told otherwise
+    let (code, _, err) = init_in(
+        proj.path(),
+        home.path(),
+        &["--global", "--antigravity", "--omp", "--zed"],
+    );
+    assert_eq!(code, 0, "{err}");
+    for f in [
+        ".gemini/antigravity-ide/mcp_config.json",
+        ".gemini/config/mcp_config.json",
+    ] {
+        assert_eq!(
+            json(home.path(), f)["mcpServers"]["batchx"],
+            serde_json::json!({"command": "batchx", "args": ["mcp", "--allow-root", h]}),
+            "{f}"
+        );
+    }
+    assert!(read(home.path(), ".gemini/GEMINI.md").contains("## Editing with batchx"));
+    assert!(read(home.path(), ".omp/agent/AGENTS.md").contains("batchx:start"));
+    assert!(json(home.path(), ".omp/agent/mcp.json")["mcpServers"]["batchx"].is_object());
+    assert!(
+        json(home.path(), ".config/zed/settings.json")["context_servers"]["batchx"].is_object()
+    );
+
+    // --allow-root narrows the entry, and a stale one is replaced only with --force
+    let (code, out, err) = init_in(
+        proj.path(),
+        home.path(),
+        &[
+            "--global",
+            "--antigravity",
+            "--allow-root",
+            "/work/a",
+            "--allow-root",
+            "/work/b",
+        ],
+    );
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("kept mcp_config.json"), "{out}");
+    let (code, _, err) = init_in(
+        proj.path(),
+        home.path(),
+        &[
+            "--global",
+            "--antigravity",
+            "--force",
+            "--allow-root",
+            "/work/a",
+            "--allow-root",
+            "/work/b",
+        ],
+    );
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(
+        json(home.path(), ".gemini/config/mcp_config.json")["mcpServers"]["batchx"]["args"],
+        serde_json::json!(["mcp", "--allow-root", "/work/a", "--allow-root", "/work/b"])
+    );
+    let (code, _, err) = init_in(
+        proj.path(),
+        home.path(),
+        &["--global", "--antigravity", "--allow-root", "rel"],
+    );
+    assert_eq!(code, 1);
+    assert!(
+        err.contains("--allow-root must be an absolute path"),
+        "{err}"
+    );
+    let (code, _, _) = init_in(
+        proj.path(),
+        home.path(),
+        &["--claude", "--allow-root", "/x"],
+    );
+    assert_eq!(code, 2, "--allow-root belongs to --antigravity");
 }
 
 #[test]

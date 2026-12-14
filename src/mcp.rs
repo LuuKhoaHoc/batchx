@@ -1,7 +1,7 @@
 //! A synchronous, newline-delimited stdio transport. Tools share the CLI engines.
 //!
 //! The workspace is either fixed by `--root` or taken from the client: the roots it grants through
-//! `roots/list`, else the server's working directory. A tool call may name one of those roots (or
+//! `roots/list` plus any `--allow-root`, else the server's working directory. A tool call may name one of those roots (or
 //! a directory inside one) with `root`; it can never reach outside them.
 use crate::surface::{self, Surface};
 use crate::{apply, diff_safe, journal, probe, schema};
@@ -44,6 +44,8 @@ struct TxListArgs {
 struct Server {
     /// `--root`: strict, the only workspace, and a per-call `root` is refused.
     fixed: Option<PathBuf>,
+    /// `--allow-root`: workspaces the operator vouches for, for clients that share no roots.
+    extra: Vec<PathBuf>,
     allow_verify: bool,
     surface: Surface,
     initialized: bool,
@@ -62,7 +64,30 @@ struct Server {
 type ToolOutput = (String, Option<Value>, bool);
 
 impl Server {
-    fn new(root: Option<&Path>, allow_verify: bool, surface: Surface) -> Result<Self> {
+    fn new(
+        root: Option<&Path>,
+        allow: &[PathBuf],
+        allow_verify: bool,
+        surface: Surface,
+    ) -> Result<Self> {
+        let extra = allow
+            .iter()
+            .map(|dir| -> Result<_> {
+                let dir = dir
+                    .canonicalize()
+                    .with_context(|| format!("--allow-root {} does not exist", dir.display()))?;
+                ensure!(
+                    dir.is_dir(),
+                    "--allow-root {} is not a directory",
+                    dir.display()
+                );
+                ensure!(
+                    dir.parent().is_some(),
+                    "--allow-root cannot be the filesystem root"
+                );
+                Ok(dir)
+            })
+            .collect::<Result<Vec<_>>>()?;
         let fixed = root
             .map(|root| -> Result<_> {
                 let root = root.canonicalize().context("MCP root does not exist")?;
@@ -128,6 +153,7 @@ impl Server {
         }).collect::<Result<Vec<_>>>()?;
         Ok(Self {
             fixed,
+            extra,
             allow_verify,
             surface,
             initialized: false,
@@ -141,15 +167,22 @@ impl Server {
         })
     }
 
-    /// Roots a call may use: the fixed one, what the client granted, else the working directory.
+    /// Roots a call may use: the fixed one, else what the client granted plus `--allow-root`,
+    /// else the working directory.
     fn roots(&self) -> Result<Vec<PathBuf>> {
         if let Some(root) = &self.fixed {
             return Ok(vec![root.clone()]);
         }
-        match &self.granted {
-            Some(roots) if !roots.is_empty() => Ok(roots.clone()),
-            _ => workspace_from_cwd().map(|cwd| vec![cwd]),
+        let mut roots = self.granted.clone().unwrap_or_default();
+        for dir in &self.extra {
+            if !roots.contains(dir) {
+                roots.push(dir.clone());
+            }
         }
+        if roots.is_empty() {
+            return workspace_from_cwd().map(|cwd| vec![cwd]);
+        }
+        Ok(roots)
     }
 
     /// The single workspace a call runs in.
@@ -185,11 +218,22 @@ impl Server {
                 );
                 Ok(wanted)
             }
-            None if roots.len() == 1 => Ok(roots[0].clone()),
-            None => bail!(
-                "several workspace roots are shared: pass `root` as one of {}",
-                shown()
-            ),
+            None => {
+                // --allow-root parents are never a workspace themselves: the call names a
+                // directory inside one, unless the client shared exactly one root.
+                let own = if self.extra.is_empty() {
+                    roots.clone()
+                } else {
+                    self.granted.clone().unwrap_or_default()
+                };
+                match own.as_slice() {
+                    [only] => Ok(only.clone()),
+                    _ => bail!(
+                        "several workspace roots are shared: pass `root` as one of {} or a directory inside one",
+                        shown()
+                    ),
+                }
+            }
         }
     }
 
@@ -448,7 +492,7 @@ fn workspace_from_cwd() -> Result<PathBuf> {
         .and_then(|h| PathBuf::from(h).canonicalize().ok());
     ensure!(
         cwd.parent().is_some() && home.as_ref() != Some(&cwd),
-        "no workspace root: the client shared no roots and the server runs in {}; start it with `--root <dir>`",
+        "no workspace root: the client shared no roots and the server runs in {}; start it with `--root <dir>` or `--allow-root <parent>`",
         cwd.display()
     );
     Ok(cwd)
@@ -494,8 +538,13 @@ fn error(id: &Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
 }
 
-pub fn run(root: Option<&Path>, allow_verify: bool, surface: Surface) -> Result<ExitCode> {
-    let mut server = Server::new(root, allow_verify, surface)?;
+pub fn run(
+    root: Option<&Path>,
+    allow: &[PathBuf],
+    allow_verify: bool,
+    surface: Surface,
+) -> Result<ExitCode> {
+    let mut server = Server::new(root, allow, allow_verify, surface)?;
     let mut stdout = io::stdout().lock();
     for line in io::stdin().lock().lines() {
         for message in server.handle(&line?) {

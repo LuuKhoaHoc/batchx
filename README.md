@@ -63,7 +63,10 @@ One global entry serves every project. The workspace is the roots the client sha
 started the server in; a home directory or `/` is refused. With several roots, or to work in a
 subdirectory, pass `root` in a tool call: it must be a shared root or a directory inside one.
 `--root /absolute/path` pins one workspace instead (strict: the roots list is ignored, tool
-arguments omit `root`, and a `root` argument is refused).
+arguments omit `root`, and a `root` argument is refused). A client that shares no roots and starts
+the server in `$HOME` (Antigravity) gets `no workspace root`; list the parents you work under
+with `--allow-root DIR` (repeatable): `"args": ["mcp", "--allow-root", "/home/me/Projects"]`.
+Each call then passes `root` as a directory inside one of them.
 
 The client re-sends every tool schema on every model turn, so `--surface` picks how much to list:
 
@@ -88,7 +91,7 @@ nothing. Add an agent flag to wire that agent in one command: the MCP entry and 
 the project's files, or in the user-level files with `--global`.
 
 ```sh
-batchx init --claude --codex --cursor --opencode   # any subset; --dry-run shows the plan
+batchx init --claude --codex --cursor --opencode --antigravity --omp --zed   # any subset; --dry-run shows the plan
 ```
 
 | flag | MCP entry | rules |
@@ -97,6 +100,12 @@ batchx init --claude --codex --cursor --opencode   # any subset; --dry-run shows
 | `--codex` | `.codex/config.toml` | `AGENTS.md` |
 | `--cursor` | `.cursor/mcp.json` | `.cursor/rules/batchx.mdc` |
 | `--opencode` | `opencode.json` / `opencode.jsonc` | `AGENTS.md` |
+| `--omp` | `.omp/mcp.json` (global: `~/.omp/agent/mcp.json`) | `AGENTS.md` |
+| `--zed` | `.zed/settings.json` (global: the user `settings.json`), `apply` only | `AGENTS.md` |
+| `--antigravity` | global only: `~/.gemini/antigravity-ide/mcp_config.json` and `~/.gemini/config/mcp_config.json`, with `--allow-root` | `AGENTS.md` (global: `~/.gemini/GEMINI.md`) |
+
+`--antigravity --allow-root DIR` (repeatable) sets the workspace parents the entry allows; the
+default is the home directory, and each call still names a directory inside one.
 
 Safe to re-run: an entry that already matches is left alone, one you customised is kept
 (`--force` replaces it), and the rules live between `<!-- batchx:start -->` and
