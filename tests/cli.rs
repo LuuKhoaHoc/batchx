@@ -949,7 +949,7 @@ fn json_ops_touch_only_the_edited_member_and_mix_with_text_ops() {
 fn json_op_errors_are_per_op_and_write_nothing() {
     let d = tempfile::tempdir().unwrap();
     write(d.path(), "package.json", PKG);
-    write(d.path(), "broken.json", "{\n  \"a\": 1,\n}\n");
+    write(d.path(), "broken.json", "{\n  \"a\": 1,,\n}\n");
     write(d.path(), "ok.ts", "one\n");
     let (code, v) = apply(serde_json::json!({
         "root": root(&d),
@@ -1865,6 +1865,125 @@ fn jsonc_appends_after_inline_comment_and_refuses_invalid_trailing_comma() {
     assert_eq!(code, 2, "{v}");
     assert_eq!(v["errors"][0]["kind"], "json_parse_error");
     assert_eq!(read(d.path(), "a.jsonc"), bad);
+}
+
+/// Zed, VS Code and others keep comments and trailing commas in a plain `.json` file.
+#[test]
+fn plain_json_with_comments_and_trailing_commas_is_edited_as_jsonc() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    let before = "{\n\t\"a\": {\n\t\t\"b\": true,\n\t},\n\t// keep me\n\t\"c\": 1,\n}\n";
+    write(d.path(), "settings.json", before);
+    let (code, v) = apply(
+        json!({"root": root(&d), "edits": [{"file": "settings.json", "ops": [
+            {"set": "/a/d", "value": 2}, {"set": "/c", "value": 3}
+        ]}]}),
+    );
+    assert_eq!(code, 0, "{v}");
+    let after = read(d.path(), "settings.json");
+    assert!(
+        after.contains("// keep me") && after.contains("\"d\": 2") && after.contains("\"c\": 3"),
+        "{after}"
+    );
+    assert!(after.contains("\"b\": true,"), "{after}");
+
+    // text that is neither JSON nor JSONC still fails and is left alone
+    let bad = "{\"a\":1,,}";
+    write(d.path(), "bad.json", bad);
+    let (code, v) = apply(
+        json!({"root": root(&d), "edits": [{"file": "bad.json", "ops": [
+            {"set": "/a", "value": 2}
+        ]}]}),
+    );
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["kind"], "json_parse_error");
+    assert_eq!(read(d.path(), "bad.json"), bad);
+}
+
+#[test]
+#[cfg(unix)]
+fn mcp_runs_verify_by_default_reverts_a_failed_check_and_no_verify_turns_it_off() {
+    use serde_json::json;
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a", "one\n");
+    let edits = json!([{"file": "a", "ops": [{"old": "one", "new": "two"}]}]);
+    let tool_props = |r: &[Value]| -> Value {
+        r[1]["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["name"] == "apply")
+            .unwrap()["inputSchema"]["properties"]
+            .clone()
+    };
+
+    // no flag: verify is listed, a failing check reverts by default, `keep` is still honoured
+    let r = mcp_session(
+        &["mcp", "--root", &root(&d)],
+        &[
+            mcp_init(1, false),
+            mcp_frame(2, "tools/list", json!({})),
+            mcp_call(3, "apply", json!({"edits": edits, "verify": ["exit 1"]})),
+            mcp_call(
+                4,
+                "apply",
+                json!({"edits": edits, "verify": ["exit 1"], "on_verify_fail": "keep"}),
+            ),
+        ],
+        None,
+        &[],
+    );
+    let props = tool_props(&r[..]);
+    assert!(
+        props.get("verify").is_some() && props.get("on_verify_fail").is_some(),
+        "{props}"
+    );
+    let first = &r[2]["result"]["structuredContent"];
+    assert_eq!(first["status"], "verify_failed", "{first}");
+    assert_eq!(first["reverted"], 1, "{first}");
+    assert_eq!(
+        read(d.path(), "a"),
+        "two\n",
+        "keep must leave the edit in place"
+    );
+
+    // --no-verify: not listed, refused with a pointer to the host shell, nothing written
+    write(d.path(), "a", "one\n");
+    let r = mcp_session(
+        &["mcp", "--root", &root(&d), "--no-verify"],
+        &[
+            mcp_init(1, false),
+            mcp_frame(2, "tools/list", json!({})),
+            mcp_call(3, "apply", json!({"edits": edits, "verify": ["touch ran"]})),
+        ],
+        None,
+        &[],
+    );
+    assert!(tool_props(&r[..]).get("verify").is_none());
+    assert_eq!(r[2]["result"]["isError"], true, "{}", r[2]);
+    assert!(
+        mcp_text(&r[2]).contains("--no-verify"),
+        "{}",
+        mcp_text(&r[2])
+    );
+    assert_eq!(read(d.path(), "a"), "one\n");
+    assert!(!d.path().join("ran").exists());
+
+    // an older config that still passes --allow-verify keeps working
+    let r = mcp_session(
+        &["mcp", "--root", &root(&d), "--allow-verify"],
+        &[
+            mcp_init(1, false),
+            mcp_call(2, "apply", json!({"edits": edits, "verify": ["true"]})),
+        ],
+        None,
+        &[],
+    );
+    assert_eq!(
+        r[1]["result"]["structuredContent"]["status"], "applied",
+        "{}",
+        r[1]
+    );
 }
 
 #[test]

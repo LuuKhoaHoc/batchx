@@ -19,7 +19,15 @@ pub fn apply(path: &Path, text: &str, crlf: bool, op: &JsonOp) -> Result<String,
         {
             json_edit::apply_jsonc(text, crlf, op)
         }
-        _ => json_edit::apply(text, crlf, op),
+        // Zed, VS Code and others keep comments and trailing commas in a plain `.json` file: fall
+        // back to the JSONC editor only when strict parsing fails and the text is valid JSONC.
+        _ => json_edit::apply(text, crlf, op).or_else(|e| {
+            if e.kind == "json_parse_error" && json_edit::jsonc_value(text).is_ok() {
+                json_edit::apply_jsonc(text, crlf, op)
+            } else {
+                Err(e)
+            }
+        }),
     }
 }
 

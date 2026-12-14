@@ -47,8 +47,12 @@ enum Cmd {
         /// roots the MCP client shares, else the current directory (never a home directory)
         #[arg(long)]
         root: Option<PathBuf>,
-        /// Allow apply.verify to run shell commands (trusted workspaces only)
+        /// Refuse apply.verify, which runs shell commands (on by default, as from the CLI); use it
+        /// for a client you do not trust with a shell
         #[arg(long)]
+        no_verify: bool,
+        /// Accepted so older configs keep working: verify is on by default
+        #[arg(long, hide = true, conflicts_with = "no_verify")]
         allow_verify: bool,
         /// Tools and schema detail to list: core (probe, apply, undo; default), edit (apply only,
         /// for agents with their own read and search tools) or full (all five, complete schemas)
@@ -198,9 +202,10 @@ fn main() -> ExitCode {
         Cmd::Apply => read_stdin().and_then(|raw| apply::run(&raw, &mut std::io::stdout().lock())),
         Cmd::Mcp {
             root,
-            allow_verify,
+            no_verify,
+            allow_verify: _,
             surface,
-        } => mcp::run(root.as_deref(), allow_verify, surface),
+        } => mcp::run(root.as_deref(), !no_verify, surface),
         Cmd::Init {
             claude,
             codex,

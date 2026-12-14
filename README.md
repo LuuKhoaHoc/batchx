@@ -77,9 +77,11 @@ Every field of a listed tool is still accepted when a call sends it; the surface
 what the model is shown, and `batchx schema apply|probe` prints the whole request. A tool a
 surface does not list is refused. `apply` with `"journal": true` returns a `tx_id`; `undo`
 (newest transaction by default, or `tx_id`; `dry_run` previews) and `tx_list` only see
-transactions made under the workspace roots. Shell commands in `apply.verify` are rejected by
-default; only use `--allow-verify` for a trusted client/workspace. Keep the client's approvals
-for writes enabled.
+transactions made under the workspace roots. `apply.verify` runs shell commands, as it does from
+the CLI, and over MCP a failed check puts the call's writes back unless `on_verify_fail` is
+`keep`. Start the server with `--no-verify` for a client you do not trust with a shell: the tool
+then stops listing `verify` and refuses it (`--allow-verify` in older configs is still
+accepted and does nothing). Keep the client's approvals for writes enabled.
 
 `batchx init` prints the editing rules (Markdown) for an `AGENTS.md` or `SKILL.md` and writes
 nothing. Add an agent flag to wire that agent in one command: the MCP entry and the rules, in
@@ -387,7 +389,8 @@ Run only trusted `verify` commands: they execute in a shell, outside the path gu
 side effects are not rolled back. Redaction is heuristic; do not use it as a security boundary.
 
 Structured `set` / `delete` ops use JSON Pointer in JSON, JSONC (`.jsonc`, `tsconfig*.json`,
-`jsconfig*.json`), TOML and single-document YAML. Untouched trivia is retained by each format's
+`jsconfig*.json`, and any other `.json` that is not strict JSON but is valid JSONC, such as an
+editor's `settings.json` with comments or trailing commas), TOML and single-document YAML. Untouched trivia is retained by each format's
 editor. JSONC refuses splices that would swallow comments. TOML cannot represent `null`;
 YAML does not traverse aliases or custom tags. Removal of a TOML/YAML entry can remove its
 attached comments. Use a literal or hashline edit when you need explicit control of trivia.

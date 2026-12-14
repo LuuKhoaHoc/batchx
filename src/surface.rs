@@ -62,7 +62,10 @@ pub fn curate(name: &str, surface: Surface, allow_verify: bool, input: &mut Valu
                 ("dry_run", "Check everything, write nothing"),
                 ("journal", "Keep a snapshot for undo"),
                 ("verify", "Shell commands to run after writing"),
-                ("on_verify_fail", "revert restores every file"),
+                (
+                    "on_verify_fail",
+                    "revert (default) restores every file; keep leaves them",
+                ),
             ];
             shape(input, "", &top, top_descs);
             input["required"] = json!(["edits"]);

@@ -115,6 +115,12 @@ impl Server {
             if name == "apply" && !allow_verify { props.remove("verify"); }
             flatten_combinators(&mut input);
             surface::curate(name, surface, allow_verify, &mut input);
+            if name == "apply" {
+                // Over MCP a failed check puts the files back unless the call says `keep`.
+                if let Some(p) = input["properties"]["on_verify_fail"].as_object_mut() {
+                    p.insert("default".into(), json!("revert"));
+                }
+            }
             let description = surface::tool_description(name, surface).unwrap_or(description);
             if input["required"] == json!(["root"]) { input.as_object_mut().unwrap().remove("required"); }
             Ok(json!({"name": name, "description": description, "inputSchema": input,
@@ -203,8 +209,12 @@ impl Server {
                     .as_object_mut()
                     .context("arguments must be an object")?;
                 let requested = take_root(map)?;
-                if name == "apply" && !self.allow_verify && map.contains_key("verify") {
-                    bail!("MCP shell verification is disabled; enable it only in a trusted workspace with --allow-verify");
+                if name == "apply" && map.contains_key("verify") {
+                    if !self.allow_verify {
+                        bail!("MCP shell verification is turned off (--no-verify); run the check with the host's own shell instead");
+                    }
+                    map.entry("on_verify_fail")
+                        .or_insert_with(|| json!("revert"));
                 }
                 map.insert(
                     "root".into(),
