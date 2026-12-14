@@ -1214,7 +1214,7 @@ fn verify_output_far_beyond_the_cap_still_counts_the_omitted_lines() {
     let (code, v) = apply(serde_json::json!({
         "root": root(&d),
         "edits": [{"file": "a.txt", "ops": [{"old": "one", "new": "two"}]}],
-        "verify": ["seq 1 1500000"]
+        "verify": ["awk 'BEGIN { for (i = 1; i <= 1500000; i++) print i }'"]
     }));
     assert_eq!(code, 0, "{v}");
     let tail = v["verify"][0]["tail"].as_str().unwrap();
