@@ -3257,6 +3257,7 @@ fn init_wires_antigravity_omp_and_zed_with_their_own_entries() {
         json(home.path(), ".config/zed/settings.json")["context_servers"]["batchx"].is_object()
     );
 
+    let (wa, wb) = (h.clone() + "-a", h.clone() + "-b");
     // --allow-root narrows the entry, and a stale one is replaced only with --force
     let (code, out, err) = init_in(
         proj.path(),
@@ -3265,9 +3266,9 @@ fn init_wires_antigravity_omp_and_zed_with_their_own_entries() {
             "--global",
             "--antigravity",
             "--allow-root",
-            "/work/a",
+            wa.as_str(),
             "--allow-root",
-            "/work/b",
+            wb.as_str(),
         ],
     );
     assert_eq!(code, 0, "{err}");
@@ -3280,15 +3281,21 @@ fn init_wires_antigravity_omp_and_zed_with_their_own_entries() {
             "--antigravity",
             "--force",
             "--allow-root",
-            "/work/a",
+            wa.as_str(),
             "--allow-root",
-            "/work/b",
+            wb.as_str(),
         ],
     );
     assert_eq!(code, 0, "{err}");
     assert_eq!(
         json(home.path(), ".gemini/config/mcp_config.json")["mcpServers"]["batchx"]["args"],
-        serde_json::json!(["mcp", "--allow-root", "/work/a", "--allow-root", "/work/b"])
+        serde_json::json!([
+            "mcp",
+            "--allow-root",
+            wa.as_str(),
+            "--allow-root",
+            wb.as_str()
+        ])
     );
     let (code, _, err) = init_in(
         proj.path(),
