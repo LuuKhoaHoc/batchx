@@ -1,0 +1,72 @@
+{
+ "row": {
+  "task": "drift-02",
+  "kind": "drift",
+  "arm": "patchloom-mcp-lean",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 15.1,
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 1,
+  "stale": 0,
+  "in": 13601,
+  "out": 405,
+  "cached": 0,
+  "first_in": 3025,
+  "ended": "done",
+  "tools_used": [
+   "search_files",
+   "search_files",
+   "replace_text"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `packageEntryFailure` change the line `const err: any = new Error(` to `const err: any = new ErrorNext(`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "search_files",
+     "args": "{\"pattern\":\"const err: any = new Error\\\\(\",\"paths\":[\".\"],\"path\":null,\"literal\":false,\"case_insensitive\":false,\"context\":3,\"before_context\":null,\"after_context\":null,\"files_with_matches\":false,\"files_without_match\":false,\"count\":false,\"multiline\":false,\"invert_match\":false,\"assert_count\":1,\"globs\":[],\"exclude_patterns\":[],\"custom_ignore_filenames\":[],\"max_results\":10}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":false,\"status\":\"changes_detected\",\"assert_count\":{\"expected\":1,\"actual\":8,\"matched\":false},\"error_kind\":\"changes_detected\"}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "search_files",
+     "args": "{\"pattern\":\"packageEntryFailure\",\"paths\":[\".\"],\"path\":null,\"literal\":true,\"case_insensitive\":false,\"context\":3,\"before_context\":null,\"after_context\":null,\"files_with_matches\":false,\"files_without_match\":false,\"count\":false,\"multiline\":false,\"invert_match\":false,\"assert_count\":null,\"globs\":[],\"exclude_patterns\":[],\"custom_ignore_filenames\":[],\"max_results\":10}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"matches\":[{\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"line\":971,\"column\":5,\"text\":\"    packageEntryFailure(id, e.message)\",\"context_before\":[\"      }\",\"    }\",\"  } catch (e) {\"],\"context_after\":[\"  }\",\"  packageEntryFailure(id)\",\"}\"]},{\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"line\":973,\"column\":3,\"text\":\"  packageEntryFailure(id)\",\"context_before\":[\"  } catch (e) {\",\"    packageEntryFailure(id, e.message)\",\"  }\"],\"context_after\":[\"}\",\"\",\"function packageEntryFailure(id: string, details?: string) {\"]},{\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"line\":976,\"column\":10,\"text\":\"function packageEntryFailure(id: string, details?: string) {\",\"context_before\":"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "replace_text",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"old\":\"const err: any = new Error(\",\"new\":\"const err: any = new ErrorNext(\",\"insert_before\":null,\"insert_after\":null,\"regex\":false,\"nth\":1,\"case_insensitive\":false,\"multiline\":false,\"if_exists\":false,\"whole_line\":false,\"range\":null,\"word_boundary\":false,\"before_context\":\"function packageEntryFailure(id: string, details?: string) {\",\"after_context\":\"`Failed to resolve entry for package\",\"unique\":true,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true,\"agent_preset\":false,\"expected_sha256\":null}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797229716824483216_633147_0\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "DONE \u2014 Changed the `packageEntryFailure` constructor call to `new ErrorNext`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

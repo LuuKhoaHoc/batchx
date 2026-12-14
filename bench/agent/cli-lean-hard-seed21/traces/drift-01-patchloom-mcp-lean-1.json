@@ -1,0 +1,72 @@
+{
+ "row": {
+  "task": "drift-01",
+  "kind": "drift",
+  "arm": "patchloom-mcp-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 15.6,
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 1,
+  "stale": 0,
+  "in": 13343,
+  "out": 404,
+  "cached": 0,
+  "first_in": 3030,
+  "ended": "done",
+  "tools_used": [
+   "search_files",
+   "search_files",
+   "replace_text"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getCommonBase` change the line `const dirS = bases[0].split('/')` to `const dirSNext = bases[0].split('/')`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "search_files",
+     "args": "{\"pattern\":\"const dirS = bases\\\\[0\\\\]\\\\.split\\\\('/')\",\"paths\":[],\"path\":null,\"literal\":true,\"case_insensitive\":false,\"context\":0,\"before_context\":null,\"after_context\":null,\"files_with_matches\":false,\"files_without_match\":false,\"count\":false,\"multiline\":false,\"invert_match\":false,\"assert_count\":1,\"globs\":[],\"exclude_patterns\":[],\"custom_ignore_filenames\":[],\"max_results\":0}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":false,\"status\":\"changes_detected\",\"assert_count\":{\"expected\":1,\"actual\":0,\"matched\":false},\"error_kind\":\"changes_detected\"}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "search_files",
+     "args": "{\"pattern\":\"dirS = bases\",\"paths\":[],\"path\":null,\"literal\":true,\"case_insensitive\":false,\"context\":2,\"before_context\":null,\"after_context\":null,\"files_with_matches\":false,\"files_without_match\":false,\"count\":false,\"multiline\":false,\"invert_match\":false,\"assert_count\":null,\"globs\":[],\"exclude_patterns\":[],\"custom_ignore_filenames\":[],\"max_results\":0}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"matches\":[{\"path\":\"packages/vite/src/node/plugins/importMetaGlob.ts\",\"line\":626,\"column\":9,\"text\":\"  const dirS = bases[0].split('/')\",\"context_before\":[\"\",\"  let commonAncestor = ''\"],\"context_after\":[\"  for (let i = 0; i < dirS.length; i++) {\",\"    const candidate = dirS.slice(0, i + 1).join('/')\"]}],\"match_count\":1,\"file_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "replace_text",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/importMetaGlob.ts\",\"old\":\"  const dirS = bases[0].split('/')\",\"new\":\"  const dirSNext = bases[0].split('/')\",\"insert_before\":null,\"insert_after\":null,\"regex\":false,\"nth\":null,\"case_insensitive\":false,\"multiline\":false,\"if_exists\":false,\"whole_line\":false,\"range\":null,\"word_boundary\":false,\"before_context\":null,\"after_context\":null,\"unique\":true,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true,\"agent_preset\":false,\"expected_sha256\":null}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/plugins/importMetaGlob.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797229713467999303_632753_0\",\"match_mode\":\"exact\",\"match_count\":1}\n\nWarnings:\n  - unbalanced parentheses (delta: 3)"
+  },
+  {
+   "assistant": "DONE \u2014 Renamed `dirS` to `dirSNext` in `getCommonBase`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

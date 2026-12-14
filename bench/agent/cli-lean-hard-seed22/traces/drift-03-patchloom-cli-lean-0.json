@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-03",
+  "kind": "drift",
+  "arm": "patchloom-cli-lean",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 7.8,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4275,
+  "out": 155,
+  "cached": 0,
+  "first_in": 1328,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `watchPackageDataPlugin` change the line `const watchedDirs = new Set<string>()` to `const watchedDirsNext = new Set<string>()`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"rg -n -C 4 'const watchedDirs = new Set<string>\\\\(\\\\)' .\"}"
+    }
+   ]
+  },
+  {
+   "tool": "./packages/vite/src/node/packages.ts-252-\n./packages/vite/src/node/packages.ts-253-export function watchPackageDataPlugin(packageCache: PackageCache): Plugin {\n./packages/vite/src/node/packages.ts-254-  // a list of files to watch before the plugin is ready\n./packages/vite/src/node/packages.ts-255-  const watchQueue = new Set<string>()\n./packages/vite/src/node/packages.ts:256:  const watchedDirs = new Set<string>()\n./packages/vite/src/node/packages.ts-257-\n./packages/vite/src/node/packages.ts-258-  const watchFileStub = (id: string) => {\n./packages/vite/src/node/packages.ts-259-    watchQueue.add(id)\n./packages/vite/src/node/packages.ts-260-  }\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/packages.ts\\\",\\\"old\\\":\\\"const watchedDirs = new Set<string>()\\\",\\\"new\\\":\\\"const watchedDirsNext = new Set<string>()\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Renamed the set to `watchedDirsNext` in `watchPackageDataPlugin`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

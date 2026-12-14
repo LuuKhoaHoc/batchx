@@ -1,0 +1,72 @@
+{
+ "row": {
+  "task": "bulk-04",
+  "kind": "bulk",
+  "arm": "batchx",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 27.4,
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 9265,
+  "out": 987,
+  "cached": 0,
+  "first_in": 1579,
+  "ended": "done",
+  "tools_used": [
+   "probe",
+   "probe",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/resolve.ts`: change the line `} else if (typeof data[field] === 'string') {` to `} else if (typeof data[fieldNext] === 'string') {`\n- `packages/vite/src/node/config.ts`: change the line `): EnvironmentOptions {` to `): EnvironmentOptionsNext {`\n- `packages/vite/src/node/server/index.ts`: change the line `middlewares.stack = newServer.middlewares.stack` to `middlewaresNext.stack = newServer.middlewares.stack`\n- `packages/vite/src/node/ssr/ssrModuleLoader.ts`: change the line `return super.directRequest(url, mod, callstack)` to `return superNext.directRequest(url, mod, callstack)`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `channel: environment.hot as NormalizedServerHotChannel,` to `channel: environment.hot as NormalizedServerHotChannelNext,`\n- `packages/vite/src/node/plugins/assetImportMetaUrl.ts`: change the line `name: 'vite:asset-import-meta-url',` to `nameNext: 'vite:asset-import-meta-url',`\n- `packages/vite/src/node/cli.ts`: change the line `server.bindCLIShortcuts({ print: true, customShortcuts })` to `server.bindCLIShortcuts({ print: true, customShortcutsNext })`\n- `packages/vite/src/node/server/openBrowser.ts`: change the line `return new Promise((resolve, reject) => {` to `return new PromiseNext((resolve, reject) => {`\n- `packages/vite/src/node/plugins/esbuild.ts`: change the line `type: 'full-reload',` to `type: 'fullNext-reload',`\n- `packages/vite/src/node/baseEnvironment.ts`: change the line `getTopLevelConfig(): ResolvedConfig {` to `getTopLevelConfigNext(): ResolvedConfig {`\n- `packages/vite/src/node/server/middlewares/error.ts`: change the line `plugin: (err as RollupError).plugin,` to `plugin: (err as RollupError).pluginNext,`\n- `packages/vite/src/node/plugins/optimizedDeps.ts`: change the line `const debug = createDebugger('vite:optimize-deps')` to `const debug = createDebugger('vite:optimizeNext-deps')`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"} else if (typeof data\\\\[field\\\\] === 'string') {\",\"path\":\"packages/vite/src/node/plugins/resolve.ts\"},{\"pattern\":\"): EnvironmentOptions {\",\"path\":\"packages/vite/src/node/config.ts\"},{\"pattern\":\"middlewares.stack = newServer.middlewares.stack\",\"path\":\"packages/vite/src/node/server/index.ts\"},{\"pattern\":\"return super.directRequest(url, mod, callstack)\",\"path\":\"packages/vite/src/node/ssr/ssrModuleLoader.ts\"},{\"pattern\":\"channel: environment.hot as NormalizedServerHotChannel,\",\"path\":\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\"},{\"pattern\":\"name: 'vite:asset-import-meta-url',\",\"path\":\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\"},{\"pattern\":\"server.bindCLIShortcuts({ print: true, customShortcuts })\",\"path\":\"packages/vite/src/node/cli.ts\"},{\"pattern\":\"return new Promise((resolve, reject) => {\",\"path\":\"packages/vite/src/node/server/openBrowser.ts\"},{\"pattern\":\"type: 'full-reload',\",\"path\":\"packages/vite/src/node/plugins/esbuild.ts\"},{\"pattern\":\"getTopLevelConfig(): ResolvedConfig {\",\"path\":\"packages/vite/src/node/baseEnvironment.ts\"},{\"pattern\":\"plugin: (err as RollupError).plugin,\",\"path\":\"packages/vite/src/node/server/middlewares/error.ts\"},{\"pattern\":\"const debug = createDebugger('vite:optimize-deps')\",\"path\":\"packages/vite/src/node/plugins/optimizedDeps.ts\"}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"} else if (typeof data\\\\[field\\\\] === 'string') {\" in packages/vite/src/node/plugins/resolve.ts -> 0 matches in 0 files\n== search \"): EnvironmentOptions {\" in packages/vite/src/node/config.ts -> 1 matches in 1 files\npackages/vite/src/node/config.ts:794:): EnvironmentOptions {\n== search \"middlewares.stack = newServer.middlewares.stack\" in packages/vite/src/node/server/index.ts -> 1 matches in 1 files\npackages/vite/src/node/server/index.ts:1167:    middlewares.stack = newServer.middlewares.stack\n== search \"return super.directRequest(url, mod, callstack)\" in packages/vite/src/node/ssr/ssrModuleLoader.ts -> 1 matches in 1 files\npackages/vite/src/node/ssr/ssrModuleLoader.ts:85:      re"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"typeof data[field]\",\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"literal\":true},{\"pattern\":\"typeof data\",\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"literal\":true}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"typeof data[field]\" in packages/vite/src/node/plugins/resolve.ts -> 1 matches in 1 files\npackages/vite/src/node/plugins/resolve.ts:922:        } else if (typeof data[field] === 'string') {\n== search \"typeof data\" in packages/vite/src/node/plugins/resolve.ts -> 3 matches in 1 files\npackages/vite/src/node/plugins/resolve.ts:922:        } else if (typeof data[field] === 'string') {\npackages/vite/src/node/plugins/resolve.ts:1133:    typeof data.browser === 'string'\npackages/vite/src/node/plugins/resolve.ts:1141:      typeof data.module === 'string' &&\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/resolve.ts\",\"ops\":[{\"old\":\"} else if (typeof data[field] === 'string') {\",\"new\":\"} else if (typeof data[fieldNext] === 'string') {\"}]},{\"file\":\"packages/vite/src/node/config.ts\",\"ops\":[{\"old\":\"): EnvironmentOptions {\",\"new\":\"): EnvironmentOptionsNext {\"}]},{\"file\":\"packages/vite/src/node/server/index.ts\",\"ops\":[{\"old\":\"middlewares.stack = newServer.middlewares.stack\",\"new\":\"middlewaresNext.stack = newServer.middlewares.stack\"}]},{\"file\":\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"ops\":[{\"old\":\"return super.directRequest(url, mod, callstack)\",\"new\":\"return superNext.directRequest(url, mod, callstack)\"}]},{\"file\":\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\",\"ops\":[{\"old\":\"channel: environment.hot as NormalizedServerHotChannel,\",\"new\":\"channel: environment.hot as NormalizedServerHotChannelNext,\"}]},{\"file\":\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\",\"ops\":[{\"old\":\"name: 'vite:asset-import-meta-url',\",\"new\":\"nameNext: 'vite:asset-import-meta-url',\"}]},{\"file\":\"packages/vite/src/node/cli.ts\",\"ops\":[{\"old\":\"server.bindCLIShortcuts({ print: true, customShortcuts })\",\"new\":\"server.bindCLIShortcuts({ print: true, customShortcutsNext })\"}]},{\"file\":\"packages/vite/src/node/server/openBrowser.ts\",\"ops\":[{\"old\":\"return new Promise((resolve, reject) => {\",\"new\":\"return new PromiseNext((resolve, reject) => {\"}]},{\"file\":\"packages/vite/src/node/plugins/esbuild.ts\",\"ops\":[{\"old\":\"type: 'full-reload',\",\"new\":\"type: 'fullNext-reload',\"}]},{\"file\":\"packages/vite/src/node/baseEnvironment.ts\",\"ops\":[{\"old\":\"getTopLevelConfig(): ResolvedConfig {\",\"new\":\"getTopLevelConfigNext(): ResolvedConfig {\"}]},{\"file\":\"packages/vite/src/node/server/middlewares/error.ts\",\"ops\":[{\"old\":\"plugin: (err as RollupError).plugin,\",\"new\":\"plugin: (err as RollupError).pluginNext,\"}]},{\"file\":\"packages/vite/src/node/plugins/optimizedDeps.ts\",\"ops\":[{\"old\":\"const debug = createDebugger('vite:optimize-deps')\",\"new\":\"const debug = createDebugger('vite:optimizeNext-deps')\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":12,\"replacements\":12,\"verify\":[],\"after_omitted\":12}\n"
+  },
+  {
+   "assistant": "DONE \u2014 made all 12 requested edits.",
+   "calls": []
+  }
+ ]
+}

@@ -1,0 +1,72 @@
+{
+ "row": {
+  "task": "config-02",
+  "kind": "config",
+  "arm": "patchloom-cli",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 13.3,
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 12296,
+  "out": 284,
+  "cached": 0,
+  "first_in": 2885,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In `Cargo.toml` change the package version to 0.6.3 and add the dependency `regex = \"1\"` under `[dependencies]`. Keep the comments and the rest of the file as it is."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"cat Cargo.toml\"}"
+    }
+   ]
+  },
+  {
+   "tool": "# Build settings for the tool\n[package]\nname = \"tool\"\nversion = \"0.1.0\"   # bumped by the release script\nedition = \"2021\"\n\n[dependencies]\n# parsing\nserde = \"1\"\nanyhow = \"1\"\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"Cargo.toml\\\",\\\"old\\\":\\\"version = \\\\\\\"0.1.0\\\\\\\"   # bumped by the release script\\\",\\\"new\\\":\\\"version = \\\\\\\"0.6.3\\\\\\\"   # bumped by the release script\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"file.append\\\",\\\"path\\\":\\\"Cargo.toml\\\",\\\"content\\\":\\\"\\\"}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"Cargo.toml\\\",\\\"old\\\":\\\"anyhow = \\\\\\\"1\\\\\\\"\\\",\\\"insert_after\\\":\\\"regex = \\\\\\\"1\\\\\\\"\\\\n\\\",\\\"require_change\\\":true}]}\\nEOF\\ncat Cargo.toml\"}"
+    }
+   ]
+  },
+  {
+   "tool": "# Build settings for the tool\n[package]\nname = \"tool\"\nversion = \"0.6.3\"   # bumped by the release script\nedition = \"2021\"\n\n[dependencies]\n# parsing\nserde = \"1\"\nanyhow = \"1\"\nregex = \"1\"\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated `Cargo.toml` to version 0.6.3 and added `regex = \"1\"` under `[dependencies]`.",
+   "calls": []
+  }
+ ]
+}

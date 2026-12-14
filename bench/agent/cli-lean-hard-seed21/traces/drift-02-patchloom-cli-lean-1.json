@@ -1,0 +1,98 @@
+{
+ "row": {
+  "task": "drift-02",
+  "kind": "drift",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 18.8,
+  "turns": 6,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 10446,
+  "out": 304,
+  "cached": 0,
+  "first_in": 1326,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "grep",
+   "read_file",
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `packageEntryFailure` change the line `const err: any = new Error(` to `const err: any = new ErrorNext(`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"const err: any = new Error\\\\(\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/ssr/fetchModule.ts-60-    })\npackages/vite/src/node/ssr/fetchModule.ts-61-    if (!resolved) {\npackages/vite/src/node/ssr/fetchModule.ts:62:      const err: any = new Error(\npackages/vite/src/node/ssr/fetchModule.ts-63-        `Cannot find module '${url}' imported from '${importer}'`,\npackages/vite/src/node/ssr/fetchModule.ts-64-      )\n--\npackages/vite/src/node/utils.ts-626-  }\npackages/vite/src/node/utils.ts-627-  if (dirents.some((dirent) => dirent.isSymbolicLink())) {\npackages/vite/src/node/utils.ts:628:    const err: any = new Error(\npackages/vite/src/node/utils.ts-629-      'Symbolic links are not supported in recursiveReaddir',\npackages/vite/src/node/utils.ts-63"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"packageEntryFailure\",\"path\":\".\",\"glob\":\"*\",\"context\":4,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/plugins/resolve.ts-967-        return resolvedEntryPoint + postfix\npackages/vite/src/node/plugins/resolve.ts-968-      }\npackages/vite/src/node/plugins/resolve.ts-969-    }\npackages/vite/src/node/plugins/resolve.ts-970-  } catch (e) {\npackages/vite/src/node/plugins/resolve.ts:971:    packageEntryFailure(id, e.message)\npackages/vite/src/node/plugins/resolve.ts-972-  }\npackages/vite/src/node/plugins/resolve.ts:973:  packageEntryFailure(id)\npackages/vite/src/node/plugins/resolve.ts-974-}\npackages/vite/src/node/plugins/resolve.ts-975-\npackages/vite/src/node/plugins/resolve.ts:976:function packageEntryFailure(id: string, details?: string) {\npackages/vite/src/node/plugins/re"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "read_file",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"offset\":972,\"limit\":25}"
+    }
+   ]
+  },
+  {
+   "tool": "   972\t  }\n   973\t  packageEntryFailure(id)\n   974\t}\n   975\t\n   976\tfunction packageEntryFailure(id: string, details?: string) {\n   977\t  const err: any = new Error(\n   978\t    `Failed to resolve entry for package \"${id}\". ` +\n   979\t      `The package may have incorrect main/module/exports specified in its package.json` +\n   980\t      (details ? ': ' + details : '.'),\n   981\t  )\n   982\t  err.code = ERR_RESOLVE_PACKAGE_ENTRY_FAIL\n   983\t  throw err\n   984\t}\n   985\t\n   986\tfunction resolveExportsOrImports(\n   987\t  pkg: PackageData['data'],\n   988\t  key: string,\n   989\t  options: InternalResolveOptions,\n   990\t  type: 'imports' | 'exports',\n   991\t) {\n   992\t  const conditions = options.condi"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"sed -n '976,1000p' packages/vite/src/node/plugins/resolve.ts\"}"
+    }
+   ]
+  },
+  {
+   "tool": "function packageEntryFailure(id: string, details?: string) {\n  const err: any = new Error(\n    `Failed to resolve entry for package \"${id}\". ` +\n      `The package may have incorrect main/module/exports specified in its package.json` +\n      (details ? ': ' + details : '.'),\n  )\n  err.code = ERR_RESOLVE_PACKAGE_ENTRY_FAIL\n  throw err\n}\n\nfunction resolveExportsOrImports(\n  pkg: PackageData['data'],\n  key: string,\n  options: InternalResolveOptions,\n  type: 'imports' | 'exports',\n) {\n  const conditions = options.conditions.map((condition) => {\n    if (condition === DEV_PROD_CONDITION) {\n      return options.isProduction ? 'production' : 'development'\n    }\n    return condition\n  })\n\n  if (optio"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/resolve.ts\\\",\\\"old\\\":\\\"  const err: any = new Error(\\\\n    `Failed to resolve entry for package\\\",\\\"new\\\":\\\"  const err: any = new ErrorNext(\\\\n    `Failed to resolve entry for package\\\",\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Changed `packageEntryFailure` to use `new ErrorNext(`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

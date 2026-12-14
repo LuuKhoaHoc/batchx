@@ -1,0 +1,46 @@
+{
+ "row": {
+  "task": "bulk-06",
+  "kind": "bulk",
+  "arm": "edit",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 14.4,
+  "turns": 2,
+  "tool_calls": 1,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 3443,
+  "out": 565,
+  "cached": 0,
+  "first_in": 1427,
+  "ended": "done",
+  "tools_used": [
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/utils.ts`: change the line `export function numberToPos(source: string, offset: number | Pos): Pos {` to `export function numberToPos(source: string, offsetNext: number | Pos): Pos {`\n- `packages/vite/src/node/external.ts`: change the line `isProduction: false,` to `isProductionNext: false,`\n- `packages/vite/src/node/server/moduleGraph.ts`: change the line `return this.urlToModuleMap.get(url)` to `return this.urlToModuleMapNext.get(url)`\n- `packages/vite/src/node/idResolver.ts`: change the line `return compatResolve(id, importer, aliasOnly, environment.name === 'ssr')` to `return compatResolve(id, importer, aliasOnly, environment.nameNext === 'ssr')`\n- `packages/vite/src/node/plugins/json.ts`: change the line `return valueAsString` to `return valueAsStringNext`\n- `packages/vite/src/node/plugins/importMetaGlob.ts`: change the line `const resolvePaths = (file: string) => {` to `const resolvePathsNext = (file: string) => {`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `if (typeof options.sourcemapInterceptor === 'object') {` to `if (typeof optionsNext.sourcemapInterceptor === 'object') {`\n- `packages/vite/src/node/shortcuts.ts`: change the line `colors.bold('h + enter') +` to `colorsNext.bold('h + enter') +`\n- `packages/vite/src/node/baseEnvironment.ts`: change the line `options as ResolvedConfig & ResolvedEnvironmentOptions,` to `optionsNext as ResolvedConfig & ResolvedEnvironmentOptions,`\n- `packages/vite/src/node/plugins/reporter.ts`: change the line `if (!hasTransformed) {` to `if (!hasTransformedNext) {`\n- `packages/vite/src/node/build.ts`: change the line `const builder: ViteBuilder = {` to `const builder: ViteBuilderNext = {`\n- `packages/vite/src/node/packages.ts`: change the line `function getFnpdCache(` to `function getFnpdCacheNext(`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/utils.ts\",\"ops\":[{\"old\":\"export function numberToPos(source: string, offset: number | Pos): Pos {\",\"new\":\"export function numberToPos(source: string, offsetNext: number | Pos): Pos {\"}]},{\"file\":\"packages/vite/src/node/external.ts\",\"ops\":[{\"old\":\"isProduction: false,\",\"new\":\"isProductionNext: false,\"}]},{\"file\":\"packages/vite/src/node/server/moduleGraph.ts\",\"ops\":[{\"old\":\"return this.urlToModuleMap.get(url)\",\"new\":\"return this.urlToModuleMapNext.get(url)\"}]},{\"file\":\"packages/vite/src/node/idResolver.ts\",\"ops\":[{\"old\":\"return compatResolve(id, importer, aliasOnly, environment.name === 'ssr')\",\"new\":\"return compatResolve(id, importer, aliasOnly, environment.nameNext === 'ssr')\"}]},{\"file\":\"packages/vite/src/node/plugins/json.ts\",\"ops\":[{\"old\":\"return valueAsString\",\"new\":\"return valueAsStringNext\"}]},{\"file\":\"packages/vite/src/node/plugins/importMetaGlob.ts\",\"ops\":[{\"old\":\"const resolvePaths = (file: string) => {\",\"new\":\"const resolvePathsNext = (file: string) => {\"}]},{\"file\":\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\",\"ops\":[{\"old\":\"if (typeof options.sourcemapInterceptor === 'object') {\",\"new\":\"if (typeof optionsNext.sourcemapInterceptor === 'object') {\"}]},{\"file\":\"packages/vite/src/node/shortcuts.ts\",\"ops\":[{\"old\":\"colors.bold('h + enter') +\",\"new\":\"colorsNext.bold('h + enter') +\"}]},{\"file\":\"packages/vite/src/node/baseEnvironment.ts\",\"ops\":[{\"old\":\"options as ResolvedConfig & ResolvedEnvironmentOptions,\",\"new\":\"optionsNext as ResolvedConfig & ResolvedEnvironmentOptions,\"}]},{\"file\":\"packages/vite/src/node/plugins/reporter.ts\",\"ops\":[{\"old\":\"if (!hasTransformed) {\",\"new\":\"if (!hasTransformedNext) {\"}]},{\"file\":\"packages/vite/src/node/build.ts\",\"ops\":[{\"old\":\"const builder: ViteBuilder = {\",\"new\":\"const builder: ViteBuilderNext = {\"}]},{\"file\":\"packages/vite/src/node/packages.ts\",\"ops\":[{\"old\":\"function getFnpdCache(\",\"new\":\"function getFnpdCacheNext(\"}]}],\"verify\":[\"git diff --check\"],\"on_verify_fail\":\"revert\"}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":12,\"replacements\":12,\"verify\":[{\"exit\":0}],\"after_omitted\":12}\n"
+  },
+  {
+   "assistant": "DONE \u2014 made the 12 requested line edits and verified the diff with `git diff --check`.",
+   "calls": []
+  }
+ ]
+}

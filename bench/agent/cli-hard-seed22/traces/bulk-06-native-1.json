@@ -1,0 +1,189 @@
+{
+ "row": {
+  "task": "bulk-06",
+  "kind": "bulk",
+  "arm": "native",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 44.0,
+  "turns": 13,
+  "tool_calls": 12,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 19004,
+  "out": 747,
+  "cached": 0,
+  "first_in": 908,
+  "ended": "done",
+  "tools_used": [
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/worker.ts`: change the line `const { fileNameHash } = workerMap` to `const { fileNameHashNext } = workerMap`\n- `packages/vite/src/node/plugins/clientInjections.ts`: change the line `const overlay = hmrConfig?.overlay !== false` to `const overlay = hmrConfigNext?.overlay !== false`\n- `packages/vite/src/node/plugins/preAlias.ts`: change the line `const resolvedId = cleanUrl(resolved.id)` to `const resolvedIdNext = cleanUrl(resolved.id)`\n- `packages/vite/src/node/logger.ts`: change the line `error(msg: string, options?: LogErrorOptions): void` to `error(msg: string, optionsNext?: LogErrorOptions): void`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `let handler: ((data: HotPayload) => void) | undefined` to `let handler: ((data: HotPayloadNext) => void) | undefined`\n- `packages/vite/src/node/plugins/css.ts`: change the line `path.join(dir, '*'),` to `path.joinNext(dir, '*'),`\n- `packages/vite/src/node/optimizer/esbuildDepPlugin.ts`: change the line `const esmPackageCache: PackageCache = new Map()` to `const esmPackageCache: PackageCacheNext = new Map()`\n- `packages/vite/src/node/plugins/modulePreloadPolyfill.ts`: change the line `declare const MutationObserver: any` to `declareNext const MutationObserver: any`\n- `packages/vite/src/node/baseEnvironment.ts`: change the line `_plugins: Plugin[] | undefined` to `_plugins: PluginNext[] | undefined`\n- `packages/vite/src/node/plugins/importAnalysis.ts`: change the line `importSpec: ImportSpecifier,` to `importSpec: ImportSpecifierNext,`\n- `packages/vite/src/node/server/middlewares/error.ts`: change the line `<title>Error</title>` to `<title>ErrorNext</title>`\n- `packages/vite/src/node/server/index.ts`: change the line `.on('error', () => {` to `.on('errorNext', () => {`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/worker.ts\",\"old_string\":\"const { fileNameHash } = workerMap\",\"new_string\":\"const { fileNameHashNext } = workerMap\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/worker.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/clientInjections.ts\",\"old_string\":\"const overlay = hmrConfig?.overlay !== false\",\"new_string\":\"const overlay = hmrConfigNext?.overlay !== false\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/clientInjections.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/preAlias.ts\",\"old_string\":\"const resolvedId = cleanUrl(resolved.id)\",\"new_string\":\"const resolvedIdNext = cleanUrl(resolved.id)\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/preAlias.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/logger.ts\",\"old_string\":\"error(msg: string, options?: LogErrorOptions): void\",\"new_string\":\"error(msg: string, optionsNext?: LogErrorOptions): void\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/logger.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\",\"old_string\":\"let handler: ((data: HotPayload) => void) | undefined\",\"new_string\":\"let handler: ((data: HotPayloadNext) => void) | undefined\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/ssr/runtime/serverModuleRunner.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/css.ts\",\"old_string\":\"path.join(dir, '*'),\",\"new_string\":\"path.joinNext(dir, '*'),\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/css.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\",\"old_string\":\"const esmPackageCache: PackageCache = new Map()\",\"new_string\":\"const esmPackageCache: PackageCacheNext = new Map()\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/optimizer/esbuildDepPlugin.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/modulePreloadPolyfill.ts\",\"old_string\":\"declare const MutationObserver: any\",\"new_string\":\"declareNext const MutationObserver: any\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/modulePreloadPolyfill.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/baseEnvironment.ts\",\"old_string\":\"_plugins: Plugin[] | undefined\",\"new_string\":\"_plugins: PluginNext[] | undefined\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/baseEnvironment.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/importAnalysis.ts\",\"old_string\":\"importSpec: ImportSpecifier,\",\"new_string\":\"importSpec: ImportSpecifierNext,\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/importAnalysis.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/middlewares/error.ts\",\"old_string\":\"<title>Error</title>\",\"new_string\":\"<title>ErrorNext</title>\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/middlewares/error.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/index.ts\",\"old_string\":\".on('error', () => {\",\"new_string\":\".on('errorNext', () => {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/index.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 made all 12 requested line edits.",
+   "calls": []
+  }
+ ]
+}

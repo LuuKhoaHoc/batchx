@@ -1,0 +1,111 @@
+{
+ "row": {
+  "task": "drift-06",
+  "kind": "drift",
+  "arm": "batchx",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 23.0,
+  "turns": 7,
+  "tool_calls": 6,
+  "tool_errors": 1,
+  "stale": 1,
+  "in": 11140,
+  "out": 328,
+  "cached": 0,
+  "first_in": 1101,
+  "ended": "done",
+  "tools_used": [
+   "probe",
+   "probe",
+   "probe",
+   "apply",
+   "probe",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `throttle` change the line `timerHandle = setTimeout(() => {` to `timerHandleNext = setTimeout(() => {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"timerHandle = setTimeout\\\\(\\\\(\\\\) => \\\\{\",\"context\":2}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"timerHandle = setTimeout\\\\(\\\\(\\\\) => \\\\{\" in . -> 0 matches in 0 files\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"function throttle\",\"context\":5}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"function throttle\" in . -> 1 matches in 1 files\npackages/vite/src/node/plugins/reporter.ts-347-function clearLine() {\npackages/vite/src/node/plugins/reporter.ts-348-  process.stdout.clearLine(0)\npackages/vite/src/node/plugins/reporter.ts-349-  process.stdout.cursorTo(0)\npackages/vite/src/node/plugins/reporter.ts-350-}\npackages/vite/src/node/plugins/reporter.ts-351-\npackages/vite/src/node/plugins/reporter.ts:352:function throttle(fn: Function) {\npackages/vite/src/node/plugins/reporter.ts-353-  let timerHandle: NodeJS.Timeout | null = null\npackages/vite/src/node/plugins/reporter.ts-354-  return (...args: any[]) => {\npackages/vite/src/node/plugins/reporter.ts-355-    if (timerHandle)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/plugins/reporter.ts\",\"start\":352,\"end\":363}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/plugins/reporter.ts:352-361 (of 361) if_match=8f70b71029cc190b\n352:function throttle(fn: Function) {\n353:  let timerHandle: NodeJS.Timeout | null = null\n354:  return (...args: any[]) => {\n355:    if (timerHandle) return\n356:    fn(...args)\n357:    timerHandle = setTimeout(() => {\n358:      timerHandle = null\n359:    }, 100)\n360:  }\n361:}\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/reporter.ts\",\"if_match\":\"8f70b71029cc190b\",\"ops\":[{\"old\":\"    timerHandle = setTimeout(() => {\",\"new\":\"    timerHandleNext = setTimeout(() => {\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"aborted\",\"files_written\":0,\"errors\":[{\"file\":\"packages/vite/src/node/plugins/reporter.ts\",\"kind\":\"stale_file\",\"hint\":\"file no longer matches the probe snapshot; re-probe and rerun\"}]}\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/plugins/reporter.ts\",\"start\":352,\"end\":361}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/plugins/reporter.ts:352-361 (of 362) if_match=881e978b94f6d247\n352:function throttle(fn: Function) {\n353:  let timerHandle: NodeJS.Timeout | null = null\n354:  return (...args: any[]) => {\n355:    if (timerHandle) return\n356:    fn(...args)\n357:    timerHandle = setTimeout(() => {\n358:      timerHandle = null\n359:    }, 100)\n360:  }\n361:}\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/reporter.ts\",\"if_match\":\"881e978b94f6d247\",\"ops\":[{\"old\":\"    timerHandle = setTimeout(() => {\",\"new\":\"    timerHandleNext = setTimeout(() => {\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/plugins/reporter.ts\":\"cd8cac97b9b729ce\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Changed the `throttle` function\u2019s `setTimeout` assignment to `timerHandleNext`.",
+   "calls": []
+  }
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-05",
+  "kind": "drift",
+  "arm": "edit",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 8.7,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 3332,
+  "out": 121,
+  "cached": 0,
+  "first_in": 978,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `watchPackageDataPlugin` change the line `name: 'vite:watch-package-data',` to `name: 'vite:watch-package-dataNext',`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"name: 'vite:watch-package-data',\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/packages.ts-271-\npackages/vite/src/node/packages.ts-272-  return {\npackages/vite/src/node/packages.ts:273:    name: 'vite:watch-package-data',\npackages/vite/src/node/packages.ts-274-    buildStart() {\npackages/vite/src/node/packages.ts-275-      watchFile = this.addWatchFile.bind(this)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/packages.ts\",\"ops\":[{\"old\":\"    name: 'vite:watch-package-data',\",\"new\":\"    name: 'vite:watch-package-dataNext',\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/packages.ts\":\"e58d731457ab7e2e\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Renamed the plugin to `vite:watch-package-dataNext`.",
+   "calls": []
+  }
+ ]
+}

@@ -1,0 +1,72 @@
+{
+ "row": {
+  "task": "bulk-04",
+  "kind": "bulk",
+  "arm": "patchloom-mcp",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 29.1,
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 2,
+  "stale": 0,
+  "in": 23045,
+  "out": 1055,
+  "cached": 0,
+  "first_in": 5134,
+  "ended": "done",
+  "tools_used": [
+   "batch_replace",
+   "batch_replace",
+   "execute_plan"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/resolve.ts`: change the line `} else if (typeof data[field] === 'string') {` to `} else if (typeof data[fieldNext] === 'string') {`\n- `packages/vite/src/node/config.ts`: change the line `): EnvironmentOptions {` to `): EnvironmentOptionsNext {`\n- `packages/vite/src/node/server/index.ts`: change the line `middlewares.stack = newServer.middlewares.stack` to `middlewaresNext.stack = newServer.middlewares.stack`\n- `packages/vite/src/node/ssr/ssrModuleLoader.ts`: change the line `return super.directRequest(url, mod, callstack)` to `return superNext.directRequest(url, mod, callstack)`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `channel: environment.hot as NormalizedServerHotChannel,` to `channel: environment.hot as NormalizedServerHotChannelNext,`\n- `packages/vite/src/node/plugins/assetImportMetaUrl.ts`: change the line `name: 'vite:asset-import-meta-url',` to `nameNext: 'vite:asset-import-meta-url',`\n- `packages/vite/src/node/cli.ts`: change the line `server.bindCLIShortcuts({ print: true, customShortcuts })` to `server.bindCLIShortcuts({ print: true, customShortcutsNext })`\n- `packages/vite/src/node/server/openBrowser.ts`: change the line `return new Promise((resolve, reject) => {` to `return new PromiseNext((resolve, reject) => {`\n- `packages/vite/src/node/plugins/esbuild.ts`: change the line `type: 'full-reload',` to `type: 'fullNext-reload',`\n- `packages/vite/src/node/baseEnvironment.ts`: change the line `getTopLevelConfig(): ResolvedConfig {` to `getTopLevelConfigNext(): ResolvedConfig {`\n- `packages/vite/src/node/server/middlewares/error.ts`: change the line `plugin: (err as RollupError).plugin,` to `plugin: (err as RollupError).pluginNext,`\n- `packages/vite/src/node/plugins/optimizedDeps.ts`: change the line `const debug = createDebugger('vite:optimize-deps')` to `const debug = createDebugger('vite:optimizeNext-deps')`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/plugins/resolve.ts\",\"packages/vite/src/node/config.ts\",\"packages/vite/src/node/server/index.ts\",\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\",\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\",\"packages/vite/src/node/cli.ts\",\"packages/vite/src/node/server/openBrowser.ts\",\"packages/vite/src/node/plugins/esbuild.ts\",\"packages/vite/src/node/baseEnvironment.ts\",\"packages/vite/src/node/server/middlewares/error.ts\",\"packages/vite/src/node/plugins/optimizedDeps.ts\"],\"file\":null,\"old\":\"\",\"new\":\"\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":false,\"status\":\"error\",\"applied\":false,\"files_changed\":0,\"files_created\":0,\"files_deleted\":0,\"changes\":[],\"error_kind\":\"invalid_input\",\"error\":\"invalid_input: replace: replace pattern must not be empty\"}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/plugins/resolve.ts\",\"packages/vite/src/node/config.ts\",\"packages/vite/src/node/server/index.ts\",\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\",\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\",\"packages/vite/src/node/cli.ts\",\"packages/vite/src/node/server/openBrowser.ts\",\"packages/vite/src/node/plugins/esbuild.ts\",\"packages/vite/src/node/baseEnvironment.ts\",\"packages/vite/src/node/server/middlewares/error.ts\",\"packages/vite/src/node/plugins/optimizedDeps.ts\"],\"file\":null,\"old\":\"} else if (typeof data[field] === 'string') {\",\"new\":\"} else if (typeof data[fieldNext] === 'string') {\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":false,\"status\":\"error\",\"applied\":false,\"files_changed\":0,\"files_created\":0,\"files_deleted\":0,\"changes\":[],\"error_kind\":\"no_matches\",\"error\":\"no_matches: operation 2 (replace) failed: no matches for '} else if (typeof data[field] === 'string') {' in packages/vite/src/node/config.ts (did you mean: } else if (typeof p.apply === 'function') {?)\"}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "execute_plan",
+     "args": "{\"plan\":{\"version\":1,\"operations\":[{\"op\":\"replace\",\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"old\":\"} else if (typeof data[field] === 'string') {\",\"new\":\"} else if (typeof data[fieldNext] === 'string') {\"},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/config.ts\",\"old\":\"): EnvironmentOptions {\",\"new\":\"): EnvironmentOptionsNext {\"},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/server/index.ts\",\"old\":\"middlewares.stack = newServer.middlewares.stack\",\"new\":\"middlewaresNext.stack = newServer.middlewares.stack\"},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"old\":\"return super.directRequest(url, mod, callstack)\",\"new\":\"return superNext.directRequest(url, mod, callstack)\"},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\",\"old\":\"channel: environment.hot as NormalizedServerHotChannel,\",\"new\":\"channel: environment.hot as NormalizedServerHotChannelNext,\"},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\",\"old\":\"name: 'vite:asset-import-meta-url',\",\"new\":\"nameNext: 'vite:asset-import-meta-url',\"},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/cli.ts\",\"old\":\"server.bindCLIShortcuts({ print: true, customShortcuts })\",\"new\":\"server.bindCLIShortcuts({ print: true, customShortcutsNext })\"},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/server/openBrowser.ts\",\"old\":\"return new Promise((resolve, reject) => {\",\"new\":\"return new PromiseNext((resolve, reject) => {\"},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/plugins/esbuild.ts\",\"old\":\"type: 'full-reload',\",\"new\":\"type: 'fullNext-reload',\"},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/baseEnvironment.ts\",\"old\":\"getTopLevelConfig(): ResolvedConfig {\",\"new\":\"getTopLevelConfigNext(): ResolvedConfig {\"},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/server/middlewares/error.ts\",\"old\":\"plugin: (err as RollupError).plugin,\",\"new\":\"plugin: (err as RollupError).pluginNext,\"},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/plugins/optimizedDeps.ts\",\"old\":\"const debug = createDebugger('vite:optimize-deps')\",\"new\":\"const debug = createDebugger('vite:optimizeNext-deps')\"}]}}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":12,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/baseEnvironment.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1},{\"path\":\"packages/vite/src/node/cli.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1},{\"path\":\"packages/vite/src/node/config.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1},{\"path\":\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1},{\"path\":\"packages/vite/src/node/plugins/esbuild.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1},{\"path\":\"packages/vite/src/node/plugins/optimized"
+  },
+  {
+   "assistant": "DONE \u2014 Applied all 12 requested line edits.",
+   "calls": []
+  }
+ ]
+}

@@ -683,6 +683,36 @@ python bench/agent_eval.py --repo ~/path/to/vite --batchx target/release/batchx 
 python bench/agent_eval.py --repo ~/path/to/vite --batchx target/release/batchx --out bench/agent/core-hard --seed 21 --suite hard --arms batchx,edit,native --traces
 ```
 
+## Agentic loop: CLI vs MCP, and patchloom
+
+Same model (`cx/gpt-6-luna`), repo (vite `814120f`), judge and hard suite as above, now with the edit tool reached three ways: `edit` is the agent's own read and grep plus `apply` over MCP; `batchx-cli` and `patchloom-cli` replace its edit tool with a shell and the tool's own CLI; `patchloom-mcp` is patchloom's `mcp-server` on its `core` surface. Seeds 21 and 22 on the full hard suite and seed 23 on drift only: 54 tasks, 108 trials per arm, batchx 0.5.3 (`f693025636b3`) and patchloom 0.37.12 (`7bd5b7deb8c1`). Rows are in `bench/agent/cli-hard-seed21`, `cli-hard-seed22`, `cli-drift-seed23` (default docs), `cli-lean-*` (shorter patchloom docs) and `cli-root-*` (batchx CLI doc with `root`). The model is not deterministic, so each of the three groups was run once; arms from different groups pair by task and sample, with that noise.
+
+| arm | solved | first-turn input | bulk: turns, tokens | verify: turns, tokens |
+| --- | ---: | ---: | ---: | ---: |
+| `native` | 108/108 | 485 | 13, 19,894 | 7, 7,988 |
+| `edit` (MCP) | 108/108 | 986 | 2, 3,974 | 2, 2,910 |
+| `batchx` (MCP, `probe` + `apply`) | 107/108 | 1,113 | 3, 7,468 | 4, 8,562 |
+| `batchx-cli-root` | 108/108 | 1,219 | 2, 4,638 | 3, 4,797 |
+| `patchloom-cli-lean` | 108/108 | 1,338 | 2, 4,846 | 2, 3,786 |
+| `patchloom-cli` | 106/108 | 2,888 | 2, 7,980 | 3, 10,410 |
+| `patchloom-mcp` | 103/108 | 4,668 | 4, 28,829 | 11, 68,474 |
+
+Medians per trial. Pairs below count only trials both arms solved; ratios are medians per pair, with a bootstrap 95% interval on the tokens ratio.
+
+- **CLI costs more than MCP, by about a fifth.** `batchx-cli-root` / `edit`: tokens x1.21 (1.20 to 1.22), turns x1.00, 108 pairs, `edit` cheaper in 100 of them. The extra is spread over both sides: 1.20x the output tokens (the JSON request sits in a heredoc) and 1.21x the input, with the same number of turns and tool calls. Against `native` the CLI still wins on turns (x0.75) but not on tokens (x1.59): small tasks are cheapest with `str_replace`; bulk edits are where `apply` pays (2 turns and 4.6k tokens against 13 and 19.9k).
+- **batchx and patchloom tie over the CLI once the docs are comparable.** `patchloom-cli-lean` / `batchx-cli-root`: tokens x1.06 (1.04 to 1.06), turns x1.00. Given patchloom's full `schema --tier weak` fragment (9.9 KB) it is x2.07, the whole gap being input tokens. The lean fragment is the `tx` invocation plus the `replace` section, 3.7 KB, against 1.9 KB for batchx.
+- **Over MCP patchloom is far more expensive.** `patchloom-mcp` / `batchx`: tokens x5.16 (4.03 to 5.20), turns x1.33, 102 pairs. Its `core` surface lists 12 tools in 24 KB, and 4 of 24 bulk trials hit the 14-turn cap. Cutting it to five tools (`patchloom-mcp-lean`, 14.8 KB, my cut, not a surface patchloom ships) was worse, x3.54 against `batchx` and 11 of 24 bulk trials at the cap, possibly because `operation_schema` was gone (12 of 24 bulk trials of the full surface called it); not tested.
+- **The batchx CLI doc needs `root`.** The first `batchx-cli` arm reused the MCP tool schema, where the server owns `root`: 49 of 108 trials failed once with ``missing field `root` `` and lost a turn (x1.40 tokens against the same task with `root` in the doc; x0.99 for the 58 that did not). The `-root` arm names it in the example and has 0 such errors. The CLI now defaults `root` to the current directory, so the first doc works too (48 trials, seed 21: 48 solved, 0 `root` errors).
+- **Wrong bytes with exit 0.** One `patchloom-cli` trial (full doc, `bulk-05`) used `whole_line: true` with `require_change: true`, got exit 0 and lost the line's indentation. Reproduced on a three-line file; not seen with the lean doc.
+- **Harness limit.** The drift write is injected before the model's first call of the tool under test. When a model skips the tool and edits with a script instead (a regex over its shell commands finds 2 `batchx-cli`, 3 `patchloom-cli`, 3 `edit` and 9 `native` trials, across all kinds) the hook never fires; in drift that happened once for each CLI arm, so those two trials measure the model, not the tool.
+- **What it is not.** One model, one repo, one run per group, docs written by me for the CLI arms (batchx: the `apply` description and schema; patchloom: its own prompt fragment). Whether a different model uses the CLI as cheaply is not measured.
+
+```bash
+export PATCHLOOM=/path/to/patchloom   # 0.37.12
+python bench/agent_eval.py --repo ~/path/to/vite --batchx target/release/batchx --suite hard --seed 21 \
+  --arms batchx,edit,batchx-cli,batchx-cli-root,patchloom-mcp,patchloom-cli,native --traces --out bench/agent/cli-hard-seed21
+```
+
 ## Diff-echo probe (tried, not built)
 
 Silent wrong edits are the model's, not the tool's. One idea was to echo the changed lines back after a successful `apply` so the model can see its own mistake. Before building it, each finished trial above was also shown to a model as only the task and the resulting diff, with the question whether the change is exactly right (`llm_eval.py --review`; the tool that made the change does not matter here).

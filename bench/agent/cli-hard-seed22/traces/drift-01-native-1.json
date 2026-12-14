@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-01",
+  "kind": "drift",
+  "arm": "native",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 7.9,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 1802,
+  "out": 134,
+  "cached": 0,
+  "first_in": 476,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `renderRestrictedErrorHTML` change the line `<h1>403 Restricted</h1>` to `<h1>403 RestrictedNext</h1>`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"<h1>403 Restricted</h1>\",\"path\":\".\",\"glob\":\"*\",\"context\":1,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/server/middlewares/static.ts-295-    <body>\npackages/vite/src/node/server/middlewares/static.ts:296:      <h1>403 Restricted</h1>\npackages/vite/src/node/server/middlewares/static.ts-297-      <p>${escapeHtml(msg).replace(/\\n/g, '<br/>')}</p>"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/middlewares/static.ts\",\"old_string\":\"      <h1>403 Restricted</h1>\",\"new_string\":\"      <h1>403 RestrictedNext</h1>\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/middlewares/static.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 Updated the heading in `renderRestrictedErrorHTML` to `403 RestrictedNext`, keeping the indentation.",
+   "calls": []
+  }
+ ]
+}

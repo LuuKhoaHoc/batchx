@@ -1,0 +1,46 @@
+{
+ "row": {
+  "task": "bulk-04",
+  "kind": "bulk",
+  "arm": "patchloom-cli-lean",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 15.4,
+  "turns": 2,
+  "tool_calls": 1,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4280,
+  "out": 663,
+  "cached": 0,
+  "first_in": 1804,
+  "ended": "done",
+  "tools_used": [
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/resolve.ts`: change the line `} else if (typeof data[field] === 'string') {` to `} else if (typeof data[fieldNext] === 'string') {`\n- `packages/vite/src/node/config.ts`: change the line `): EnvironmentOptions {` to `): EnvironmentOptionsNext {`\n- `packages/vite/src/node/server/index.ts`: change the line `middlewares.stack = newServer.middlewares.stack` to `middlewaresNext.stack = newServer.middlewares.stack`\n- `packages/vite/src/node/ssr/ssrModuleLoader.ts`: change the line `return super.directRequest(url, mod, callstack)` to `return superNext.directRequest(url, mod, callstack)`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `channel: environment.hot as NormalizedServerHotChannel,` to `channel: environment.hot as NormalizedServerHotChannelNext,`\n- `packages/vite/src/node/plugins/assetImportMetaUrl.ts`: change the line `name: 'vite:asset-import-meta-url',` to `nameNext: 'vite:asset-import-meta-url',`\n- `packages/vite/src/node/cli.ts`: change the line `server.bindCLIShortcuts({ print: true, customShortcuts })` to `server.bindCLIShortcuts({ print: true, customShortcutsNext })`\n- `packages/vite/src/node/server/openBrowser.ts`: change the line `return new Promise((resolve, reject) => {` to `return new PromiseNext((resolve, reject) => {`\n- `packages/vite/src/node/plugins/esbuild.ts`: change the line `type: 'full-reload',` to `type: 'fullNext-reload',`\n- `packages/vite/src/node/baseEnvironment.ts`: change the line `getTopLevelConfig(): ResolvedConfig {` to `getTopLevelConfigNext(): ResolvedConfig {`\n- `packages/vite/src/node/server/middlewares/error.ts`: change the line `plugin: (err as RollupError).plugin,` to `plugin: (err as RollupError).pluginNext,`\n- `packages/vite/src/node/plugins/optimizedDeps.ts`: change the line `const debug = createDebugger('vite:optimize-deps')` to `const debug = createDebugger('vite:optimizeNext-deps')`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/resolve.ts\\\",\\\"old\\\":\\\"} else if (typeof data[field] === 'string') {\\\",\\\"new\\\":\\\"} else if (typeof data[fieldNext] === 'string') {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/config.ts\\\",\\\"old\\\":\\\"): EnvironmentOptions {\\\",\\\"new\\\":\\\"): EnvironmentOptionsNext {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/index.ts\\\",\\\"old\\\":\\\"middlewares.stack = newServer.middlewares.stack\\\",\\\"new\\\":\\\"middlewaresNext.stack = newServer.middlewares.stack\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrModuleLoader.ts\\\",\\\"old\\\":\\\"return super.directRequest(url, mod, callstack)\\\",\\\"new\\\":\\\"return superNext.directRequest(url, mod, callstack)\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\\\",\\\"old\\\":\\\"channel: environment.hot as NormalizedServerHotChannel,\\\",\\\"new\\\":\\\"channel: environment.hot as NormalizedServerHotChannelNext,\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\\\",\\\"old\\\":\\\"name: 'vite:asset-import-meta-url',\\\",\\\"new\\\":\\\"nameNext: 'vite:asset-import-meta-url',\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/cli.ts\\\",\\\"old\\\":\\\"server.bindCLIShortcuts({ print: true, customShortcuts })\\\",\\\"new\\\":\\\"server.bindCLIShortcuts({ print: true, customShortcutsNext })\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/openBrowser.ts\\\",\\\"old\\\":\\\"return new Promise((resolve, reject) => {\\\",\\\"new\\\":\\\"return new PromiseNext((resolve, reject) => {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/esbuild.ts\\\",\\\"old\\\":\\\"type: 'full-reload',\\\",\\\"new\\\":\\\"type: 'fullNext-reload',\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/baseEnvironment.ts\\\",\\\"old\\\":\\\"getTopLevelConfig(): ResolvedConfig {\\\",\\\"new\\\":\\\"getTopLevelConfigNext(): ResolvedConfig {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/error.ts\\\",\\\"old\\\":\\\"plugin: (err as RollupError).plugin,\\\",\\\"new\\\":\\\"plugin: (err as RollupError).pluginNext,\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/optimizedDeps.ts\\\",\\\"old\\\":\\\"const debug = createDebugger('vite:optimize-deps')\\\",\\\"new\\\":\\\"const debug = createDebugger('vite:optimizeNext-deps')\\\",\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Applied all 12 requested edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

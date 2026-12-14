@@ -1,0 +1,189 @@
+{
+ "row": {
+  "task": "bulk-01",
+  "kind": "bulk",
+  "arm": "native",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 42.3,
+  "turns": 13,
+  "tool_calls": 12,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 18444,
+  "out": 733,
+  "cached": 0,
+  "first_in": 896,
+  "ended": "done",
+  "tools_used": [
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/external.ts`: change the line `return processedIds.get(id)!` to `return processedIdsNext.get(id)!`\n- `packages/vite/src/node/watch.ts`: change the line `'**/test-results/**', // Playwright` to `'**/test-resultsNext/**', // Playwright`\n- `packages/vite/src/node/http.ts`: change the line `return createServer(app)` to `return createServerNext(app)`\n- `packages/vite/src/node/server/middlewares/proxy.ts`: change the line `if (!res.headersSent && !res.writableEnded) {` to `if (!res.headersSentNext && !res.writableEnded) {`\n- `packages/vite/src/node/logger.ts`: change the line `if (options.clear) {` to `if (options.clearNext) {`\n- `packages/vite/src/node/plugins/index.ts`: change the line `if (hook.order === 'post') {` to `if (hook.orderNext === 'post') {`\n- `packages/vite/src/node/packages.ts`: change the line `packageCache.forEach((pkg, cacheKey) => {` to `packageCache.forEach((pkg, cacheKeyNext) => {`\n- `packages/vite/src/node/plugins/css.ts`: change the line `const resolved = await atImportResolvers.css(` to `const resolved = await atImportResolversNext.css(`\n- `packages/vite/src/node/plugins/assetImportMetaUrl.ts`: change the line `let assetResolver: ResolveIdFn` to `let assetResolverNext: ResolveIdFn`\n- `packages/vite/src/node/plugins/dynamicImportVars.ts`: change the line `let needDynamicImportHelper = false` to `let needDynamicImportHelperNext = false`\n- `packages/vite/src/node/server/hmr.ts`: change the line `sortedPlugins.splice(pre++, 0, plugin)` to `sortedPlugins.spliceNext(pre++, 0, plugin)`\n- `packages/vite/src/node/constants.ts`: change the line `export const CLIENT_DIR = path.dirname(CLIENT_ENTRY)` to `export const CLIENT_DIRNext = path.dirname(CLIENT_ENTRY)`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/external.ts\",\"old_string\":\"return processedIds.get(id)!\",\"new_string\":\"return processedIdsNext.get(id)!\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/external.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/watch.ts\",\"old_string\":\"'**/test-results/**', // Playwright\",\"new_string\":\"'**/test-resultsNext/**', // Playwright\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/watch.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/http.ts\",\"old_string\":\"return createServer(app)\",\"new_string\":\"return createServerNext(app)\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/http.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/middlewares/proxy.ts\",\"old_string\":\"if (!res.headersSent && !res.writableEnded) {\",\"new_string\":\"if (!res.headersSentNext && !res.writableEnded) {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/middlewares/proxy.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/logger.ts\",\"old_string\":\"if (options.clear) {\",\"new_string\":\"if (options.clearNext) {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/logger.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/index.ts\",\"old_string\":\"if (hook.order === 'post') {\",\"new_string\":\"if (hook.orderNext === 'post') {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/index.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/packages.ts\",\"old_string\":\"packageCache.forEach((pkg, cacheKey) => {\",\"new_string\":\"packageCache.forEach((pkg, cacheKeyNext) => {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/packages.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/css.ts\",\"old_string\":\"const resolved = await atImportResolvers.css(\",\"new_string\":\"const resolved = await atImportResolversNext.css(\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/css.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\",\"old_string\":\"let assetResolver: ResolveIdFn\",\"new_string\":\"let assetResolverNext: ResolveIdFn\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/assetImportMetaUrl.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/dynamicImportVars.ts\",\"old_string\":\"let needDynamicImportHelper = false\",\"new_string\":\"let needDynamicImportHelperNext = false\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/dynamicImportVars.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/hmr.ts\",\"old_string\":\"sortedPlugins.splice(pre++, 0, plugin)\",\"new_string\":\"sortedPlugins.spliceNext(pre++, 0, plugin)\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/hmr.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/constants.ts\",\"old_string\":\"export const CLIENT_DIR = path.dirname(CLIENT_ENTRY)\",\"new_string\":\"export const CLIENT_DIRNext = path.dirname(CLIENT_ENTRY)\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/constants.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 applied all 12 requested line edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

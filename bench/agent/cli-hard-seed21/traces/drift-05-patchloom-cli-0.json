@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-05",
+  "kind": "drift",
+  "arm": "patchloom-cli",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 11.3,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 9033,
+  "out": 154,
+  "cached": 0,
+  "first_in": 2880,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `watchPackageDataPlugin` change the line `name: 'vite:watch-package-data',` to `name: 'vite:watch-package-dataNext',`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"name: 'vite:watch-package-data',\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/packages.ts-271-\npackages/vite/src/node/packages.ts-272-  return {\npackages/vite/src/node/packages.ts:273:    name: 'vite:watch-package-data',\npackages/vite/src/node/packages.ts-274-    buildStart() {\npackages/vite/src/node/packages.ts-275-      watchFile = this.addWatchFile.bind(this)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/packages.ts\\\",\\\"old\\\":\\\"name: 'vite:watch-package-data',\\\",\\\"new\\\":\\\"name: 'vite:watch-package-dataNext',\\\",\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated the plugin name to `vite:watch-package-dataNext`, keeping the indentation.",
+   "calls": []
+  }
+ ]
+}

@@ -1,0 +1,85 @@
+{
+ "row": {
+  "task": "drift-03",
+  "kind": "drift",
+  "arm": "edit",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 23.6,
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 1,
+  "stale": 0,
+  "in": 5860,
+  "out": 256,
+  "cached": 0,
+  "first_in": 973,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "read_file",
+   "apply",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getSortedHotUpdatePlugins` change the line `if (!sortedPlugins) {` to `if (!sortedPluginsNext) {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"if \\\\(!sortedPlugins\\\\) \\\\{\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/server/hmr.ts-365-function getSortedHotUpdatePlugins(environment: Environment): Plugin[] {\npackages/vite/src/node/server/hmr.ts-366-  let sortedPlugins = sortedHotUpdatePluginsCache.get(environment) as Plugin[]\npackages/vite/src/node/server/hmr.ts:367:  if (!sortedPlugins) {\npackages/vite/src/node/server/hmr.ts-368-    sortedPlugins = getSortedPluginsByHotUpdateHook(environment.plugins)\npackages/vite/src/node/server/hmr.ts-369-    sortedHotUpdatePluginsCache.set(environment, sortedPlugins)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "read_file",
+     "args": "{\"path\":\"packages/vite/src/node/server/hmr.ts\",\"offset\":357,\"limit\":20}"
+    }
+   ]
+  },
+  {
+   "tool": "   357\t      sortedPlugins.splice(pre + normal++, 0, plugin)\n   358\t    }\n   359\t  }\n   360\t\n   361\t  return sortedPlugins\n   362\t}\n   363\t\n   364\tconst sortedHotUpdatePluginsCache = new WeakMap<Environment, Plugin[]>()\n   365\tfunction getSortedHotUpdatePlugins(environment: Environment): Plugin[] {\n   366\t  let sortedPlugins = sortedHotUpdatePluginsCache.get(environment) as Plugin[]\n   367\t  if (!sortedPlugins) {\n   368\t    sortedPlugins = getSortedPluginsByHotUpdateHook(environment.plugins)\n   369\t    sortedHotUpdatePluginsCache.set(environment, sortedPlugins)\n   370\t  }\n   371\t  return sortedPlugins\n   372\t}\n   373\t\n   374\texport async function handleHMRUpdate(\n   375\t  type: 'create' | 'd"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/server/hmr.ts\",\"ops\":[{\"old\":\"    if (!sortedPlugins) {\",\"new\":\"    if (!sortedPluginsNext) {\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"aborted\",\"files_written\":0,\"errors\":[{\"file\":\"packages/vite/src/node/server/hmr.ts\",\"op\":0,\"kind\":\"count_mismatch\",\"expected\":1,\"actual\":0,\"missing_line\":\"if (!sortedPlugins) {\",\"nearest\":{\"line\":367,\"text\":\"if (!sortedPlugins) {\",\"ratio\":1.0},\"hint\":\"anchor line not found: see `nearest` (line numbers follow earlier ops in this file)\"}]}\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/server/hmr.ts\",\"ops\":[{\"old\":\"if (!sortedPlugins) {\",\"new\":\"if (!sortedPluginsNext) {\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/server/hmr.ts\":\"b7b7e4aa75f5334d\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 changed the condition to `if (!sortedPluginsNext) {` and kept the indentation.",
+   "calls": []
+  }
+ ]
+}

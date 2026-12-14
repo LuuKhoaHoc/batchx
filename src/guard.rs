@@ -2,6 +2,11 @@
 
 use std::path::{Component, Path, PathBuf};
 
+/// The workspace a CLI request means when it names none: the directory the command runs in.
+pub fn default_root() -> PathBuf {
+    PathBuf::from(".")
+}
+
 /// Files whose content must never reach the agent's context or be rewritten by the engine.
 pub fn is_secret_path(path: &Path) -> bool {
     let name = path

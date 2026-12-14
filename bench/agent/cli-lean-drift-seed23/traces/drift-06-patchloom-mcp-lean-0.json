@@ -1,0 +1,85 @@
+{
+ "row": {
+  "task": "drift-06",
+  "kind": "drift",
+  "arm": "patchloom-mcp-lean",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 18.6,
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 2,
+  "stale": 0,
+  "in": 17209,
+  "out": 456,
+  "cached": 0,
+  "first_in": 3028,
+  "ended": "done",
+  "tools_used": [
+   "search_files",
+   "search_files",
+   "read_file",
+   "replace_text"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getHtmlFilename` change the line `return decodeURIComponent(fsPathFromId(url))` to `return decodeURIComponent(fsPathFromIdNext(url))`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "search_files",
+     "args": "{\"pattern\":\"return decodeURIComponent\\\\(fsPathFromId\\\\(url\\\\)\\\\)\",\"paths\":[],\"path\":null,\"literal\":true,\"case_insensitive\":false,\"context\":2,\"before_context\":null,\"after_context\":null,\"files_with_matches\":false,\"files_without_match\":false,\"count\":false,\"multiline\":false,\"invert_match\":false,\"assert_count\":1,\"globs\":[],\"exclude_patterns\":[],\"custom_ignore_filenames\":[],\"max_results\":10}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":false,\"status\":\"changes_detected\",\"assert_count\":{\"expected\":1,\"actual\":0,\"matched\":false},\"error_kind\":\"changes_detected\"}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "search_files",
+     "args": "{\"pattern\":\"getHtmlFilename\",\"paths\":[],\"path\":null,\"literal\":true,\"case_insensitive\":false,\"context\":2,\"before_context\":null,\"after_context\":null,\"files_with_matches\":false,\"files_without_match\":false,\"count\":false,\"multiline\":false,\"invert_match\":false,\"assert_count\":null,\"globs\":[],\"exclude_patterns\":[],\"custom_ignore_filenames\":[],\"max_results\":20}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"matches\":[{\"path\":\"packages/vite/src/node/server/middlewares/indexHtml.ts\",\"line\":91,\"column\":17,\"text\":\"      filename: getHtmlFilename(url, server),\",\"context_before\":[\"    return applyHtmlTransforms(html, transformHooks, {\",\"      path: url,\"],\"context_after\":[\"      server,\",\"      originalUrl,\"]},{\"path\":\"packages/vite/src/node/server/middlewares/indexHtml.ts\",\"line\":98,\"column\":10,\"text\":\"function getHtmlFilename(url: string, server: ViteDevServer) {\",\"context_before\":[\"}\",\"\"],\"context_after\":[\"  if (url.startsWith(FS_PREFIX)) {\",\"    return decodeURIComponent(fsPathFromId(url))\"]}],\"match_count\":2,\"file_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "read_file",
+     "args": "{\"end_line\":115,\"path\":\"packages/vite/src/node/server/middlewares/indexHtml.ts\",\"lines\":\"98:112\",\"offset\":null,\"limit\":null,\"start_line\":null}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":false,\"status\":\"error\",\"applied\":false,\"files_changed\":0,\"files_created\":0,\"files_deleted\":0,\"changes\":[],\"error_kind\":\"invalid_input\",\"error\":\"invalid_input: operation 1 (read) failed: lines '98:112' disagrees with offset/limit or start_line/end_line (1:115)\"}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "replace_text",
+     "args": "{\"path\":\"packages/vite/src/node/server/middlewares/indexHtml.ts\",\"old\":\"return decodeURIComponent(fsPathFromId(url))\",\"new\":\"return decodeURIComponent(fsPathFromIdNext(url))\",\"insert_before\":null,\"insert_after\":null,\"regex\":false,\"nth\":null,\"case_insensitive\":false,\"multiline\":false,\"if_exists\":false,\"whole_line\":false,\"range\":null,\"word_boundary\":false,\"before_context\":null,\"after_context\":null,\"unique\":true,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true,\"agent_preset\":false,\"expected_sha256\":null}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/server/middlewares/indexHtml.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797230095899448106_651601_0\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "DONE \u2014 Updated `getHtmlFilename` to call `fsPathFromIdNext(url)`, keeping the indentation.",
+   "calls": []
+  }
+ ]
+}

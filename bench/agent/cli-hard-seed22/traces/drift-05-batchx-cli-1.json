@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-05",
+  "kind": "drift",
+  "arm": "batchx-cli",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 7.8,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 3997,
+  "out": 145,
+  "cached": 0,
+  "first_in": 1186,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `globEntries` change the line `return glob(pattern, {` to `return glob(patternNext, {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"return glob\\\\(pattern, \\\\{\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/optimizer/scan.ts-350-    )\npackages/vite/src/node/optimizer/scan.ts-351-  }\npackages/vite/src/node/optimizer/scan.ts:352:  return glob(pattern, {\npackages/vite/src/node/optimizer/scan.ts-353-    absolute: true,\npackages/vite/src/node/optimizer/scan.ts-354-    cwd: environment.config.root,"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx apply <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"edits\\\":[{\\\"file\\\":\\\"packages/vite/src/node/optimizer/scan.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"  return glob(pattern, {\\\",\\\"new\\\":\\\"  return glob(patternNext, {\\\"}]}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/optimizer/scan.ts\":\"f10ee054996767f3\"}}\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated `globEntries` to call `glob(patternNext, {` with the existing indentation.",
+   "calls": []
+  }
+ ]
+}

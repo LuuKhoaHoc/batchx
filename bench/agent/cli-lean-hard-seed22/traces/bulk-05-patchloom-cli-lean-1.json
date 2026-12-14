@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "bulk-05",
+  "kind": "bulk",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 40.2,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 7456,
+  "out": 1326,
+  "cached": 0,
+  "first_in": 1786,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/server/pluginContainer.ts`: change the line `FunctionPluginHooks,` to `FunctionPluginHooksNext,`\n- `packages/vite/src/node/plugins/reporter.ts`: change the line `await chunksReporter(this).log(output, dir)` to `await chunksReporter(this).log(outputNext, dir)`\n- `packages/vite/src/node/plugins/esbuild.ts`: change the line `result.code = jsxInject + ';' + result.code` to `resultNext.code = jsxInject + ';' + result.code`\n- `packages/vite/src/node/plugins/json.ts`: change the line `return inputLength - 1` to `return inputLengthNext - 1`\n- `packages/vite/src/node/optimizer/optimizer.ts`: change the line `depsOptimizer.scanProcessing,` to `depsOptimizerNext.scanProcessing,`\n- `packages/vite/src/node/server/ws.ts`: change the line `req: InstanceType<typeof IncomingMessage>,` to `req: InstanceType<typeof IncomingMessageNext>,`\n- `packages/vite/src/node/ssr/ssrTransform.ts`: change the line `if (parent.type === 'MethodDefinition' && !parent.computed) {` to `if (parent.type === 'MethodDefinition' && !parentNext.computed) {`\n- `packages/vite/src/node/plugins/splitVendorChunk.ts`: change the line `CSS_LANGS_RE.test(request)` to `CSS_LANGS_RE.test(requestNext)`\n- `packages/vite/src/node/logger.ts`: change the line `const blank = repeatCount > 0 ? '\\n'.repeat(repeatCount) : ''` to `const blankNext = repeatCount > 0 ? '\\n'.repeat(repeatCount) : ''`\n- `packages/vite/src/node/server/environment.ts`: change the line `function setupOnCrawlEnd(): CrawlEndFinder {` to `function setupOnCrawlEndNext(): CrawlEndFinder {`\n- `packages/vite/src/node/plugins/optimizedDeps.ts`: change the line `export function throwOutdatedRequest(id: string): never {` to `export function throwOutdatedRequestNext(id: string): never {`\n- `packages/vite/src/node/plugins/assetImportMetaUrl.ts`: change the line `const { environment } = this` to `const { environmentNext } = this`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/pluginContainer.ts\\\",\\\"old\\\":\\\"FunctionPluginHooks,\\\",\\\"new\\\":\\\"FunctionPluginHooksNext,\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/reporter.ts\\\",\\\"old\\\":\\\"await chunksReporter(this).log(output, dir)\\\",\\\"new\\\":\\\"await chunksReporter(this).log(outputNext, dir)\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/esbuild.ts\\\",\\\"old\\\":\\\"result.code = jsxInject + ';' + result.code\\\",\\\"new\\\":\\\"resultNext.code = jsxInject + ';' + result.code\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/json.ts\\\",\\\"old\\\":\\\"return inputLength - 1\\\",\\\"new\\\":\\\"return inputLengthNext - 1\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/optimizer/optimizer.ts\\\",\\\"old\\\":\\\"depsOptimizer.scanProcessing,\\\",\\\"new\\\":\\\"depsOptimizerNext.scanProcessing,\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/ws.ts\\\",\\\"old\\\":\\\"req: InstanceType<typeof IncomingMessage>,\\\",\\\"new\\\":\\\"req: InstanceType<typeof IncomingMessageNext>,\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrTransform.ts\\\",\\\"old\\\":\\\"if (parent.type === 'MethodDefinition' && !parent.computed) {\\\",\\\"new\\\":\\\"if (parent.type === 'MethodDefinition' && !parentNext.computed) {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/splitVendorChunk.ts\\\",\\\"old\\\":\\\"CSS_LANGS_RE.test(request)\\\",\\\"new\\\":\\\"CSS_LANGS_RE.test(requestNext)\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/logger.ts\\\",\\\"old\\\":\\\"const blank = repeatCount > 0 ? '\\\\n'.repeat(repeatCount) : ''\\\",\\\"new\\\":\\\"const blankNext = repeatCount > 0 ? '\\\\n'.repeat(repeatCount) : ''\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/environment.ts\\\",\\\"old\\\":\\\"function setupOnCrawlEnd(): CrawlEndFinder {\\\",\\\"new\\\":\\\"function setupOnCrawlEndNext(): CrawlEndFinder {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/optimizedDeps.ts\\\",\\\"old\\\":\\\"export function throwOutdatedRequest(id: string): never {\\\",\\\"new\\\":\\\"export function throwOutdatedRequestNext(id: string): never {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\\\",\\\"old\\\":\\\"const { environment } = this\\\",\\\"new\\\":\\\"const { environmentNext } = this\\\",\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "tx: operation 9 (replace) failed: no matches for 'const blank = repeatCount > 0 ? '\n'.repeat(repeatCount) : ''' in packages/vite/src/node/logger.ts (did you mean: const blank = repeatCount > 0 ? '\\n'.repeat(repeatCount) : ''?)\n[exit code 3]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/pluginContainer.ts\\\",\\\"old\\\":\\\"FunctionPluginHooks,\\\",\\\"new\\\":\\\"FunctionPluginHooksNext,\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/reporter.ts\\\",\\\"old\\\":\\\"await chunksReporter(this).log(output, dir)\\\",\\\"new\\\":\\\"await chunksReporter(this).log(outputNext, dir)\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/esbuild.ts\\\",\\\"old\\\":\\\"result.code = jsxInject + ';' + result.code\\\",\\\"new\\\":\\\"resultNext.code = jsxInject + ';' + result.code\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/json.ts\\\",\\\"old\\\":\\\"return inputLength - 1\\\",\\\"new\\\":\\\"return inputLengthNext - 1\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/optimizer/optimizer.ts\\\",\\\"old\\\":\\\"depsOptimizer.scanProcessing,\\\",\\\"new\\\":\\\"depsOptimizerNext.scanProcessing,\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/ws.ts\\\",\\\"old\\\":\\\"req: InstanceType<typeof IncomingMessage>,\\\",\\\"new\\\":\\\"req: InstanceType<typeof IncomingMessageNext>,\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrTransform.ts\\\",\\\"old\\\":\\\"if (parent.type === 'MethodDefinition' && !parent.computed) {\\\",\\\"new\\\":\\\"if (parent.type === 'MethodDefinition' && !parentNext.computed) {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/splitVendorChunk.ts\\\",\\\"old\\\":\\\"CSS_LANGS_RE.test(request)\\\",\\\"new\\\":\\\"CSS_LANGS_RE.test(requestNext)\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/logger.ts\\\",\\\"old\\\":\\\"const blank = repeatCount > 0 ? '\\\\\\\\n'.repeat(repeatCount) : ''\\\",\\\"new\\\":\\\"const blankNext = repeatCount > 0 ? '\\\\\\\\n'.repeat(repeatCount) : ''\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/environment.ts\\\",\\\"old\\\":\\\"function setupOnCrawlEnd(): CrawlEndFinder {\\\",\\\"new\\\":\\\"function setupOnCrawlEndNext(): CrawlEndFinder {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/optimizedDeps.ts\\\",\\\"old\\\":\\\"export function throwOutdatedRequest(id: string): never {\\\",\\\"new\\\":\\\"export function throwOutdatedRequestNext(id: string): never {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\\\",\\\"old\\\":\\\"const { environment } = this\\\",\\\"new\\\":\\\"const { environmentNext } = this\\\",\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 applied all 12 requested edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

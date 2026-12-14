@@ -1,0 +1,189 @@
+{
+ "row": {
+  "task": "bulk-06",
+  "kind": "bulk",
+  "arm": "native",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 55.8,
+  "turns": 13,
+  "tool_calls": 12,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 19224,
+  "out": 749,
+  "cached": 0,
+  "first_in": 926,
+  "ended": "done",
+  "tools_used": [
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/utils.ts`: change the line `export function numberToPos(source: string, offset: number | Pos): Pos {` to `export function numberToPos(source: string, offsetNext: number | Pos): Pos {`\n- `packages/vite/src/node/external.ts`: change the line `isProduction: false,` to `isProductionNext: false,`\n- `packages/vite/src/node/server/moduleGraph.ts`: change the line `return this.urlToModuleMap.get(url)` to `return this.urlToModuleMapNext.get(url)`\n- `packages/vite/src/node/idResolver.ts`: change the line `return compatResolve(id, importer, aliasOnly, environment.name === 'ssr')` to `return compatResolve(id, importer, aliasOnly, environment.nameNext === 'ssr')`\n- `packages/vite/src/node/plugins/json.ts`: change the line `return valueAsString` to `return valueAsStringNext`\n- `packages/vite/src/node/plugins/importMetaGlob.ts`: change the line `const resolvePaths = (file: string) => {` to `const resolvePathsNext = (file: string) => {`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `if (typeof options.sourcemapInterceptor === 'object') {` to `if (typeof optionsNext.sourcemapInterceptor === 'object') {`\n- `packages/vite/src/node/shortcuts.ts`: change the line `colors.bold('h + enter') +` to `colorsNext.bold('h + enter') +`\n- `packages/vite/src/node/baseEnvironment.ts`: change the line `options as ResolvedConfig & ResolvedEnvironmentOptions,` to `optionsNext as ResolvedConfig & ResolvedEnvironmentOptions,`\n- `packages/vite/src/node/plugins/reporter.ts`: change the line `if (!hasTransformed) {` to `if (!hasTransformedNext) {`\n- `packages/vite/src/node/build.ts`: change the line `const builder: ViteBuilder = {` to `const builder: ViteBuilderNext = {`\n- `packages/vite/src/node/packages.ts`: change the line `function getFnpdCache(` to `function getFnpdCacheNext(`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/utils.ts\",\"old_string\":\"export function numberToPos(source: string, offset: number | Pos): Pos {\",\"new_string\":\"export function numberToPos(source: string, offsetNext: number | Pos): Pos {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/utils.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/external.ts\",\"old_string\":\"isProduction: false,\",\"new_string\":\"isProductionNext: false,\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/external.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/moduleGraph.ts\",\"old_string\":\"return this.urlToModuleMap.get(url)\",\"new_string\":\"return this.urlToModuleMapNext.get(url)\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/moduleGraph.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/idResolver.ts\",\"old_string\":\"return compatResolve(id, importer, aliasOnly, environment.name === 'ssr')\",\"new_string\":\"return compatResolve(id, importer, aliasOnly, environment.nameNext === 'ssr')\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/idResolver.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/json.ts\",\"old_string\":\"return valueAsString\",\"new_string\":\"return valueAsStringNext\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/json.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/importMetaGlob.ts\",\"old_string\":\"const resolvePaths = (file: string) => {\",\"new_string\":\"const resolvePathsNext = (file: string) => {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/importMetaGlob.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\",\"old_string\":\"if (typeof options.sourcemapInterceptor === 'object') {\",\"new_string\":\"if (typeof optionsNext.sourcemapInterceptor === 'object') {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/ssr/runtime/serverModuleRunner.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/shortcuts.ts\",\"old_string\":\"colors.bold('h + enter') +\",\"new_string\":\"colorsNext.bold('h + enter') +\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/shortcuts.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/baseEnvironment.ts\",\"old_string\":\"options as ResolvedConfig & ResolvedEnvironmentOptions,\",\"new_string\":\"optionsNext as ResolvedConfig & ResolvedEnvironmentOptions,\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/baseEnvironment.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/reporter.ts\",\"old_string\":\"if (!hasTransformed) {\",\"new_string\":\"if (!hasTransformedNext) {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/reporter.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/build.ts\",\"old_string\":\"const builder: ViteBuilder = {\",\"new_string\":\"const builder: ViteBuilderNext = {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/build.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/packages.ts\",\"old_string\":\"function getFnpdCache(\",\"new_string\":\"function getFnpdCacheNext(\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/packages.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 applied all 12 requested line edits.",
+   "calls": []
+  }
+ ]
+}

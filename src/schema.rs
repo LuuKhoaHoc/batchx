@@ -7,11 +7,10 @@ pub const APPLY: &str = r##"{
   "title": "batchx apply request (JSON on stdin)",
   "description": "Supply one or more nonempty arrays. Ops run per file in edits, each, replace order regardless of JSON key order.",
   "type": "object",
-  "required": ["root"],
   "anyOf": [{"required": ["edits"]}, {"required": ["each"]}, {"required": ["replace"]}],
   "additionalProperties": false,
   "properties": {
-    "root": { "type": "string", "description": "Directory every path is resolved in; nothing outside it is touched" },
+    "root": { "type": "string", "description": "Directory every path is resolved in (default: the current directory); nothing outside it is touched" },
     "replace": {
       "type": "array", "minItems": 1,
       "description": "Ordered [directory, [[filename, old, new], ...]] groups. Use . for root. Each literal must match once; duplicate targets are rejected.",
@@ -129,10 +128,9 @@ pub const PROBE: &str = r##"{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "batchx probe request (JSON on stdin)",
   "type": "object",
-  "required": ["root"],
   "additionalProperties": false,
   "properties": {
-    "root": { "type": "string" },
+    "root": { "type": "string", "description": "Directory every path is resolved in (default: the current directory)" },
     "max_line_chars": { "type": "integer", "default": 200 },
     "max_total_bytes": { "type": "integer", "default": 16000 },
     "git_status": { "type": "boolean", "default": false },

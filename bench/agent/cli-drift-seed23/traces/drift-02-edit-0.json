@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-02",
+  "kind": "drift",
+  "arm": "edit",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 7.8,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 3552,
+  "out": 177,
+  "cached": 0,
+  "first_in": 1005,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getTSConfckCache` change the line `return (globalTSConfckCache ??= new TSConfckCache<TSConfckParseResult>())` to `return (globalTSConfckCache ??= new TSConfckCacheNext<TSConfckParseResult>())`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"return \\\\(globalTSConfckCache \\\\?\\\\?= new TSConfckCache<TSConfckParseResult>\\\\(\\\\)\\\\)\",\"path\":\".\",\"glob\":\"\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/plugins/esbuild.ts-478-function getTSConfckCache(config?: ResolvedConfig) {\npackages/vite/src/node/plugins/esbuild.ts-479-  if (!config) {\npackages/vite/src/node/plugins/esbuild.ts:480:    return (globalTSConfckCache ??= new TSConfckCache<TSConfckParseResult>())\npackages/vite/src/node/plugins/esbuild.ts-481-  }\npackages/vite/src/node/plugins/esbuild.ts-482-  let cache = tsconfckCacheMap.get(config)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/esbuild.ts\",\"ops\":[{\"old\":\"    return (globalTSConfckCache ??= new TSConfckCache<TSConfckParseResult>())\",\"new\":\"    return (globalTSConfckCache ??= new TSConfckCacheNext<TSConfckParseResult>())\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/plugins/esbuild.ts\":\"415e756e54b2ce03\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Updated `getTSConfckCache` to instantiate `TSConfckCacheNext`, keeping the indentation.",
+   "calls": []
+  }
+ ]
+}

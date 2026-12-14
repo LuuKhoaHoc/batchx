@@ -1,0 +1,46 @@
+{
+ "row": {
+  "task": "bulk-01",
+  "kind": "bulk",
+  "arm": "patchloom-cli",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 17.1,
+  "turns": 2,
+  "tool_calls": 1,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 7338,
+  "out": 686,
+  "cached": 0,
+  "first_in": 3322,
+  "ended": "done",
+  "tools_used": [
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/server/middlewares/static.ts`: change the line `filePath = decodeURI(filePath)` to `filePathNext = decodeURI(filePath)`\n- `packages/vite/src/node/plugins/html.ts`: change the line `styleUrls.map(async (styleUrl) => ({` to `styleUrlsNext.map(async (styleUrl) => ({`\n- `packages/vite/src/node/server/moduleGraph.ts`: change the line `fileToModulesMap = new Map<string, Set<EnvironmentModuleNode>>()` to `fileToModulesMap = new Map<string, Set<EnvironmentModuleNodeNext>>()`\n- `packages/vite/src/node/server/environment.ts`: change the line `callOnCrawlEndWhenIdle,` to `callOnCrawlEndWhenIdleNext,`\n- `packages/vite/src/node/optimizer/esbuildDepPlugin.ts`: change the line `cjsPackageCache.clear()` to `cjsPackageCache.clearNext()`\n- `packages/vite/src/node/logger.ts`: change the line `clearScreen(type: LogType): void` to `clearScreenNext(type: LogType): void`\n- `packages/vite/src/node/ssr/ssrModuleLoader.ts`: change the line `protected override async directRequest(` to `protected override async directRequestNext(`\n- `packages/vite/src/node/plugins/clientInjections.ts`: change the line `'globalThis.process.env.NODE_ENV': nodeEnv,` to `'globalThis.processNext.env.NODE_ENV': nodeEnv,`\n- `packages/vite/src/node/assetSource.ts`: change the line `attributes[getAttrKey(attr)] = attr.value` to `attributes[getAttrKey(attrNext)] = attr.value`\n- `packages/vite/src/node/server/middlewares/proxy.ts`: change the line `const rewriteOriginHeader = (` to `const rewriteOriginHeaderNext = (`\n- `packages/vite/src/node/server/hmr.ts`: change the line `const { name, data: args } = data` to `const { name, data: args } = dataNext`\n- `packages/vite/src/node/ssr/ssrTransform.ts`: change the line `parent?.type === 'AssignmentPattern' &&` to `parentNext?.type === 'AssignmentPattern' &&`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/static.ts\\\",\\\"old\\\":\\\"filePath = decodeURI(filePath)\\\",\\\"new\\\":\\\"filePathNext = decodeURI(filePath)\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/html.ts\\\",\\\"old\\\":\\\"styleUrls.map(async (styleUrl) => ({\\\",\\\"new\\\":\\\"styleUrlsNext.map(async (styleUrl) => ({\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/moduleGraph.ts\\\",\\\"old\\\":\\\"fileToModulesMap = new Map<string, Set<EnvironmentModuleNode>>()\\\",\\\"new\\\":\\\"fileToModulesMap = new Map<string, Set<EnvironmentModuleNodeNext>>()\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/environment.ts\\\",\\\"old\\\":\\\"callOnCrawlEndWhenIdle,\\\",\\\"new\\\":\\\"callOnCrawlEndWhenIdleNext,\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\\\",\\\"old\\\":\\\"cjsPackageCache.clear()\\\",\\\"new\\\":\\\"cjsPackageCache.clearNext()\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/logger.ts\\\",\\\"old\\\":\\\"clearScreen(type: LogType): void\\\",\\\"new\\\":\\\"clearScreenNext(type: LogType): void\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrModuleLoader.ts\\\",\\\"old\\\":\\\"protected override async directRequest(\\\",\\\"new\\\":\\\"protected override async directRequestNext(\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/clientInjections.ts\\\",\\\"old\\\":\\\"'globalThis.process.env.NODE_ENV': nodeEnv,\\\",\\\"new\\\":\\\"'globalThis.processNext.env.NODE_ENV': nodeEnv,\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/assetSource.ts\\\",\\\"old\\\":\\\"attributes[getAttrKey(attr)] = attr.value\\\",\\\"new\\\":\\\"attributes[getAttrKey(attrNext)] = attr.value\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/proxy.ts\\\",\\\"old\\\":\\\"const rewriteOriginHeader = (\\\",\\\"new\\\":\\\"const rewriteOriginHeaderNext = (\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/hmr.ts\\\",\\\"old\\\":\\\"const { name, data: args } = data\\\",\\\"new\\\":\\\"const { name, data: args } = dataNext\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrTransform.ts\\\",\\\"old\\\":\\\"parent?.type === 'AssignmentPattern' &&\\\",\\\"new\\\":\\\"parentNext?.type === 'AssignmentPattern' &&\\\",\\\"unique\\\":true,\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Applied all 12 requested line edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

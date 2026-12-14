@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-01",
+  "kind": "drift",
+  "arm": "edit",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 7.0,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 3409,
+  "out": 135,
+  "cached": 0,
+  "first_in": 977,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `renderRestrictedErrorHTML` change the line `<h1>403 Restricted</h1>` to `<h1>403 RestrictedNext</h1>`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"<h1>403 Restricted</h1>\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/server/middlewares/static.ts-294-  return html`\npackages/vite/src/node/server/middlewares/static.ts-295-    <body>\npackages/vite/src/node/server/middlewares/static.ts:296:      <h1>403 Restricted</h1>\npackages/vite/src/node/server/middlewares/static.ts-297-      <p>${escapeHtml(msg).replace(/\\n/g, '<br/>')}</p>\npackages/vite/src/node/server/middlewares/static.ts-298-      <style>"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/server/middlewares/static.ts\",\"ops\":[{\"old\":\"      <h1>403 Restricted</h1>\",\"new\":\"      <h1>403 RestrictedNext</h1>\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/server/middlewares/static.ts\":\"da3b9ac2eda6c8b1\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Updated the heading to `<h1>403 RestrictedNext</h1>` and kept the indentation.",
+   "calls": []
+  }
+ ]
+}

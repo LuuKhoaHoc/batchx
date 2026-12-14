@@ -1,0 +1,111 @@
+{
+ "row": {
+  "task": "drift-04",
+  "kind": "drift",
+  "arm": "batchx",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 20.7,
+  "turns": 7,
+  "tool_calls": 6,
+  "tool_errors": 1,
+  "stale": 1,
+  "in": 11336,
+  "out": 322,
+  "cached": 0,
+  "first_in": 1106,
+  "ended": "done",
+  "tools_used": [
+   "probe",
+   "probe",
+   "probe",
+   "apply",
+   "probe",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `parseSrcset` change the line `descriptor: groups?.descriptor?.trim() ?? '',` to `descriptor: groups?.descriptor?.trimNext() ?? '',`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"descriptor: groups\\\\?\\\\.descriptor\\\\?\\\\.trim\\\\(\\\\) \\\\?\\\\? '',\",\"literal\":true,\"context\":2}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"descriptor: groups\\\\?\\\\.descriptor\\\\?\\\\.trim\\\\(\\\\) \\\\?\\\\? '',\" in . -> 0 matches in 0 files\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"parseSrcset\",\"context\":3}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"parseSrcset\" in . -> 3 matches in 1 files\npackages/vite/src/node/utils.ts-751-  /(?:^|\\s)(?<url>[\\w-]+\\([^)]*\\)|\"[^\"]*\"|'[^']*'|[^,]\\S*[^,])\\s*(?:\\s(?<descriptor>\\w[^,]+))?(?:,|$)/g\npackages/vite/src/node/utils.ts-752-const escapedSpaceCharacters = /(?: |\\\\t|\\\\n|\\\\f|\\\\r)+/g\npackages/vite/src/node/utils.ts-753-\npackages/vite/src/node/utils.ts:754:export function parseSrcset(string: string): ImageCandidate[] {\npackages/vite/src/node/utils.ts-755-  const matches = string\npackages/vite/src/node/utils.ts-756-    .trim()\npackages/vite/src/node/utils.ts-757-    .replace(escapedSpaceCharacters, ' ')\n--\npackages/vite/src/node/utils.ts-770-  replacer: (arg: ImageCandidate) => Promise<string"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/utils.ts\",\"start\":748,\"end\":770}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/utils.ts:748-770 (of 1543) if_match=e6cd5801a095d306\n748:  The `descriptor` is anything after the space and before the comma.\n749: */\n750:const imageCandidateRegex =\n751:  /(?:^|\\s)(?<url>[\\w-]+\\([^)]*\\)|\"[^\"]*\"|'[^']*'|[^,]\\S*[^,])\\s*(?:\\s(?<descriptor>\\w[^,]+))?(?:,|$)/g\n752:const escapedSpaceCharacters = /(?: |\\\\t|\\\\n|\\\\f|\\\\r)+/g\n753:\n754:export function parseSrcset(string: string): ImageCandidate[] {\n755:  const matches = string\n756:    .trim()\n757:    .replace(escapedSpaceCharacters, ' ')\n758:    .replace(/\\r?\\n/, '')\n759:    .replace(/,\\s+/, ', ')\n760:    .replaceAll(/\\s+/g, ' ')\n761:    .matchAll(imageCandidateRegex)\n762:  return Array.from(matches, ({ g"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/utils.ts\",\"if_match\":\"e6cd5801a095d306\",\"ops\":[{\"old\":\"    descriptor: groups?.descriptor?.trim() ?? '',\",\"new\":\"    descriptor: groups?.descriptor?.trimNext() ?? '',\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"aborted\",\"files_written\":0,\"errors\":[{\"file\":\"packages/vite/src/node/utils.ts\",\"kind\":\"stale_file\",\"hint\":\"file no longer matches the probe snapshot; re-probe and rerun\"}]}\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/utils.ts\",\"start\":760,\"end\":766}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/utils.ts:760-766 (of 1544) if_match=24ddddecacbd65a3\n760:    .replaceAll(/\\s+/g, ' ')\n761:    .matchAll(imageCandidateRegex)\n762:  return Array.from(matches, ({ groups }) => ({\n763:    url: groups?.url?.trim() ?? '',\n764:    descriptor: groups?.descriptor?.trim() ?? '',\n765:  })).filter(({ url }) => !!url)\n766:}\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/utils.ts\",\"if_match\":\"24ddddecacbd65a3\",\"ops\":[{\"old\":\"    descriptor: groups?.descriptor?.trim() ?? '',\",\"new\":\"    descriptor: groups?.descriptor?.trimNext() ?? '',\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/utils.ts\":\"f311b1dec7827909\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Updated the `parseSrcset` descriptor to use `trimNext()`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-05",
+  "kind": "drift",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 9.0,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4366,
+  "out": 152,
+  "cached": 0,
+  "first_in": 1320,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `globEntries` change the line `return glob(pattern, {` to `return glob(patternNext, {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"return glob\\\\(pattern, \\\\{\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/optimizer/scan.ts-350-    )\npackages/vite/src/node/optimizer/scan.ts-351-  }\npackages/vite/src/node/optimizer/scan.ts:352:  return glob(pattern, {\npackages/vite/src/node/optimizer/scan.ts-353-    absolute: true,\npackages/vite/src/node/optimizer/scan.ts-354-    cwd: environment.config.root,"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/optimizer/scan.ts\\\",\\\"old\\\":\\\"return glob(pattern, {\\\",\\\"new\\\":\\\"return glob(patternNext, {\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Changed `globEntries` to call `glob(patternNext, {`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

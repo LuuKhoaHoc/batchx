@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-03",
+  "kind": "drift",
+  "arm": "batchx-cli",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 8.6,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 3904,
+  "out": 150,
+  "cached": 0,
+  "first_in": 1191,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getSortedHotUpdatePlugins` change the line `if (!sortedPlugins) {` to `if (!sortedPluginsNext) {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"if \\\\(!sortedPlugins\\\\) \\\\{\",\"path\":\".\",\"glob\":\"*\",\"context\":3,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/server/hmr.ts-364-const sortedHotUpdatePluginsCache = new WeakMap<Environment, Plugin[]>()\npackages/vite/src/node/server/hmr.ts-365-function getSortedHotUpdatePlugins(environment: Environment): Plugin[] {\npackages/vite/src/node/server/hmr.ts-366-  let sortedPlugins = sortedHotUpdatePluginsCache.get(environment) as Plugin[]\npackages/vite/src/node/server/hmr.ts:367:  if (!sortedPlugins) {\npackages/vite/src/node/server/hmr.ts-368-    sortedPlugins = getSortedPluginsByHotUpdateHook(environment.plugins)\npackages/vite/src/node/server/hmr.ts-369-    sortedHotUpdatePluginsCache.set(environment, sortedPlugins)\npackages/vite/src/node/server/hmr.ts-370-  }"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx apply <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"edits\\\":[{\\\"file\\\":\\\"packages/vite/src/node/server/hmr.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"if (!sortedPlugins) {\\\",\\\"new\\\":\\\"if (!sortedPluginsNext) {\\\"}]}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/server/hmr.ts\":\"b7b7e4aa75f5334d\"}}\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Changed the condition in `getSortedHotUpdatePlugins` to `if (!sortedPluginsNext) {`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

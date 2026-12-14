@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-02",
+  "kind": "drift",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 8.4,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4444,
+  "out": 194,
+  "cached": 0,
+  "first_in": 1357,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getTSConfckCache` change the line `return (globalTSConfckCache ??= new TSConfckCache<TSConfckParseResult>())` to `return (globalTSConfckCache ??= new TSConfckCacheNext<TSConfckParseResult>())`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"rg -n -C 3 'globalTSConfckCache \\\\?\\\\?= new TSConfckCache<TSConfckParseResult>' .\"}"
+    }
+   ]
+  },
+  {
+   "tool": "./packages/vite/src/node/plugins/esbuild.ts-477-\n./packages/vite/src/node/plugins/esbuild.ts-478-function getTSConfckCache(config?: ResolvedConfig) {\n./packages/vite/src/node/plugins/esbuild.ts-479-  if (!config) {\n./packages/vite/src/node/plugins/esbuild.ts:480:    return (globalTSConfckCache ??= new TSConfckCache<TSConfckParseResult>())\n./packages/vite/src/node/plugins/esbuild.ts-481-  }\n./packages/vite/src/node/plugins/esbuild.ts-482-  let cache = tsconfckCacheMap.get(config)\n./packages/vite/src/node/plugins/esbuild.ts-483-  if (!cache) {\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/esbuild.ts\\\",\\\"old\\\":\\\"return (globalTSConfckCache ??= new TSConfckCache<TSConfckParseResult>())\\\",\\\"new\\\":\\\"return (globalTSConfckCache ??= new TSConfckCacheNext<TSConfckParseResult>())\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated `getTSConfckCache` to instantiate `TSConfckCacheNext`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

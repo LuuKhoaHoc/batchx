@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-01",
+  "kind": "drift",
+  "arm": "patchloom-cli",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 9.4,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 9094,
+  "out": 159,
+  "cached": 0,
+  "first_in": 2872,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `globEntries` change the line `...(environment.config.optimizeDeps.entries` to `...(environment.config.optimizeDeps.entriesNext`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"\\\\.\\\\.\\\\.\\\\(environment\\\\.config\\\\.optimizeDeps\\\\.entries\",\"path\":\".\",\"glob\":\"\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/optimizer/scan.ts-357-      `**/${environment.config.build.outDir}/**`,\npackages/vite/src/node/optimizer/scan.ts-358-      // if there aren't explicit entries, also ignore other common folders\npackages/vite/src/node/optimizer/scan.ts:359:      ...(environment.config.optimizeDeps.entries\npackages/vite/src/node/optimizer/scan.ts-360-        ? []\npackages/vite/src/node/optimizer/scan.ts-361-        : [`**/__tests__/**`, `**/coverage/**`]),"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/optimizer/scan.ts\\\",\\\"old\\\":\\\"...(environment.config.optimizeDeps.entries\\\",\\\"new\\\":\\\"...(environment.config.optimizeDeps.entriesNext\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated `globEntries` to use `environment.config.optimizeDeps.entriesNext`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

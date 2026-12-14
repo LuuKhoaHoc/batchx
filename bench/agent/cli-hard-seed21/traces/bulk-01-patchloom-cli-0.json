@@ -1,0 +1,46 @@
+{
+ "row": {
+  "task": "bulk-01",
+  "kind": "bulk",
+  "arm": "patchloom-cli",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 16.9,
+  "turns": 2,
+  "tool_calls": 1,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 7275,
+  "out": 669,
+  "cached": 0,
+  "first_in": 3299,
+  "ended": "done",
+  "tools_used": [
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/external.ts`: change the line `return processedIds.get(id)!` to `return processedIdsNext.get(id)!`\n- `packages/vite/src/node/watch.ts`: change the line `'**/test-results/**', // Playwright` to `'**/test-resultsNext/**', // Playwright`\n- `packages/vite/src/node/http.ts`: change the line `return createServer(app)` to `return createServerNext(app)`\n- `packages/vite/src/node/server/middlewares/proxy.ts`: change the line `if (!res.headersSent && !res.writableEnded) {` to `if (!res.headersSentNext && !res.writableEnded) {`\n- `packages/vite/src/node/logger.ts`: change the line `if (options.clear) {` to `if (options.clearNext) {`\n- `packages/vite/src/node/plugins/index.ts`: change the line `if (hook.order === 'post') {` to `if (hook.orderNext === 'post') {`\n- `packages/vite/src/node/packages.ts`: change the line `packageCache.forEach((pkg, cacheKey) => {` to `packageCache.forEach((pkg, cacheKeyNext) => {`\n- `packages/vite/src/node/plugins/css.ts`: change the line `const resolved = await atImportResolvers.css(` to `const resolved = await atImportResolversNext.css(`\n- `packages/vite/src/node/plugins/assetImportMetaUrl.ts`: change the line `let assetResolver: ResolveIdFn` to `let assetResolverNext: ResolveIdFn`\n- `packages/vite/src/node/plugins/dynamicImportVars.ts`: change the line `let needDynamicImportHelper = false` to `let needDynamicImportHelperNext = false`\n- `packages/vite/src/node/server/hmr.ts`: change the line `sortedPlugins.splice(pre++, 0, plugin)` to `sortedPlugins.spliceNext(pre++, 0, plugin)`\n- `packages/vite/src/node/constants.ts`: change the line `export const CLIENT_DIR = path.dirname(CLIENT_ENTRY)` to `export const CLIENT_DIRNext = path.dirname(CLIENT_ENTRY)`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/external.ts\\\",\\\"old\\\":\\\"return processedIds.get(id)!\\\",\\\"new\\\":\\\"return processedIdsNext.get(id)!\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/watch.ts\\\",\\\"old\\\":\\\"'**/test-results/**', // Playwright\\\",\\\"new\\\":\\\"'**/test-resultsNext/**', // Playwright\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/http.ts\\\",\\\"old\\\":\\\"return createServer(app)\\\",\\\"new\\\":\\\"return createServerNext(app)\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/proxy.ts\\\",\\\"old\\\":\\\"if (!res.headersSent && !res.writableEnded) {\\\",\\\"new\\\":\\\"if (!res.headersSentNext && !res.writableEnded) {\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/logger.ts\\\",\\\"old\\\":\\\"if (options.clear) {\\\",\\\"new\\\":\\\"if (options.clearNext) {\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/index.ts\\\",\\\"old\\\":\\\"if (hook.order === 'post') {\\\",\\\"new\\\":\\\"if (hook.orderNext === 'post') {\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/packages.ts\\\",\\\"old\\\":\\\"packageCache.forEach((pkg, cacheKey) => {\\\",\\\"new\\\":\\\"packageCache.forEach((pkg, cacheKeyNext) => {\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/css.ts\\\",\\\"old\\\":\\\"const resolved = await atImportResolvers.css(\\\",\\\"new\\\":\\\"const resolved = await atImportResolversNext.css(\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\\\",\\\"old\\\":\\\"let assetResolver: ResolveIdFn\\\",\\\"new\\\":\\\"let assetResolverNext: ResolveIdFn\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/dynamicImportVars.ts\\\",\\\"old\\\":\\\"let needDynamicImportHelper = false\\\",\\\"new\\\":\\\"let needDynamicImportHelperNext = false\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/hmr.ts\\\",\\\"old\\\":\\\"sortedPlugins.splice(pre++, 0, plugin)\\\",\\\"new\\\":\\\"sortedPlugins.spliceNext(pre++, 0, plugin)\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/constants.ts\\\",\\\"old\\\":\\\"export const CLIENT_DIR = path.dirname(CLIENT_ENTRY)\\\",\\\"new\\\":\\\"export const CLIENT_DIRNext = path.dirname(CLIENT_ENTRY)\\\",\\\"unique\\\":true,\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 applied all 12 requested line edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

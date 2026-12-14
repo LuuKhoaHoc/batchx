@@ -1,0 +1,72 @@
+{
+ "row": {
+  "task": "drift-06",
+  "kind": "drift",
+  "arm": "native",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 10.1,
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 2568,
+  "out": 185,
+  "cached": 0,
+  "first_in": 469,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "read_file",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `throttle` change the line `if (timerHandle) return` to `if (timerHandleNext) return`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"if \\\\(timerHandle\\\\) return\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/plugins/reporter.ts-353-  let timerHandle: NodeJS.Timeout | null = null\npackages/vite/src/node/plugins/reporter.ts-354-  return (...args: any[]) => {\npackages/vite/src/node/plugins/reporter.ts:355:    if (timerHandle) return\npackages/vite/src/node/plugins/reporter.ts-356-    fn(...args)\npackages/vite/src/node/plugins/reporter.ts-357-    timerHandle = setTimeout(() => {"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "read_file",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/reporter.ts\",\"offset\":340,\"limit\":30}"
+    }
+   ]
+  },
+  {
+   "tool": "   340\t  if (output.length < process.stdout.columns) {\n   341\t    process.stdout.write(output)\n   342\t  } else {\n   343\t    process.stdout.write(output.substring(0, process.stdout.columns - 1))\n   344\t  }\n   345\t}\n   346\t\n   347\tfunction clearLine() {\n   348\t  process.stdout.clearLine(0)\n   349\t  process.stdout.cursorTo(0)\n   350\t}\n   351\t\n   352\tfunction throttle(fn: Function) {\n   353\t  let timerHandle: NodeJS.Timeout | null = null\n   354\t  return (...args: any[]) => {\n   355\t    if (timerHandle) return\n   356\t    fn(...args)\n   357\t    timerHandle = setTimeout(() => {\n   358\t      timerHandle = null\n   359\t    }, 100)\n   360\t  }\n   361\t}\n   362\t"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/reporter.ts\",\"old_string\":\"    if (timerHandle) return\",\"new_string\":\"    if (timerHandleNext) return\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/reporter.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 changed the condition in `throttle` to `if (timerHandleNext) return`, keeping the indentation.",
+   "calls": []
+  }
+ ]
+}

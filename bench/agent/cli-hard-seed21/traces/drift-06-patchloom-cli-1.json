@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-06",
+  "kind": "drift",
+  "arm": "patchloom-cli",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 7.6,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 8925,
+  "out": 159,
+  "cached": 0,
+  "first_in": 2876,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `throttle` change the line `timerHandle = setTimeout(() => {` to `timerHandleNext = setTimeout(() => {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"rg -n -C 3 'timerHandle = setTimeout\\\\(\\\\(\\\\) =>' .\"}"
+    }
+   ]
+  },
+  {
+   "tool": "./packages/vite/src/node/plugins/reporter.ts-354-  return (...args: any[]) => {\n./packages/vite/src/node/plugins/reporter.ts-355-    if (timerHandle) return\n./packages/vite/src/node/plugins/reporter.ts-356-    fn(...args)\n./packages/vite/src/node/plugins/reporter.ts:357:    timerHandle = setTimeout(() => {\n./packages/vite/src/node/plugins/reporter.ts-358-      timerHandle = null\n./packages/vite/src/node/plugins/reporter.ts-359-    }, 100)\n./packages/vite/src/node/plugins/reporter.ts-360-  }\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/reporter.ts\\\",\\\"old\\\":\\\"timerHandle = setTimeout(() => {\\\",\\\"new\\\":\\\"timerHandleNext = setTimeout(() => {\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated the `throttle` line in `packages/vite/src/node/plugins/reporter.ts`, keeping its indentation.",
+   "calls": []
+  }
+ ]
+}

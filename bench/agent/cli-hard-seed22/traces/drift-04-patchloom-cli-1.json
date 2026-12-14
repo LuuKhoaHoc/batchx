@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-04",
+  "kind": "drift",
+  "arm": "patchloom-cli",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 10.0,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 8940,
+  "out": 161,
+  "cached": 0,
+  "first_in": 2885,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `__vite__injectQuery` change the line `const pathname = url.replace(/[?#].*$/, '')` to `const pathnameNext = url.replace(/[?#].*$/, '')`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"const pathname = url\\\\.replace\",\"path\":\".\",\"glob\":\"*\",\"context\":0,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/plugins/importAnalysis.ts:1060:  const pathname = url.replace(/[?#].*$/, '')"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/importAnalysis.ts\\\",\\\"old\\\":\\\"const pathname = url.replace(/[?#].*$/, '')\\\",\\\"new\\\":\\\"const pathnameNext = url.replace(/[?#].*$/, '')\\\",\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Renamed `pathname` to `pathnameNext` in `__vite__injectQuery`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

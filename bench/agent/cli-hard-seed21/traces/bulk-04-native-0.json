@@ -1,0 +1,189 @@
+{
+ "row": {
+  "task": "bulk-04",
+  "kind": "bulk",
+  "arm": "native",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 40.6,
+  "turns": 13,
+  "tool_calls": 12,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 19625,
+  "out": 767,
+  "cached": 0,
+  "first_in": 951,
+  "ended": "done",
+  "tools_used": [
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/resolve.ts`: change the line `} else if (typeof data[field] === 'string') {` to `} else if (typeof data[fieldNext] === 'string') {`\n- `packages/vite/src/node/config.ts`: change the line `): EnvironmentOptions {` to `): EnvironmentOptionsNext {`\n- `packages/vite/src/node/server/index.ts`: change the line `middlewares.stack = newServer.middlewares.stack` to `middlewaresNext.stack = newServer.middlewares.stack`\n- `packages/vite/src/node/ssr/ssrModuleLoader.ts`: change the line `return super.directRequest(url, mod, callstack)` to `return superNext.directRequest(url, mod, callstack)`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `channel: environment.hot as NormalizedServerHotChannel,` to `channel: environment.hot as NormalizedServerHotChannelNext,`\n- `packages/vite/src/node/plugins/assetImportMetaUrl.ts`: change the line `name: 'vite:asset-import-meta-url',` to `nameNext: 'vite:asset-import-meta-url',`\n- `packages/vite/src/node/cli.ts`: change the line `server.bindCLIShortcuts({ print: true, customShortcuts })` to `server.bindCLIShortcuts({ print: true, customShortcutsNext })`\n- `packages/vite/src/node/server/openBrowser.ts`: change the line `return new Promise((resolve, reject) => {` to `return new PromiseNext((resolve, reject) => {`\n- `packages/vite/src/node/plugins/esbuild.ts`: change the line `type: 'full-reload',` to `type: 'fullNext-reload',`\n- `packages/vite/src/node/baseEnvironment.ts`: change the line `getTopLevelConfig(): ResolvedConfig {` to `getTopLevelConfigNext(): ResolvedConfig {`\n- `packages/vite/src/node/server/middlewares/error.ts`: change the line `plugin: (err as RollupError).plugin,` to `plugin: (err as RollupError).pluginNext,`\n- `packages/vite/src/node/plugins/optimizedDeps.ts`: change the line `const debug = createDebugger('vite:optimize-deps')` to `const debug = createDebugger('vite:optimizeNext-deps')`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"old_string\":\"} else if (typeof data[field] === 'string') {\",\"new_string\":\"} else if (typeof data[fieldNext] === 'string') {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/resolve.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/config.ts\",\"old_string\":\"): EnvironmentOptions {\",\"new_string\":\"): EnvironmentOptionsNext {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/config.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/index.ts\",\"old_string\":\"middlewares.stack = newServer.middlewares.stack\",\"new_string\":\"middlewaresNext.stack = newServer.middlewares.stack\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/index.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"old_string\":\"return super.directRequest(url, mod, callstack)\",\"new_string\":\"return superNext.directRequest(url, mod, callstack)\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/ssr/ssrModuleLoader.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\",\"old_string\":\"channel: environment.hot as NormalizedServerHotChannel,\",\"new_string\":\"channel: environment.hot as NormalizedServerHotChannelNext,\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/ssr/runtime/serverModuleRunner.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\",\"old_string\":\"name: 'vite:asset-import-meta-url',\",\"new_string\":\"nameNext: 'vite:asset-import-meta-url',\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/assetImportMetaUrl.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/cli.ts\",\"old_string\":\"server.bindCLIShortcuts({ print: true, customShortcuts })\",\"new_string\":\"server.bindCLIShortcuts({ print: true, customShortcutsNext })\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/cli.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/openBrowser.ts\",\"old_string\":\"return new Promise((resolve, reject) => {\",\"new_string\":\"return new PromiseNext((resolve, reject) => {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/openBrowser.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/esbuild.ts\",\"old_string\":\"type: 'full-reload',\",\"new_string\":\"type: 'fullNext-reload',\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/esbuild.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/baseEnvironment.ts\",\"old_string\":\"getTopLevelConfig(): ResolvedConfig {\",\"new_string\":\"getTopLevelConfigNext(): ResolvedConfig {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/baseEnvironment.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/middlewares/error.ts\",\"old_string\":\"plugin: (err as RollupError).plugin,\",\"new_string\":\"plugin: (err as RollupError).pluginNext,\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/middlewares/error.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/optimizedDeps.ts\",\"old_string\":\"const debug = createDebugger('vite:optimize-deps')\",\"new_string\":\"const debug = createDebugger('vite:optimizeNext-deps')\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/optimizedDeps.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 applied all 12 requested line edits.",
+   "calls": []
+  }
+ ]
+}

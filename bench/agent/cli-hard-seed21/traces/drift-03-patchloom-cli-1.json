@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-03",
+  "kind": "drift",
+  "arm": "patchloom-cli",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 12.4,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 8922,
+  "out": 159,
+  "cached": 0,
+  "first_in": 2875,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getSortedHotUpdatePlugins` change the line `if (!sortedPlugins) {` to `if (!sortedPluginsNext) {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"if \\\\(!sortedPlugins\\\\) \\\\{\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/server/hmr.ts-365-function getSortedHotUpdatePlugins(environment: Environment): Plugin[] {\npackages/vite/src/node/server/hmr.ts-366-  let sortedPlugins = sortedHotUpdatePluginsCache.get(environment) as Plugin[]\npackages/vite/src/node/server/hmr.ts:367:  if (!sortedPlugins) {\npackages/vite/src/node/server/hmr.ts-368-    sortedPlugins = getSortedPluginsByHotUpdateHook(environment.plugins)\npackages/vite/src/node/server/hmr.ts-369-    sortedHotUpdatePluginsCache.set(environment, sortedPlugins)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/hmr.ts\\\",\\\"old\\\":\\\"if (!sortedPlugins) {\\\",\\\"new\\\":\\\"if (!sortedPluginsNext) {\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Changed the condition in `getSortedHotUpdatePlugins` to check `sortedPluginsNext`, keeping the indentation.",
+   "calls": []
+  }
+ ]
+}

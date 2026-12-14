@@ -1,0 +1,72 @@
+{
+ "row": {
+  "task": "drift-01",
+  "kind": "drift",
+  "arm": "native",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 12.2,
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 2779,
+  "out": 178,
+  "cached": 0,
+  "first_in": 478,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "grep",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getCommonBase` change the line `const dirS = bases[0].split('/')` to `const dirSNext = bases[0].split('/')`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"const dirS = bases\\\\[0\\\\]\\\\.split\\\\('/')\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "No matches found"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"getCommonBase|dirS\",\"path\":\".\",\"glob\":\"*\",\"context\":3,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/utils.ts-579-      }\npackages/vite/src/node/utils.ts-580-    }\npackages/vite/src/node/utils.ts-581-  }\npackages/vite/src/node/utils.ts:582:  for (const file of fs.readdirSync(dir)) {\npackages/vite/src/node/utils.ts-583-    if (skipInDir.includes(file)) {\npackages/vite/src/node/utils.ts-584-      continue\npackages/vite/src/node/utils.ts-585-    }\n--\npackages/vite/src/node/utils.ts-592-}\npackages/vite/src/node/utils.ts-593-\npackages/vite/src/node/utils.ts-594-export function copyDir(srcDir: string, destDir: string): void {\npackages/vite/src/node/utils.ts:595:  fs.mkdirSync(destDir, { recursive: true })\npackages/vite/src/node/utils.ts:596:  for (const file of fs.readdirSy"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/importMetaGlob.ts\",\"old_string\":\"  const dirS = bases[0].split('/')\",\"new_string\":\"  const dirSNext = bases[0].split('/')\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/importMetaGlob.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 Renamed `dirS` to `dirSNext` in `getCommonBase`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

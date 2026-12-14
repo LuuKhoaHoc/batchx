@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-06",
+  "kind": "drift",
+  "arm": "edit",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 7.2,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 3351,
+  "out": 121,
+  "cached": 0,
+  "first_in": 970,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `throttle` change the line `if (timerHandle) return` to `if (timerHandleNext) return`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"if \\\\(timerHandle\\\\) return\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/plugins/reporter.ts-353-  let timerHandle: NodeJS.Timeout | null = null\npackages/vite/src/node/plugins/reporter.ts-354-  return (...args: any[]) => {\npackages/vite/src/node/plugins/reporter.ts:355:    if (timerHandle) return\npackages/vite/src/node/plugins/reporter.ts-356-    fn(...args)\npackages/vite/src/node/plugins/reporter.ts-357-    timerHandle = setTimeout(() => {"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/reporter.ts\",\"ops\":[{\"old\":\"    if (timerHandle) return\",\"new\":\"    if (timerHandleNext) return\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/plugins/reporter.ts\":\"5167217883dd7666\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Updated the `throttle` condition to check `timerHandleNext`, keeping the indentation.",
+   "calls": []
+  }
+ ]
+}

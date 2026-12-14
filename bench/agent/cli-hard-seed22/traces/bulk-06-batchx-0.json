@@ -1,0 +1,72 @@
+{
+ "row": {
+  "task": "bulk-06",
+  "kind": "bulk",
+  "arm": "batchx",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 26.1,
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 8795,
+  "out": 891,
+  "cached": 0,
+  "first_in": 1536,
+  "ended": "done",
+  "tools_used": [
+   "probe",
+   "probe",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/worker.ts`: change the line `const { fileNameHash } = workerMap` to `const { fileNameHashNext } = workerMap`\n- `packages/vite/src/node/plugins/clientInjections.ts`: change the line `const overlay = hmrConfig?.overlay !== false` to `const overlay = hmrConfigNext?.overlay !== false`\n- `packages/vite/src/node/plugins/preAlias.ts`: change the line `const resolvedId = cleanUrl(resolved.id)` to `const resolvedIdNext = cleanUrl(resolved.id)`\n- `packages/vite/src/node/logger.ts`: change the line `error(msg: string, options?: LogErrorOptions): void` to `error(msg: string, optionsNext?: LogErrorOptions): void`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `let handler: ((data: HotPayload) => void) | undefined` to `let handler: ((data: HotPayloadNext) => void) | undefined`\n- `packages/vite/src/node/plugins/css.ts`: change the line `path.join(dir, '*'),` to `path.joinNext(dir, '*'),`\n- `packages/vite/src/node/optimizer/esbuildDepPlugin.ts`: change the line `const esmPackageCache: PackageCache = new Map()` to `const esmPackageCache: PackageCacheNext = new Map()`\n- `packages/vite/src/node/plugins/modulePreloadPolyfill.ts`: change the line `declare const MutationObserver: any` to `declareNext const MutationObserver: any`\n- `packages/vite/src/node/baseEnvironment.ts`: change the line `_plugins: Plugin[] | undefined` to `_plugins: PluginNext[] | undefined`\n- `packages/vite/src/node/plugins/importAnalysis.ts`: change the line `importSpec: ImportSpecifier,` to `importSpec: ImportSpecifierNext,`\n- `packages/vite/src/node/server/middlewares/error.ts`: change the line `<title>Error</title>` to `<title>ErrorNext</title>`\n- `packages/vite/src/node/server/index.ts`: change the line `.on('error', () => {` to `.on('errorNext', () => {`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"const \\\\{ fileNameHash \\\\} = workerMap|const overlay = hmrConfig\\\\?\\\\.overlay !== false|const resolvedId = cleanUrl\\\\(resolved.id\\\\)|error\\\\(msg: string, options\\\\?: LogErrorOptions\\\\): void|let handler: \\\\(\\\\(data: HotPayload\\\\) => void\\\\) \\\\| undefined|path\\\\.join\\\\(dir, '\\\\*'\\\\),|const esmPackageCache: PackageCache = new Map\\\\(\\\\)|declare const MutationObserver: any|_plugins: Plugin\\\\[\\\\] \\\\| undefined|importSpec: ImportSpecifier,|<title>Error</title>|\\\\.on\\\\('error', \\\\(\\\\) => \\\\{\"}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"const \\\\{ fileNameHash \\\\} = workerMap|const overlay = hmrConfig\\\\?\\\\.overlay !== false|const resolvedId = cleanUrl\\\\(resolved.id\\\\)|error\\\\(msg: string, options\\\\?: LogErrorOptions\\\\): void|let handler: \\\\(\\\\(data: HotPayload\\\\) => void\\\\) \\\\| undefined|path\\\\.join\\\\(dir, '\\\\*'\\\\),|const esmPackageCache: PackageCache = new Map\\\\(\\\\)|declare const MutationObserver: any|_plugins: Plugin\\\\[\\\\] \\\\| undefined|importSpec: ImportSpecifier,|<title>Error</title>|\\\\.on\\\\('error', \\\\(\\\\) => \\\\{\" in . -> 0 matches in 0 files\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"const { fileNameHash } = workerMap\"},{\"pattern\":\"const overlay = hmrConfig?.overlay !== false\"},{\"pattern\":\"const resolvedId = cleanUrl(resolved.id)\"},{\"pattern\":\"error(msg: string, options?: LogErrorOptions): void\"},{\"pattern\":\"let handler: ((data: HotPayload) => void) | undefined\"},{\"pattern\":\"path.join(dir, '*'),\"},{\"pattern\":\"const esmPackageCache: PackageCache = new Map()\"},{\"pattern\":\"declare const MutationObserver: any\"},{\"pattern\":\"_plugins: Plugin[] | undefined\"},{\"pattern\":\"importSpec: ImportSpecifier,\"},{\"pattern\":\"<title>Error</title>\"},{\"pattern\":\".on('error', () => {\"}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"const { fileNameHash } = workerMap\" in . -> 1 matches in 1 files\npackages/vite/src/node/plugins/worker.ts:428:        const { fileNameHash } = workerMap\n== search \"const overlay = hmrConfig?.overlay !== false\" in . -> 1 matches in 1 files\npackages/vite/src/node/plugins/clientInjections.ts:48:      const overlay = hmrConfig?.overlay !== false\n== search \"const resolvedId = cleanUrl(resolved.id)\" in . -> 1 matches in 1 files\npackages/vite/src/node/plugins/preAlias.ts:58:            const resolvedId = cleanUrl(resolved.id)\n== search \"error(msg: string, options?: LogErrorOptions): void\" in . -> 1 matches in 1 files\npackages/vite/src/node/logger.ts:14:  error(msg: string, options?: LogE"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/worker.ts\",\"ops\":[{\"old\":\"const { fileNameHash } = workerMap\",\"new\":\"const { fileNameHashNext } = workerMap\"}]},{\"file\":\"packages/vite/src/node/plugins/clientInjections.ts\",\"ops\":[{\"old\":\"const overlay = hmrConfig?.overlay !== false\",\"new\":\"const overlay = hmrConfigNext?.overlay !== false\"}]},{\"file\":\"packages/vite/src/node/plugins/preAlias.ts\",\"ops\":[{\"old\":\"const resolvedId = cleanUrl(resolved.id)\",\"new\":\"const resolvedIdNext = cleanUrl(resolved.id)\"}]},{\"file\":\"packages/vite/src/node/logger.ts\",\"ops\":[{\"old\":\"error(msg: string, options?: LogErrorOptions): void\",\"new\":\"error(msg: string, optionsNext?: LogErrorOptions): void\"}]},{\"file\":\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\",\"ops\":[{\"old\":\"let handler: ((data: HotPayload) => void) | undefined\",\"new\":\"let handler: ((data: HotPayloadNext) => void) | undefined\"}]},{\"file\":\"packages/vite/src/node/plugins/css.ts\",\"ops\":[{\"old\":\"path.join(dir, '*'),\",\"new\":\"path.joinNext(dir, '*'),\"}]},{\"file\":\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\",\"ops\":[{\"old\":\"const esmPackageCache: PackageCache = new Map()\",\"new\":\"const esmPackageCache: PackageCacheNext = new Map()\"}]},{\"file\":\"packages/vite/src/node/plugins/modulePreloadPolyfill.ts\",\"ops\":[{\"old\":\"declare const MutationObserver: any\",\"new\":\"declareNext const MutationObserver: any\"}]},{\"file\":\"packages/vite/src/node/baseEnvironment.ts\",\"ops\":[{\"old\":\"_plugins: Plugin[] | undefined\",\"new\":\"_plugins: PluginNext[] | undefined\"}]},{\"file\":\"packages/vite/src/node/plugins/importAnalysis.ts\",\"ops\":[{\"old\":\"importSpec: ImportSpecifier,\",\"new\":\"importSpec: ImportSpecifierNext,\"}]},{\"file\":\"packages/vite/src/node/server/middlewares/error.ts\",\"ops\":[{\"old\":\"<title>Error</title>\",\"new\":\"<title>ErrorNext</title>\"}]},{\"file\":\"packages/vite/src/node/server/index.ts\",\"ops\":[{\"old\":\".on('error', () => {\",\"new\":\".on('errorNext', () => {\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":12,\"replacements\":12,\"verify\":[],\"after_omitted\":12}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Made all 12 requested line edits.",
+   "calls": []
+  }
+ ]
+}

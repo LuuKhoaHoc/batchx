@@ -74,6 +74,8 @@ const ALSO_AT_MAX: usize = 4;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ApplyRequest {
+    /// Defaults to the current directory, as `git` does.
+    #[serde(default = "crate::guard::default_root")]
     root: PathBuf,
     #[serde(default)]
     dry_run: bool,

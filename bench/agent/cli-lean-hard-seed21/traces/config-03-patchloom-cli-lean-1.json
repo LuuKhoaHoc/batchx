@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "config-03",
+  "kind": "config",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 9.5,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4542,
+  "out": 187,
+  "cached": 0,
+  "first_in": 1337,
+  "ended": "done",
+  "tools_used": [
+   "read_file",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In `.github/workflows/ci.yml` change `node-version` to 24 and add a step `- run: pnpm lint` after the test step. Keep the comments and the rest of the file as it is."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "read_file",
+     "args": "{\"path\":\".github/workflows/ci.yml\",\"offset\":1,\"limit\":200}"
+    }
+   ]
+  },
+  {
+   "tool": "     1\t# Continuous integration\n     2\tname: ci\n     3\ton: [push]\n     4\tjobs:\n     5\t  test:\n     6\t    runs-on: ubuntu-latest\n     7\t    steps:\n     8\t      - uses: actions/checkout@v4\n     9\t      # the node version must match .nvmrc\n    10\t      - uses: actions/setup-node@v4\n    11\t        with:\n    12\t          node-version: 18\n    13\t      - run: pnpm install\n    14\t      - run: pnpm test\n    15\t"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\".github/workflows/ci.yml\\\",\\\"old\\\":\\\"node-version: 18\\\",\\\"new\\\":\\\"node-version: 24\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\".github/workflows/ci.yml\\\",\\\"old\\\":\\\"      - run: pnpm test\\\\n\\\",\\\"new\\\":\\\"      - run: pnpm test\\\\n      - run: pnpm lint\\\\n\\\",\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated Node to 24 and added `pnpm lint` after the test step.",
+   "calls": []
+  }
+ ]
+}

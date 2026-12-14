@@ -1,0 +1,85 @@
+{
+ "row": {
+  "task": "drift-01",
+  "kind": "drift",
+  "arm": "patchloom-cli",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 16.3,
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 15360,
+  "out": 220,
+  "cached": 0,
+  "first_in": 2872,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "read_file",
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `globEntries` change the line `...(environment.config.optimizeDeps.entries` to `...(environment.config.optimizeDeps.entriesNext`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"rg -n -C 3 'environment\\\\.config\\\\.optimizeDeps\\\\.entries' .\"}"
+    }
+   ]
+  },
+  {
+   "tool": "./packages/vite/src/node/optimizer/scan.ts-247-async function computeEntries(environment: ScanEnvironment) {\n./packages/vite/src/node/optimizer/scan.ts-248-  let entries: string[] = []\n./packages/vite/src/node/optimizer/scan.ts-249-\n./packages/vite/src/node/optimizer/scan.ts:250:  const explicitEntryPatterns = environment.config.optimizeDeps.entries\n./packages/vite/src/node/optimizer/scan.ts-251-  const buildInput = environment.config.build.rollupOptions?.input\n./packages/vite/src/node/optimizer/scan.ts-252-\n./packages/vite/src/node/optimizer/scan.ts-253-  if (explicitEntryPatterns) {\n--\n./packages/vite/src/node/optimizer/scan.ts-356-      '**/node_modules/**',\n./packages/vite/src/node/optim"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "read_file",
+     "args": "{\"path\":\"packages/vite/src/node/optimizer/scan.ts\",\"offset\":350,\"limit\":20}"
+    }
+   ]
+  },
+  {
+   "tool": "   350\t    )\n   351\t  }\n   352\t  return glob(pattern, {\n   353\t    absolute: true,\n   354\t    cwd: environment.config.root,\n   355\t    ignore: [\n   356\t      '**/node_modules/**',\n   357\t      `**/${environment.config.build.outDir}/**`,\n   358\t      // if there aren't explicit entries, also ignore other common folders\n   359\t      ...(environment.config.optimizeDeps.entries\n   360\t        ? []\n   361\t        : [`**/__tests__/**`, `**/coverage/**`]),\n   362\t    ],\n   363\t  })\n   364\t}\n   365\t\n   366\texport const scriptRE =\n   367\t  /(<script(?:\\s+[a-z_:][-\\w:]*(?:\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\"'<>=\\s]+))?)*\\s*>)(.*?)<\\/script>/gis\n   368\texport const commentRE = /<!--.*?-->/gs\n   369\tconst srcR"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"sed -n '350,365p' packages/vite/src/node/optimizer/scan.ts\"}"
+    }
+   ]
+  },
+  {
+   "tool": ")\n  }\n  return glob(pattern, {\n    absolute: true,\n    cwd: environment.config.root,\n    ignore: [\n      '**/node_modules/**',\n      `**/${environment.config.build.outDir}/**`,\n      // if there aren't explicit entries, also ignore other common folders\n      ...(environment.config.optimizeDeps.entries\n        ? []\n        : [`**/__tests__/**`, `**/coverage/**`]),\n    ],\n  })\n}\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/optimizer/scan.ts\\\",\\\"old\\\":\\\"...(environment.config.optimizeDeps.entries\\\",\\\"new\\\":\\\"...(environment.config.optimizeDeps.entriesNext\\\",\\\"unique\\\":true,\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated `globEntries` to use `environment.config.optimizeDeps.entriesNext`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

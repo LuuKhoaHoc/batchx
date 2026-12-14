@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-03",
+  "kind": "drift",
+  "arm": "edit",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 14.1,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 3363,
+  "out": 130,
+  "cached": 0,
+  "first_in": 976,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `watchPackageDataPlugin` change the line `const watchedDirs = new Set<string>()` to `const watchedDirsNext = new Set<string>()`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"const watchedDirs = new Set<string>\\\\(\\\\)\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/packages.ts-254-  // a list of files to watch before the plugin is ready\npackages/vite/src/node/packages.ts-255-  const watchQueue = new Set<string>()\npackages/vite/src/node/packages.ts:256:  const watchedDirs = new Set<string>()\npackages/vite/src/node/packages.ts-257-\npackages/vite/src/node/packages.ts-258-  const watchFileStub = (id: string) => {"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/packages.ts\",\"ops\":[{\"old\":\"  const watchedDirs = new Set<string>()\",\"new\":\"  const watchedDirsNext = new Set<string>()\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/packages.ts\":\"b6c68e8036a934c5\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Renamed `watchedDirs` to `watchedDirsNext` in `watchPackageDataPlugin`.",
+   "calls": []
+  }
+ ]
+}

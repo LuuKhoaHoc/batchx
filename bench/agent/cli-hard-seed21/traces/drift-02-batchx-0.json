@@ -1,0 +1,72 @@
+{
+ "row": {
+  "task": "drift-02",
+  "kind": "drift",
+  "arm": "batchx",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 12.3,
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 5506,
+  "out": 162,
+  "cached": 0,
+  "first_in": 1101,
+  "ended": "done",
+  "tools_used": [
+   "probe",
+   "probe",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `packageEntryFailure` change the line `const err: any = new Error(` to `const err: any = new ErrorNext(`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"const err: any = new Error\\\\(\",\"context\":3}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"const err: any = new Error\\\\(\" in . -> 0 matches in 0 files\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"packageEntryFailure\",\"context\":5}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"packageEntryFailure\" in . -> 3 matches in 1 files\npackages/vite/src/node/plugins/resolve.ts-966-        setResolvedCache('.', resolvedEntryPoint, options)\npackages/vite/src/node/plugins/resolve.ts-967-        return resolvedEntryPoint + postfix\npackages/vite/src/node/plugins/resolve.ts-968-      }\npackages/vite/src/node/plugins/resolve.ts-969-    }\npackages/vite/src/node/plugins/resolve.ts-970-  } catch (e) {\npackages/vite/src/node/plugins/resolve.ts:971:    packageEntryFailure(id, e.message)\npackages/vite/src/node/plugins/resolve.ts-972-  }\npackages/vite/src/node/plugins/resolve.ts:973:  packageEntryFailure(id)\npackages/vite/src/node/plugins/resolve.ts-974-}\npackages/vite/src/nod"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/resolve.ts\",\"ops\":[{\"old\":\"  const err: any = new Error(\\n    `Failed to resolve entry for package\",\"new\":\"  const err: any = new ErrorNext(\\n    `Failed to resolve entry for package\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/plugins/resolve.ts\":\"972278907d5a91f9\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 changed the constructor in `packageEntryFailure` to `new ErrorNext(`.",
+   "calls": []
+  }
+ ]
+}

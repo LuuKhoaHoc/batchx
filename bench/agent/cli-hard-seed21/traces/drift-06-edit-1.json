@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-06",
+  "kind": "drift",
+  "arm": "edit",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 8.1,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 3359,
+  "out": 127,
+  "cached": 0,
+  "first_in": 974,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `throttle` change the line `timerHandle = setTimeout(() => {` to `timerHandleNext = setTimeout(() => {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"timerHandle = setTimeout\\\\(\\\\(\\\\) => \\\\{\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/plugins/reporter.ts-355-    if (timerHandle) return\npackages/vite/src/node/plugins/reporter.ts-356-    fn(...args)\npackages/vite/src/node/plugins/reporter.ts:357:    timerHandle = setTimeout(() => {\npackages/vite/src/node/plugins/reporter.ts-358-      timerHandle = null\npackages/vite/src/node/plugins/reporter.ts-359-    }, 100)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/reporter.ts\",\"ops\":[{\"old\":\"    timerHandle = setTimeout(() => {\",\"new\":\"    timerHandleNext = setTimeout(() => {\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/plugins/reporter.ts\":\"cd8cac97b9b729ce\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 changed the `throttle` line to use `timerHandleNext`.",
+   "calls": []
+  }
+ ]
+}

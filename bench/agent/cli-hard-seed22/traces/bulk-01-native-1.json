@@ -1,0 +1,189 @@
+{
+ "row": {
+  "task": "bulk-01",
+  "kind": "bulk",
+  "arm": "native",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 37.9,
+  "turns": 13,
+  "tool_calls": 12,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 19077,
+  "out": 736,
+  "cached": 0,
+  "first_in": 919,
+  "ended": "done",
+  "tools_used": [
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/server/middlewares/static.ts`: change the line `filePath = decodeURI(filePath)` to `filePathNext = decodeURI(filePath)`\n- `packages/vite/src/node/plugins/html.ts`: change the line `styleUrls.map(async (styleUrl) => ({` to `styleUrlsNext.map(async (styleUrl) => ({`\n- `packages/vite/src/node/server/moduleGraph.ts`: change the line `fileToModulesMap = new Map<string, Set<EnvironmentModuleNode>>()` to `fileToModulesMap = new Map<string, Set<EnvironmentModuleNodeNext>>()`\n- `packages/vite/src/node/server/environment.ts`: change the line `callOnCrawlEndWhenIdle,` to `callOnCrawlEndWhenIdleNext,`\n- `packages/vite/src/node/optimizer/esbuildDepPlugin.ts`: change the line `cjsPackageCache.clear()` to `cjsPackageCache.clearNext()`\n- `packages/vite/src/node/logger.ts`: change the line `clearScreen(type: LogType): void` to `clearScreenNext(type: LogType): void`\n- `packages/vite/src/node/ssr/ssrModuleLoader.ts`: change the line `protected override async directRequest(` to `protected override async directRequestNext(`\n- `packages/vite/src/node/plugins/clientInjections.ts`: change the line `'globalThis.process.env.NODE_ENV': nodeEnv,` to `'globalThis.processNext.env.NODE_ENV': nodeEnv,`\n- `packages/vite/src/node/assetSource.ts`: change the line `attributes[getAttrKey(attr)] = attr.value` to `attributes[getAttrKey(attrNext)] = attr.value`\n- `packages/vite/src/node/server/middlewares/proxy.ts`: change the line `const rewriteOriginHeader = (` to `const rewriteOriginHeaderNext = (`\n- `packages/vite/src/node/server/hmr.ts`: change the line `const { name, data: args } = data` to `const { name, data: args } = dataNext`\n- `packages/vite/src/node/ssr/ssrTransform.ts`: change the line `parent?.type === 'AssignmentPattern' &&` to `parentNext?.type === 'AssignmentPattern' &&`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/middlewares/static.ts\",\"old_string\":\"filePath = decodeURI(filePath)\",\"new_string\":\"filePathNext = decodeURI(filePath)\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/middlewares/static.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/html.ts\",\"old_string\":\"styleUrls.map(async (styleUrl) => ({\",\"new_string\":\"styleUrlsNext.map(async (styleUrl) => ({\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/html.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/moduleGraph.ts\",\"old_string\":\"fileToModulesMap = new Map<string, Set<EnvironmentModuleNode>>()\",\"new_string\":\"fileToModulesMap = new Map<string, Set<EnvironmentModuleNodeNext>>()\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/moduleGraph.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/environment.ts\",\"old_string\":\"callOnCrawlEndWhenIdle,\",\"new_string\":\"callOnCrawlEndWhenIdleNext,\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/environment.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\",\"old_string\":\"cjsPackageCache.clear()\",\"new_string\":\"cjsPackageCache.clearNext()\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/optimizer/esbuildDepPlugin.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/logger.ts\",\"old_string\":\"clearScreen(type: LogType): void\",\"new_string\":\"clearScreenNext(type: LogType): void\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/logger.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"old_string\":\"protected override async directRequest(\",\"new_string\":\"protected override async directRequestNext(\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/ssr/ssrModuleLoader.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/clientInjections.ts\",\"old_string\":\"'globalThis.process.env.NODE_ENV': nodeEnv,\",\"new_string\":\"'globalThis.processNext.env.NODE_ENV': nodeEnv,\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/clientInjections.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/assetSource.ts\",\"old_string\":\"attributes[getAttrKey(attr)] = attr.value\",\"new_string\":\"attributes[getAttrKey(attrNext)] = attr.value\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/assetSource.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/middlewares/proxy.ts\",\"old_string\":\"const rewriteOriginHeader = (\",\"new_string\":\"const rewriteOriginHeaderNext = (\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/middlewares/proxy.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/hmr.ts\",\"old_string\":\"const { name, data: args } = data\",\"new_string\":\"const { name, data: args } = dataNext\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/hmr.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/ssr/ssrTransform.ts\",\"old_string\":\"parent?.type === 'AssignmentPattern' &&\",\"new_string\":\"parentNext?.type === 'AssignmentPattern' &&\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/ssr/ssrTransform.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 made all 12 requested edits.",
+   "calls": []
+  }
+ ]
+}

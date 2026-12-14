@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-03",
+  "kind": "drift",
+  "arm": "patchloom-cli-lean",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 8.4,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4258,
+  "out": 153,
+  "cached": 0,
+  "first_in": 1325,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getSortedHotUpdatePlugins` change the line `if (!sortedPlugins) {` to `if (!sortedPluginsNext) {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"rg -n -C 3 'if \\\\(!sortedPlugins\\\\) \\\\{' .\"}"
+    }
+   ]
+  },
+  {
+   "tool": "./packages/vite/src/node/server/hmr.ts-364-const sortedHotUpdatePluginsCache = new WeakMap<Environment, Plugin[]>()\n./packages/vite/src/node/server/hmr.ts-365-function getSortedHotUpdatePlugins(environment: Environment): Plugin[] {\n./packages/vite/src/node/server/hmr.ts-366-  let sortedPlugins = sortedHotUpdatePluginsCache.get(environment) as Plugin[]\n./packages/vite/src/node/server/hmr.ts:367:  if (!sortedPlugins) {\n./packages/vite/src/node/server/hmr.ts-368-    sortedPlugins = getSortedPluginsByHotUpdateHook(environment.plugins)\n./packages/vite/src/node/server/hmr.ts-369-    sortedHotUpdatePluginsCache.set(environment, sortedPlugins)\n./packages/vite/src/node/server/hmr.ts-370-  }\n[exit cod"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/hmr.ts\\\",\\\"old\\\":\\\"if (!sortedPlugins) {\\\",\\\"new\\\":\\\"if (!sortedPluginsNext) {\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Changed the condition in `getSortedHotUpdatePlugins` to `if (!sortedPluginsNext) {`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

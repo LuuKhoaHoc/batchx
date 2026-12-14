@@ -1,0 +1,98 @@
+{
+ "row": {
+  "task": "bulk-01",
+  "kind": "bulk",
+  "arm": "batchx-cli-root",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 40.8,
+  "turns": 6,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 15399,
+  "out": 1688,
+  "cached": 0,
+  "first_in": 1653,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command",
+   "run_command",
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/server/middlewares/static.ts`: change the line `filePath = decodeURI(filePath)` to `filePathNext = decodeURI(filePath)`\n- `packages/vite/src/node/plugins/html.ts`: change the line `styleUrls.map(async (styleUrl) => ({` to `styleUrlsNext.map(async (styleUrl) => ({`\n- `packages/vite/src/node/server/moduleGraph.ts`: change the line `fileToModulesMap = new Map<string, Set<EnvironmentModuleNode>>()` to `fileToModulesMap = new Map<string, Set<EnvironmentModuleNodeNext>>()`\n- `packages/vite/src/node/server/environment.ts`: change the line `callOnCrawlEndWhenIdle,` to `callOnCrawlEndWhenIdleNext,`\n- `packages/vite/src/node/optimizer/esbuildDepPlugin.ts`: change the line `cjsPackageCache.clear()` to `cjsPackageCache.clearNext()`\n- `packages/vite/src/node/logger.ts`: change the line `clearScreen(type: LogType): void` to `clearScreenNext(type: LogType): void`\n- `packages/vite/src/node/ssr/ssrModuleLoader.ts`: change the line `protected override async directRequest(` to `protected override async directRequestNext(`\n- `packages/vite/src/node/plugins/clientInjections.ts`: change the line `'globalThis.process.env.NODE_ENV': nodeEnv,` to `'globalThis.processNext.env.NODE_ENV': nodeEnv,`\n- `packages/vite/src/node/assetSource.ts`: change the line `attributes[getAttrKey(attr)] = attr.value` to `attributes[getAttrKey(attrNext)] = attr.value`\n- `packages/vite/src/node/server/middlewares/proxy.ts`: change the line `const rewriteOriginHeader = (` to `const rewriteOriginHeaderNext = (`\n- `packages/vite/src/node/server/hmr.ts`: change the line `const { name, data: args } = data` to `const { name, data: args } = dataNext`\n- `packages/vite/src/node/ssr/ssrTransform.ts`: change the line `parent?.type === 'AssignmentPattern' &&` to `parentNext?.type === 'AssignmentPattern' &&`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx probe <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"files\\\":[\\\"packages/vite/src/node/server/middlewares/static.ts\\\",\\\"packages/vite/src/node/plugins/html.ts\\\",\\\"packages/vite/src/node/server/moduleGraph.ts\\\",\\\"packages/vite/src/node/server/environment.ts\\\",\\\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\\\",\\\"packages/vite/src/node/logger.ts\\\",\\\"packages/vite/src/node/ssr/ssrModuleLoader.ts\\\",\\\"packages/vite/src/node/plugins/clientInjections.ts\\\",\\\"packages/vite/src/node/assetSource.ts\\\",\\\"packages/vite/src/node/server/middlewares/proxy.ts\\\",\\\"packages/vite/src/node/server/hmr.ts\\\",\\\"packages/vite/src/node/ssr/ssrTransform.ts\\\"]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "batchx error: invalid probe request JSON: invalid type: string \"packages/vite/src/node/server/middlewares/static.ts\", expected struct FilesReq at line 1 column 74\n[exit code 1]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx probe <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"files\\\":[{\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/static.ts\\\",\\\"search\\\":\\\"filePath = decodeURI(filePath)\\\"},{\\\"path\\\":\\\"packages/vite/src/node/plugins/html.ts\\\",\\\"search\\\":\\\"styleUrls.map(async (styleUrl) => ({\\\"},{\\\"path\\\":\\\"packages/vite/src/node/server/moduleGraph.ts\\\",\\\"search\\\":\\\"fileToModulesMap = new Map<string, Set<EnvironmentModuleNode>>()\\\"},{\\\"path\\\":\\\"packages/vite/src/node/server/environment.ts\\\",\\\"search\\\":\\\"callOnCrawlEndWhenIdle,\\\"},{\\\"path\\\":\\\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\\\",\\\"search\\\":\\\"cjsPackageCache.clear()\\\"},{\\\"path\\\":\\\"packages/vite/src/node/logger.ts\\\",\\\"search\\\":\\\"clearScreen(type: LogType): void\\\"},{\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrModuleLoader.ts\\\",\\\"search\\\":\\\"protected override async directRequest(\\\"},{\\\"path\\\":\\\"packages/vite/src/node/plugins/clientInjections.ts\\\",\\\"search\\\":\\\"'globalThis.process.env.NODE_ENV': nodeEnv,\\\"},{\\\"path\\\":\\\"packages/vite/src/node/assetSource.ts\\\",\\\"search\\\":\\\"attributes[getAttrKey(attr)] = attr.value\\\"},{\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/proxy.ts\\\",\\\"search\\\":\\\"const rewriteOriginHeader = (\\\"},{\\\"path\\\":\\\"packages/vite/src/node/server/hmr.ts\\\",\\\"search\\\":\\\"const { name, data: args } = data\\\"},{\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrTransform.ts\\\",\\\"search\\\":\\\"parent?.type === 'AssignmentPattern' &&\\\"}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "batchx error: invalid probe request JSON: unknown field `search`, expected one of `glob`, `path`, `hidden`, `limit` at line 1 column 91\n[exit code 1]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx probe <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"files\\\":[{\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/static.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/plugins/html.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/server/moduleGraph.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/server/environment.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/logger.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrModuleLoader.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/plugins/clientInjections.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/assetSource.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/proxy.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/server/hmr.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrTransform.ts\\\"}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "batchx error: invalid probe request JSON: missing field `glob` at line 1 column 83\n[exit code 1]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"grep -nF -e 'filePath = decodeURI(filePath)' -e 'styleUrls.map(async (styleUrl) => ({' -e 'fileToModulesMap = new Map<string, Set<EnvironmentModuleNode>>()' -e 'callOnCrawlEndWhenIdle,' -e 'cjsPackageCache.clear()' -e 'clearScreen(type: LogType): void' -e 'protected override async directRequest(' -e \\\"'globalThis.process.env.NODE_ENV': nodeEnv,\\\" -e 'attributes[getAttrKey(attr)] = attr.value' -e 'const rewriteOriginHeader = (' -e 'const { name, data: args } = data' -e \\\"parent?.type === 'AssignmentPattern' &&\\\" packages/vite/src/node/server/middlewares/static.ts packages/vite/src/node/plugins/html.ts packages/vite/src/node/server/moduleGraph.ts packages/vite/src/node/server/environment.ts packages/vite/src/node/optimizer/esbuildDepPlugin.ts packages/vite/src/node/logger.ts packages/vite/src/node/ssr/ssrModuleLoader.ts packages/vite/src/node/plugins/clientInjections.ts packages/vite/src/node/assetSource.ts packages/vite/src/node/server/middlewares/proxy.ts packages/vite/src/node/server/hmr.ts packages/vite/src/node/ssr/ssrTransform.ts\"}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/server/middlewares/static.ts:75:        filePath = decodeURI(filePath)\npackages/vite/src/node/plugins/html.ts:680:          styleUrls.map(async (styleUrl) => ({\npackages/vite/src/node/server/moduleGraph.ts:96:  fileToModulesMap = new Map<string, Set<EnvironmentModuleNode>>()\npackages/vite/src/node/server/environment.ts:360:      callOnCrawlEndWhenIdle,\npackages/vite/src/node/optimizer/esbuildDepPlugin.ts:138:        cjsPackageCache.clear()\npackages/vite/src/node/logger.ts:15:  clearScreen(type: LogType): void\npackages/vite/src/node/ssr/ssrModuleLoader.ts:77:  protected override async directRequest(\npackages/vite/src/node/plugins/clientInjections.ts:111:          'globa"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx apply <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"edits\\\":[{\\\"file\\\":\\\"packages/vite/src/node/server/middlewares/static.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"filePath = decodeURI(filePath)\\\",\\\"new\\\":\\\"filePathNext = decodeURI(filePath)\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/plugins/html.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"styleUrls.map(async (styleUrl) => ({\\\",\\\"new\\\":\\\"styleUrlsNext.map(async (styleUrl) => ({\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/server/moduleGraph.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"fileToModulesMap = new Map<string, Set<EnvironmentModuleNode>>()\\\",\\\"new\\\":\\\"fileToModulesMap = new Map<string, Set<EnvironmentModuleNodeNext>>()\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/server/environment.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"callOnCrawlEndWhenIdle,\\\",\\\"new\\\":\\\"callOnCrawlEndWhenIdleNext,\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"cjsPackageCache.clear()\\\",\\\"new\\\":\\\"cjsPackageCache.clearNext()\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/logger.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"clearScreen(type: LogType): void\\\",\\\"new\\\":\\\"clearScreenNext(type: LogType): void\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/ssr/ssrModuleLoader.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"protected override async directRequest(\\\",\\\"new\\\":\\\"protected override async directRequestNext(\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/plugins/clientInjections.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"'globalThis.process.env.NODE_ENV': nodeEnv,\\\",\\\"new\\\":\\\"'globalThis.processNext.env.NODE_ENV': nodeEnv,\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/assetSource.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"attributes[getAttrKey(attr)] = attr.value\\\",\\\"new\\\":\\\"attributes[getAttrKey(attrNext)] = attr.value\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/server/middlewares/proxy.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"const rewriteOriginHeader = (\\\",\\\"new\\\":\\\"const rewriteOriginHeaderNext = (\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/server/hmr.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"const { name, data: args } = data\\\",\\\"new\\\":\\\"const { name, data: args } = dataNext\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/ssr/ssrTransform.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"parent?.type === 'AssignmentPattern' &&\\\",\\\"new\\\":\\\"parentNext?.type === 'AssignmentPattern' &&\\\"}]}],\\\"verify\\\":[\\\"git diff --check\\\"],\\\"on_verify_fail\\\":\\\"revert\\\"}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":12,\"replacements\":12,\"verify\":[{\"exit\":0}],\"after_omitted\":12}\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Applied all 12 requested edits, preserving indentation; `git diff --check` passed.",
+   "calls": []
+  }
+ ]
+}

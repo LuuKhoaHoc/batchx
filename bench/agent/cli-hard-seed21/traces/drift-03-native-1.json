@@ -1,0 +1,98 @@
+{
+ "row": {
+  "task": "drift-03",
+  "kind": "drift",
+  "arm": "native",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 20.8,
+  "turns": 6,
+  "tool_calls": 5,
+  "tool_errors": 1,
+  "stale": 0,
+  "in": 4801,
+  "out": 356,
+  "cached": 0,
+  "first_in": 472,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "str_replace",
+   "read_file",
+   "grep",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getSortedHotUpdatePlugins` change the line `if (!sortedPlugins) {` to `if (!sortedPluginsNext) {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"if \\\\(!sortedPlugins\\\\) \\\\{\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/server/hmr.ts-365-function getSortedHotUpdatePlugins(environment: Environment): Plugin[] {\npackages/vite/src/node/server/hmr.ts-366-  let sortedPlugins = sortedHotUpdatePluginsCache.get(environment) as Plugin[]\npackages/vite/src/node/server/hmr.ts:367:  if (!sortedPlugins) {\npackages/vite/src/node/server/hmr.ts-368-    sortedPlugins = getSortedPluginsByHotUpdateHook(environment.plugins)\npackages/vite/src/node/server/hmr.ts-369-    sortedHotUpdatePluginsCache.set(environment, sortedPlugins)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/hmr.ts\",\"old_string\":\"    if (!sortedPlugins) {\",\"new_string\":\"    if (!sortedPluginsNext) {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Error: old_string was not found in packages/vite/src/node/server/hmr.ts"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "read_file",
+     "args": "{\"path\":\"packages/vite/src/node/server/hmr.ts\",\"offset\":358,\"limit\":20}"
+    }
+   ]
+  },
+  {
+   "tool": "   358\t    }\n   359\t  }\n   360\t\n   361\t  return sortedPlugins\n   362\t}\n   363\t\n   364\tconst sortedHotUpdatePluginsCache = new WeakMap<Environment, Plugin[]>()\n   365\tfunction getSortedHotUpdatePlugins(environment: Environment): Plugin[] {\n   366\t  let sortedPlugins = sortedHotUpdatePluginsCache.get(environment) as Plugin[]\n   367\t  if (!sortedPlugins) {\n   368\t    sortedPlugins = getSortedPluginsByHotUpdateHook(environment.plugins)\n   369\t    sortedHotUpdatePluginsCache.set(environment, sortedPlugins)\n   370\t  }\n   371\t  return sortedPlugins\n   372\t}\n   373\t\n   374\texport async function handleHMRUpdate(\n   375\t  type: 'create' | 'delete' | 'update',\n   376\t  file: string,\n   377\t  server: Vi"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"sortedPlugins\",\"path\":\"packages/vite/src/node/server/hmr.ts\",\"glob\":\"*\",\"context\":4,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "334-\n335-export function getSortedPluginsByHotUpdateHook(\n336-  plugins: readonly Plugin[],\n337-): Plugin[] {\n338:  const sortedPlugins: Plugin[] = []\n339-  // Use indexes to track and insert the ordered plugins directly in the\n340-  // resulting array to avoid creating 3 extra temporary arrays per hook\n341-  let pre = 0,\n342-    normal = 0,\n--\n345-    const hook = plugin['hotUpdate'] ?? plugin['handleHotUpdate']\n346-    if (hook) {\n347-      if (typeof hook === 'object') {\n348-        if (hook.order === 'pre') {\n349:          sortedPlugins.splice(pre++, 0, plugin)\n350-          continue\n351-        }\n352-        if (hook.order === 'post') {\n353:          sortedPlugins.splice(pre + normal + "
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/hmr.ts\",\"old_string\":\"  if (!sortedPlugins) {\\n    sortedPlugins = getSortedPluginsByHotUpdateHook(environment.plugins)\",\"new_string\":\"  if (!sortedPluginsNext) {\\n    sortedPlugins = getSortedPluginsByHotUpdateHook(environment.plugins)\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/hmr.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 changed the condition to `if (!sortedPluginsNext) {` and kept the indentation.",
+   "calls": []
+  }
+ ]
+}

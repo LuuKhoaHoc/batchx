@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-04",
+  "kind": "drift",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 8.7,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4634,
+  "out": 165,
+  "cached": 0,
+  "first_in": 1335,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getImportMetaEnvKeyRe` change the line `importMetaEnvKeyReCache.set(marker, re)` to `importMetaEnvKeyReCacheNext.set(marker, re)`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"rg -n -C 5 'importMetaEnvKeyReCache\\\\.set\\\\(marker, re\\\\)' .\"}"
+    }
+   ]
+  },
+  {
+   "tool": "./packages/vite/src/node/plugins/define.ts-254-\n./packages/vite/src/node/plugins/define.ts-255-function getImportMetaEnvKeyRe(marker: string): RegExp {\n./packages/vite/src/node/plugins/define.ts-256-  let re = importMetaEnvKeyReCache.get(marker)\n./packages/vite/src/node/plugins/define.ts-257-  if (!re) {\n./packages/vite/src/node/plugins/define.ts-258-    re = new RegExp(`${marker}\\\\..+?\\\\b`, 'g')\n./packages/vite/src/node/plugins/define.ts:259:    importMetaEnvKeyReCache.set(marker, re)\n./packages/vite/src/node/plugins/define.ts-260-  }\n./packages/vite/src/node/plugins/define.ts-261-  return re\n./packages/vite/src/node/plugins/define.ts-262-}\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/define.ts\\\",\\\"old\\\":\\\"    importMetaEnvKeyReCache.set(marker, re)\\\",\\\"new\\\":\\\"    importMetaEnvKeyReCacheNext.set(marker, re)\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated the cache setter in `getImportMetaEnvKeyRe`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

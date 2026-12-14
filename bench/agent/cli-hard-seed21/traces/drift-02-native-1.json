@@ -1,0 +1,85 @@
+{
+ "row": {
+  "task": "drift-02",
+  "kind": "drift",
+  "arm": "native",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 13.3,
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 3949,
+  "out": 247,
+  "cached": 0,
+  "first_in": 473,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "grep",
+   "read_file",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `packageEntryFailure` change the line `const err: any = new Error(` to `const err: any = new ErrorNext(`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"const err: any = new Error\\\\(\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/ssr/fetchModule.ts-60-    })\npackages/vite/src/node/ssr/fetchModule.ts-61-    if (!resolved) {\npackages/vite/src/node/ssr/fetchModule.ts:62:      const err: any = new Error(\npackages/vite/src/node/ssr/fetchModule.ts-63-        `Cannot find module '${url}' imported from '${importer}'`,\npackages/vite/src/node/ssr/fetchModule.ts-64-      )\n--\npackages/vite/src/node/utils.ts-626-  }\npackages/vite/src/node/utils.ts-627-  if (dirents.some((dirent) => dirent.isSymbolicLink())) {\npackages/vite/src/node/utils.ts:628:    const err: any = new Error(\npackages/vite/src/node/utils.ts-629-      'Symbolic links are not supported in recursiveReaddir',\npackages/vite/src/node/utils.ts-63"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"packageEntryFailure\",\"path\":\"packages/vite/src\",\"glob\":\"*.ts\",\"context\":3,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/plugins/resolve.ts-968-      }\npackages/vite/src/node/plugins/resolve.ts-969-    }\npackages/vite/src/node/plugins/resolve.ts-970-  } catch (e) {\npackages/vite/src/node/plugins/resolve.ts:971:    packageEntryFailure(id, e.message)\npackages/vite/src/node/plugins/resolve.ts-972-  }\npackages/vite/src/node/plugins/resolve.ts:973:  packageEntryFailure(id)\npackages/vite/src/node/plugins/resolve.ts-974-}\npackages/vite/src/node/plugins/resolve.ts-975-\npackages/vite/src/node/plugins/resolve.ts:976:function packageEntryFailure(id: string, details?: string) {\npackages/vite/src/node/plugins/resolve.ts-977-  const err: any = new Error(\npackages/vite/src/node/plugins/resolve.ts-978- "
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "read_file",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"offset\":968,\"limit\":20}"
+    }
+   ]
+  },
+  {
+   "tool": "   968\t      }\n   969\t    }\n   970\t  } catch (e) {\n   971\t    packageEntryFailure(id, e.message)\n   972\t  }\n   973\t  packageEntryFailure(id)\n   974\t}\n   975\t\n   976\tfunction packageEntryFailure(id: string, details?: string) {\n   977\t  const err: any = new Error(\n   978\t    `Failed to resolve entry for package \"${id}\". ` +\n   979\t      `The package may have incorrect main/module/exports specified in its package.json` +\n   980\t      (details ? ': ' + details : '.'),\n   981\t  )\n   982\t  err.code = ERR_RESOLVE_PACKAGE_ENTRY_FAIL\n   983\t  throw err\n   984\t}\n   985\t\n   986\tfunction resolveExportsOrImports(\n   987\t  pkg: PackageData['data'],"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"old_string\":\"function packageEntryFailure(id: string, details?: string) {\\n  const err: any = new Error(\",\"new_string\":\"function packageEntryFailure(id: string, details?: string) {\\n  const err: any = new ErrorNext(\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/resolve.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 changed `packageEntryFailure` to use `new ErrorNext(`.",
+   "calls": []
+  }
+ ]
+}

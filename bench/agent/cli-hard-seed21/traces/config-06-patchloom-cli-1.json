@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "config-06",
+  "kind": "config",
+  "arm": "patchloom-cli",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 10.5,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 9098,
+  "out": 189,
+  "cached": 0,
+  "first_in": 2888,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In `.github/workflows/ci.yml` change `node-version` to 24 and add a step `- run: pnpm typecheck` after the test step. Keep the comments and the rest of the file as it is."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"cat .github/workflows/ci.yml\"}"
+    }
+   ]
+  },
+  {
+   "tool": "# Continuous integration\nname: ci\non: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      # the node version must match .nvmrc\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 18\n      - run: pnpm install\n      - run: pnpm test\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\".github/workflows/ci.yml\\\",\\\"old\\\":\\\"node-version: 18\\\",\\\"new\\\":\\\"node-version: 24\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\".github/workflows/ci.yml\\\",\\\"old\\\":\\\"      - run: pnpm test\\\\n\\\",\\\"new\\\":\\\"      - run: pnpm test\\\\n      - run: pnpm typecheck\\\\n\\\",\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated `.github/workflows/ci.yml` to use Node 24 and run `pnpm typecheck` after tests.",
+   "calls": []
+  }
+ ]
+}

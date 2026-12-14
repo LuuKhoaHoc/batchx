@@ -10,6 +10,13 @@ stop when it is done. Two arms get the same task, the same system prompt and the
   native   read_file (numbered lines, offset/limit), grep (ripgrep), str_replace (exact, must be
            unique unless replace_all) - the tool set of a typical coding agent
 
+More arms (--arms): edit = own read/grep + batchx `apply` over MCP; batchx-cli = own read/grep + a shell
+tool, `batchx apply` through it; patchloom-cli = the same with `patchloom tx`; patchloom-mcp = patchloom's own
+MCP server (core surface, its recommended one for coding agents). Needs --patchloom or PATCHLOOM for those.
+The -lean arms give patchloom the same footing as `edit`: patchloom-cli-lean is told only the tx invocation and the
+`replace` operation (verbatim from `patchloom schema --format prompt`), patchloom-mcp-lean offers only the read, search
+and write tools of the core surface (descriptions untouched).
+
 The fixture is the whole of vite's packages/vite/src/node (non-test .ts, 89 files), so finding
 the place is part of the job. Every task is generated from the real files with an expected result
 computed in Python; a trial is `ok` only when exactly the expected files exist with exactly the
@@ -426,15 +433,18 @@ class Native:
     RUN = {"type": "function", "function": {"name": "run_command", "description": "Run a shell command in the repository root. Returns its output and exit code.",
            "parameters": {"type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"]}}}
 
-    def __init__(self, root: Path, shell: bool = False):
+    def __init__(self, root: Path, shell: bool = False, env: dict = None, drop=()):
         self.root = root.resolve()
-        self.tools = self.TOOLS + ([self.RUN] if shell else [])
+        self.env = env
+        self.tools = [t for t in self.TOOLS if t["function"]["name"] not in drop] + ([self.RUN] if shell else [])
 
     def close(self):
         pass
 
     def call(self, name: str, a: dict):
         """(text, is_error)"""
+        if name not in {t["function"]["name"] for t in self.tools}:
+            return f"Error: unknown tool {name}", True
         try:
             if name == "read_file":
                 text = inside(self.root, a["path"]).read_text(encoding="utf-8")
@@ -469,7 +479,7 @@ class Native:
                 p.write_text(text.replace(old, new), encoding="utf-8")
                 return f"Edited {a['path']} ({n} replacement{'s' if n != 1 else ''})", False
             if name == "run_command":
-                r = subprocess.run(["sh", "-c", a["command"]], cwd=self.root, capture_output=True, text=True, timeout=60)
+                r = subprocess.run(["sh", "-c", a["command"]], cwd=self.root, capture_output=True, text=True, timeout=60, env=self.env)
                 return (r.stdout + r.stderr).strip()[:8000] + f"\n[exit code {r.returncode}]", False
             return f"Error: unknown tool {name}", True
         except Exception as e:  # a bad argument is the model's mistake, shown as a tool error
@@ -479,9 +489,9 @@ class Native:
 class Mcp:
     """A minimal MCP stdio client for `batchx mcp --root <root>`."""
 
-    def __init__(self, root: Path, exe: str, surface: str = None, allow_verify: bool = False):
-        cmd = [exe, "mcp", "--root", str(root)] + (["--surface", surface] if surface else []) + (["--allow-verify"] if allow_verify else [])
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+    def __init__(self, root: Path, exe: str, surface: str = None, allow_verify: bool = False, cmd: list = None, env: dict = None):
+        cmd = cmd or [exe, "mcp", "--root", str(root)] + (["--surface", surface] if surface else []) + (["--allow-verify"] if allow_verify else [])
+        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1, env=env)
         self.n = 0
         self.lines = queue.Queue()  # a reader thread, so a server that never answers times out instead of hanging the run
         threading.Thread(target=lambda: [self.lines.put(l) for l in self.p.stdout] + [self.lines.put(None)], daemon=True).start()
@@ -501,9 +511,9 @@ class Mcp:
             try:
                 line = self.lines.get(timeout=RPC_TIMEOUT)
             except queue.Empty:
-                raise RuntimeError(f"batchx mcp gave no answer to {method} within {RPC_TIMEOUT}s")
+                raise RuntimeError(f"mcp server gave no answer to {method} within {RPC_TIMEOUT}s")
             if line is None:
-                raise RuntimeError("batchx mcp closed its stdout")
+                raise RuntimeError("mcp server closed its stdout")
             msg = json.loads(line)
             if msg.get("id") == self.n:
                 if "error" in msg:
@@ -536,6 +546,111 @@ class Combo:
 
     def close(self):
         self.mcp.close()
+
+
+class PlMcp:
+    """patchloom's own MCP server on its `core` surface (what its rules recommend for coding agents) in place of the
+    agent's read, search and edit tools; the shell tool only where the job needs one, as for the native arm."""
+
+    def __init__(self, root: Path, pl: str, shell: bool, keep=None):
+        self.mcp = Mcp(root, None, cmd=[pl, "--cwd", str(root), "--contain", "mcp-server"], env=dict(os.environ, PATCHLOOM_MCP_SURFACE="core"))
+        self.native = Native(root, shell=shell)
+        self.tools = [t for t in self.mcp.tools if keep is None or t["function"]["name"] in keep] + ([Native.RUN] if shell else [])
+        self.keep = keep
+
+    def call(self, name: str, a: dict):
+        if self.keep is not None and name != "run_command" and name not in self.keep:
+            return f"Error: unknown tool {name}", True
+        return (self.native if name == "run_command" else self.mcp).call(name, a)
+
+    def close(self):
+        self.mcp.close()
+
+
+CFG = {"pl": None, "shims": {}, "docs": {}}  # filled by main: patchloom path, PATH shim dirs, CLI tool docs
+ARMS_ALL = ["batchx", "edit", "batchx-cli", "batchx-cli-root", "patchloom-mcp", "patchloom-mcp-lean", "patchloom-cli", "patchloom-cli-lean", "native"]
+PL_LEAN_TOOLS = ("read_file", "search_files", "replace_text", "batch_replace", "execute_plan")
+WRITE_TOOLS = {"apply", "str_replace", "replace_text", "batch_replace", "execute_plan", "doc_set", "md_replace_section"}
+
+
+def make_shims(base: Path, exe: str, pl: str):
+    """One bin dir per CLI arm holding only that arm's tool, so a model cannot reach the other one."""
+    for name, target in (("batchx", exe), ("patchloom", pl)):
+        if target:
+            d = base / f"shim-{name}"
+            d.mkdir(parents=True, exist_ok=True)
+            link = d / name
+            if link.exists() or link.is_symlink():
+                link.unlink()
+            link.symlink_to(Path(target).resolve())
+            CFG["shims"][name] = str(d)
+
+
+def cli_env(name: str) -> dict:
+    return dict(os.environ, PATH=CFG["shims"][name] + os.pathsep + os.environ["PATH"])
+
+
+def make_tools(arm: str, root: Path, exe: str, surface: str, shell: bool):
+    if arm == "batchx":
+        return Mcp(root, exe, surface, allow_verify=shell)
+    if arm == "edit":
+        return Combo(root, exe, shell)
+    if arm == "native":
+        return Native(root, shell=shell)
+    if arm in ("batchx-cli", "batchx-cli-root"):
+        return Native(root, shell=True, env=cli_env("batchx"), drop=("str_replace",))
+    if arm in ("patchloom-cli", "patchloom-cli-lean"):
+        return Native(root, shell=True, env=cli_env("patchloom"), drop=("str_replace",))
+    if arm == "patchloom-mcp":
+        return PlMcp(root, CFG["pl"], shell)
+    if arm == "patchloom-mcp-lean":
+        return PlMcp(root, CFG["pl"], shell, keep=PL_LEAN_TOOLS)
+    raise ValueError(arm)
+
+
+def arm_prompt(arm: str, rules: str) -> str:
+    if arm in ("batchx", "edit"):
+        return "\n\n" + rules
+    if arm in ("batchx-cli", "batchx-cli-root"):
+        return "\n\n" + rules + "\n\n" + CFG["docs"][arm]
+    if arm in ("patchloom-cli", "patchloom-cli-lean"):
+        return "\n\n" + CFG["docs"][arm]
+    return ""  # native and the patchloom MCP arms: the tools' own descriptions are the documentation
+
+
+def cli_docs(exe: str, pl: str) -> dict:
+    """What each CLI arm is told. batchx: the exact `apply` description and schema the `edit` MCP arm sees, so the two
+    differ in invocation only. patchloom: its own `schema --format prompt --tier weak` fragment, as llm_eval gives it."""
+    with tempfile.TemporaryDirectory() as td:
+        m = Mcp(Path(td), exe, "edit")
+        tool = next(t for t in m.tools if t["function"]["name"] == "apply")["function"]
+        m.close()
+    docs = {"batchx-cli": "The `batchx` command is on PATH. Send an `apply` request from the shell tool, the JSON on stdin with \"root\": \".\":\n\n"
+                          "batchx apply <<'EOF'\n{...request...}\nEOF\n\n" + tool["description"] + "\n\nRequest JSON Schema:\n" + json.dumps(tool["parameters"], separators=(",", ":"))}
+    # The MCP `edit` schema has no `root` (the server owns it) but the CLI requires it: 49 of 108 batchx-cli trials lost a turn to
+    # `missing field root`. The -root arm shows it in the example, so the CLI arm is not penalised for documentation copied from MCP.
+    docs["batchx-cli-root"] = docs["batchx-cli"].replace("{...request...}", '{"root":".", ...request...}').replace(
+        ', the JSON on stdin with "root": "."', ", the JSON on stdin. `root` is required on the CLI: always send \"root\":\".\"")
+    assert docs["batchx-cli-root"] != docs["batchx-cli"]
+    if pl:
+        prompt = subprocess.run([pl, "schema", "--format", "prompt", "--tier", "weak"], capture_output=True, text=True, check=True).stdout
+        docs["patchloom-cli"] = ("The `patchloom` command is on PATH. Edit files from the shell tool; several operations are applied atomically as a plan on stdin:\n\n"
+                                 "patchloom tx - --plan-format json --apply <<'EOF'\n{\"version\":1,\"operations\":[ ...operations... ]}\nEOF\n\n" + prompt)
+        sec = re.search(r"^## `replace`\n.*?(?=^## `)", prompt, re.S | re.M)
+        assert sec, "patchloom prompt fragment has no `replace` section"
+        docs["patchloom-cli-lean"] = ("The `patchloom` command is on PATH. Edit files from the shell tool; several operations are applied atomically as a plan on stdin:\n\n"
+                                      "patchloom tx - --plan-format json --apply <<'EOF'\n{\"version\":1,\"operations\":[ ...operations... ]}\nEOF\n\n" + sec.group(0).rstrip())
+    return docs
+
+
+def is_write(name: str, args) -> bool:
+    """The model's first write, where the drift task lets a concurrent writer append to the file."""
+    if name in WRITE_TOOLS:
+        return True
+    if name == "run_command" and isinstance(args, dict):
+        cmd = args.get("command") or ""
+        return bool(re.search(r"\bbatchx\s+apply\b", cmd) or ("patchloom" in cmd and "--apply" in cmd))
+    return False
 
 
 # ---------------------------------------------------------------- model
@@ -607,8 +722,11 @@ def run_trial(arm, task, template: Path, work: Path, model: Model, exe: str, rul
     shutil.copytree(template, root, symlinks=True)
     apply_setup(root, task)
     shell = bool(task.get("shell"))
-    tools = {"batchx": lambda: Mcp(root, exe, surface, allow_verify=shell), "edit": lambda: Combo(root, exe, shell), "native": lambda: Native(root, shell=shell)}[arm]()
-    system = SYSTEM + ("\n\n" + rules if arm != "native" else "")
+    if arm.startswith("patchloom"):  # patchloom keeps its undo backups in the work tree; they are not an edit the judge should count
+        with open(root / ".git" / "info" / "exclude", "a", encoding="utf-8") as f:
+            f.write(".patchloom/\n")
+    tools = make_tools(arm, root, exe, surface, shell)
+    system = SYSTEM + arm_prompt(arm, rules)
     messages = [{"role": "system", "content": system}, {"role": "user", "content": task["prompt"]}]
     drifted = False
     st = {"turns": 0, "tool_calls": 0, "tool_errors": 0, "stale": 0, "in": 0, "out": 0, "cached": 0, "first_in": None, "ended": "turn_cap", "calls": []}
@@ -630,7 +748,11 @@ def run_trial(arm, task, template: Path, work: Path, model: Model, exe: str, rul
             for c in calls:
                 st["tool_calls"] += 1
                 name = c["function"]["name"]
-                if task.get("drift") and not drifted and name in ("apply", "str_replace"):
+                try:
+                    args0 = json.loads(c["function"].get("arguments") or "{}")
+                except json.JSONDecodeError:
+                    args0 = None
+                if task.get("drift") and not drifted and is_write(name, args0):
                     drifted = True  # a concurrent writer appends to the file between the model's read and its first write
                     rel, tail = task["drift"]
                     with open(root / rel, "a", encoding="utf-8") as f:
@@ -649,7 +771,7 @@ def run_trial(arm, task, template: Path, work: Path, model: Model, exe: str, rul
     finally:
         tools.close()
     ok, extra, missing = judge(root, task, files)
-    row = {"task": task["id"], "kind": task["kind"], "arm": arm, "sample": sample, "ok": ok, "extra_files": extra, "missing_files": missing,
+    row = {"task": task["id"], "kind": task["kind"], "arm": arm, "sample": sample, "ok": ok, "drifted": drifted, "extra_files": extra, "missing_files": missing,
            "secs": round(time.time() - t0, 1), **{k: v for k, v in st.items() if k != "calls"}, "tools_used": [c["tool"] for c in st["calls"]]}
     if traces:
         (traces / f"{task['id']}-{arm}-{sample}.json").write_text(json.dumps({"row": row, "messages": condensed(messages)}, indent=1) + "\n")
@@ -668,7 +790,7 @@ def kinds_in(rows):
 
 
 def arms_in(rows):
-    return [a for a in ["batchx", "edit", "native"] if any(x["arm"] == a for x in rows)]
+    return [a for a in ARMS_ALL if any(x["arm"] == a for x in rows)]
 
 
 def summarize(rows):
@@ -714,7 +836,7 @@ def markdown(env, rows):
     s, paired = summarize(rows)
     arms = arms_in(rows)
     L = [f"# Agentic edit eval", "",
-         f"Model `{env['model']}`, batchx {env['batchx']}, vite @ {env['vite']}, {env['tasks']} tasks x {env['samples']} samples x {len(arms)} arms = {len(rows)} trials, {env['date']}. "
+         f"Model `{env['model']}`, batchx {env['batchx']}{', ' + env['patchloom'] if env.get('patchloom') else ''}, vite @ {env['vite']}, {env['tasks']} tasks x {env['samples']} samples x {len(arms)} arms = {len(rows)} trials, {env['date']}. "
          f"Arms: {', '.join(arms)}; batchx surface `{env.get('surface') or 'default'}`. "
          f"Max {MAX_TURNS} model turns per trial. Tokens are API usage summed over every turn (input is re-sent each turn).", "",
          "| kind | arm | ok | turns | tool calls | tool errors | stale_file | tokens (in + out) | input | output | first-turn input |", "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
@@ -729,6 +851,22 @@ def markdown(env, rows):
         if q["pairs"]:
             L.append(f"{arm} / native, median per pair: turns x{q['turns_ratio_median']}, tokens x{q['tokens_ratio_median']}. "
                      f"Turns: {arm} fewer in {q['fewer_turns']}, equal in {q['same_turns']}, more in {q['more_turns']}; tokens: {arm} fewer in {q['fewer_tokens']} of {q['pairs']}.")
+        L.append("")
+    for a, b in (("batchx-cli", "edit"), ("patchloom-mcp", "batchx"), ("patchloom-cli", "batchx-cli"), ("patchloom-mcp", "edit"),
+                 ("patchloom-cli-lean", "batchx-cli"), ("patchloom-mcp-lean", "edit"), ("batchx-cli-root", "edit"), ("patchloom-cli-lean", "batchx-cli-root")):
+        if a in arms and b in arms:
+            by2 = defaultdict(dict)
+            for x in rows:
+                by2[(x["task"], x["sample"])][x["arm"]] = x
+            pr = [(v[a], v[b]) for v in by2.values() if a in v and b in v and v[a]["ok"] and v[b]["ok"]]
+            if pr:
+                L.append(f"Paired `{a}` vs `{b}` (both solved): {len(pr)} pairs, {a} / {b} median per pair: turns x{round(med([p['turns'] / q['turns'] for p, q in pr]), 2)}, "
+                         f"tokens x{round(med([(p['in'] + p['out']) / (q['in'] + q['out']) for p, q in pr]), 2)}.")
+                L.append("")
+    drift = [x for x in rows if x["kind"] == "drift"]
+    if drift:
+        L.append("Drift trials where the model's first write was recognised (the file was appended to before it): " + ", ".join(
+            f"{a} {sum(x.get('drifted', True) for x in drift if x['arm'] == a)}/{sum(1 for x in drift if x['arm'] == a)}" for a in arms) + ".")
         L.append("")
     bad = [x for x in rows if not x["ok"]]
     if bad:
@@ -786,7 +924,62 @@ def selftest(files, exe):
         assert judge(root, t, files)[0], "batchx literal edit must satisfy the judge"
         mcp.close()
     selftest_hard(files, exe)
-    print(f"selftest ok: {len(tasks)} tasks, judge, native tools and MCP client, hard suite")
+    selftest_arms(files, exe)
+    print(f"selftest ok: {len(tasks)} tasks, judge, native tools and MCP client, hard suite, CLI and patchloom arms")
+
+
+def selftest_arms(files, exe):
+    """Each new arm can make one real edit the judge accepts, and the drift detector recognises each arm's write."""
+    assert is_write("apply", {}) and is_write("replace_text", {}) and is_write("execute_plan", {}) and not is_write("read_file", {})
+    assert is_write("run_command", {"command": "batchx apply <<'EOF'\n{}\nEOF"}) and is_write("run_command", {"command": "patchloom tx - --apply <<'EOF'\n{}\nEOF"})
+    assert not is_write("run_command", {"command": "cat a.ts && patchloom tx - --plan-format json <<'EOF'\n{}\nEOF"}), "a preview is not a write"
+    assert not is_write("run_command", {"command": "rg -n foo packages"})
+    task = next(x for x in make_tasks(files, 1, 7) if x["kind"] == "line-edit")
+    (rel, _), = task["expected"].items()
+    old, new = re.search(r"the line `(.*?)` to `(.*?)`\. Keep", task["prompt"]).groups()
+    with tempfile.TemporaryDirectory() as td:
+        tpl = build_template(files, Path(td) / "tpl")
+        make_shims(Path(td), exe, CFG["pl"])
+        cases = {"batchx-cli": "batchx apply <<'EOF'\n" + json.dumps({"root": ".", "edits": [{"file": rel, "ops": [{"old": old, "new": new}]}]}) + "\nEOF"}
+        cases["batchx-cli-root"] = cases["batchx-cli"]
+        if CFG["pl"]:
+            cases["patchloom-cli"] = "patchloom tx - --plan-format json --apply <<'EOF'\n" + json.dumps({"version": 1, "operations": [{"op": "replace", "path": rel, "old": old, "new": new}]}) + "\nEOF"
+            cases["patchloom-cli-lean"] = cases["patchloom-cli"]
+        for arm, cmd in cases.items():
+            root = Path(td) / arm
+            shutil.copytree(tpl, root, symlinks=True)
+            if arm.startswith("patchloom"):
+                (root / ".git" / "info" / "exclude").open("a").write(".patchloom/\n")
+            tools = make_tools(arm, root, exe, "core", False)
+            assert [x["function"]["name"] for x in tools.tools] == ["read_file", "grep", "run_command"], arm
+            text, err = tools.call("run_command", {"command": cmd})
+            assert not err and judge(root, task, files)[0], (arm, text[:300])
+            assert tools.call("str_replace", {"path": rel, "old_string": "a", "new_string": "b"})[1], "str_replace is not offered to the CLI arms"
+            tools.close()
+        if CFG["pl"]:
+            root = Path(td) / "pm"
+            shutil.copytree(tpl, root, symlinks=True)
+            (root / ".git" / "info" / "exclude").open("a").write(".patchloom/\n")
+            tools = make_tools("patchloom-mcp", root, exe, "core", False)
+            names = {x["function"]["name"] for x in tools.tools}
+            assert {"read_file", "replace_text", "execute_plan"} <= names and "run_command" not in names, names
+            text, err = tools.call("replace_text", {"path": rel, "old": old, "new": new})
+            assert not err and judge(root, task, files)[0], text[:300]
+            tools.close()
+            root = Path(td) / "pml"
+            shutil.copytree(tpl, root, symlinks=True)
+            (root / ".git" / "info" / "exclude").open("a").write(".patchloom/\n")
+            tools = make_tools("patchloom-mcp-lean", root, exe, "core", False)
+            names = {x["function"]["name"] for x in tools.tools}
+            assert names == set(PL_LEAN_TOOLS), names
+            assert tools.call("doc_get", {"path": rel})[1], "dropped tools must not be callable"
+            text, err = tools.call("replace_text", {"path": rel, "old": old, "new": new})
+            assert not err and judge(root, task, files)[0], text[:300]
+            tools.close()
+            docs = cli_docs(exe, CFG["pl"])
+            assert '"root":"."' in docs["batchx-cli-root"] and '"root":"."' not in docs["batchx-cli"].split("Request JSON Schema")[0]
+            assert "## `replace`" in docs["patchloom-cli-lean"] and "tier: weak" not in docs["patchloom-cli-lean"] and "## `file.create`" not in docs["patchloom-cli-lean"]
+            print("doc bytes:", {k: len(v) for k, v in docs.items()})
 
 
 def selftest_hard(files, exe):
@@ -866,7 +1059,9 @@ def main():
     ap.add_argument("--samples", type=int, default=2)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--workers", type=int, default=6)
-    ap.add_argument("--arms", default="batchx,native", help="comma list of batchx, edit, native. batchx = the MCP tools at --surface; edit = own read/grep + batchx apply")
+    ap.add_argument("--arms", default="batchx,native", help="comma list of " + ", ".join(ARMS_ALL) + ". batchx = the MCP tools at --surface; edit = own read/grep + batchx apply over MCP; "
+                    "batchx-cli / patchloom-cli = own read/grep + a shell tool; patchloom-mcp = patchloom mcp-server, core surface")
+    ap.add_argument("--patchloom", default=os.environ.get("PATCHLOOM"), help="path to a pinned patchloom binary (or PATCHLOOM); needed by the patchloom arms and the selftest of them")
     ap.add_argument("--surface", default="core", help="what `batchx mcp --surface` lists for the batchx arm: core, edit or full")
     ap.add_argument("--only", default="", help="comma list of task kinds to run, e.g. drift")
     ap.add_argument("--suite", default="basic", choices=["basic", "hard", "all"], help="basic: rename, line-edit, block, multi. hard: bulk, verify, config, drift")
@@ -881,13 +1076,16 @@ def main():
     exe = str(Path(a.batchx).resolve()) if "/" in a.batchx else a.batchx
     repo = Path(a.repo).resolve()
     files = load_files(repo)
+    CFG["pl"] = str(Path(a.patchloom).resolve()) if a.patchloom else None
     if a.selftest:
         return selftest(files, exe)
     if not os.environ.get("ALEAM_API_KEY"):
         sys.exit("ALEAM_API_KEY is not set")
     per_kind, samples = (1, 1) if a.quick else (a.per_kind, a.samples)
     arms = [x for x in a.arms.split(",") if x]
-    assert set(arms) <= {"batchx", "edit", "native"}, arms
+    assert set(arms) <= set(ARMS_ALL), arms
+    if any(x.startswith("patchloom") for x in arms) and not CFG["pl"]:
+        sys.exit("the patchloom arms need --patchloom or PATCHLOOM")
     tasks = (make_tasks(files, per_kind, a.seed) if a.suite in ("basic", "all") else []) + (make_hard_tasks(files, per_kind, a.seed) if a.suite in ("hard", "all") else [])
     if a.only:
         tasks = [t for t in tasks if t["kind"] in a.only.split(",")]
@@ -900,7 +1098,13 @@ def main():
     rules = rules_text(exe)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
     version = subprocess.run([exe, "--version"], capture_output=True, text=True).stdout.strip()
-    env = {"model": a.model, "date": time.strftime("%Y-%m-%d"), "batchx": version, "vite": commit, "tasks": len(tasks), "samples": samples, "seed": a.seed, "surface": a.surface, "arms": arms, "suite": a.suite, "max_turns": MAX_TURNS}
+    sha = lambda p: __import__("hashlib").sha256(Path(p).read_bytes()).hexdigest()[:16]
+    plv = (subprocess.run([CFG["pl"], "--version"], capture_output=True, text=True).stdout.strip() + f" sha256 {sha(CFG['pl'])}") if CFG["pl"] else None
+    version += f" sha256 {sha(exe) if '/' in exe else shutil.which(exe) and sha(shutil.which(exe))}"
+    shimdir = Path(tempfile.mkdtemp(prefix="agent-eval-shims-"))
+    make_shims(shimdir, exe if "/" in exe else shutil.which(exe), CFG["pl"])
+    CFG["docs"] = cli_docs(exe, CFG["pl"])
+    env = {"patchloom": plv, "cli_doc_bytes": {k: len(v) for k, v in CFG["docs"].items()}, "model": a.model, "date": time.strftime("%Y-%m-%d"), "batchx": version, "vite": commit, "tasks": len(tasks), "samples": samples, "seed": a.seed, "surface": a.surface, "arms": arms, "suite": a.suite, "max_turns": MAX_TURNS}
     jobs = [(arm, t, s) for t in tasks for s in range(samples) for arm in arms]
     print(f"{len(tasks)} tasks x {samples} samples x {len(arms)} arms = {len(jobs)} trials, model {a.model}", flush=True)
     rows, errors = [], []

@@ -1,0 +1,46 @@
+{
+ "row": {
+  "task": "bulk-03",
+  "kind": "bulk",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 15.3,
+  "turns": 2,
+  "tool_calls": 1,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4226,
+  "out": 650,
+  "cached": 0,
+  "first_in": 1784,
+  "ended": "done",
+  "tools_used": [
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/define.ts`: change the line `name: 'vite:define',` to `name: 'viteNext:define',`\n- `packages/vite/src/node/logger.ts`: change the line `customLogger?: Logger` to `customLoggerNext?: Logger`\n- `packages/vite/src/node/server/index.ts`: change the line `const middlewares = server.middlewares` to `const middlewares = serverNext.middlewares`\n- `packages/vite/src/node/plugins/dynamicImportVars.ts`: change the line `const resolve = createBackCompatIdResolver(config, {` to `const resolveNext = createBackCompatIdResolver(config, {`\n- `packages/vite/src/node/plugins/importMetaGlob.ts`: change the line `function lastNthChar(str: string, n: number) {` to `function lastNthCharNext(str: string, n: number) {`\n- `packages/vite/src/node/server/middlewares/indexHtml.ts`: change the line `if (node.nodeName === 'script') {` to `if (node.nodeNameNext === 'script') {`\n- `packages/vite/src/node/ssr/ssrStacktrace.ts`: change the line `export function ssrFixStacktrace(` to `export function ssrFixStacktraceNext(`\n- `packages/vite/src/node/optimizer/esbuildDepPlugin.ts`: change the line `if (moduleListContains(external, id)) {` to `if (moduleListContainsNext(external, id)) {`\n- `packages/vite/src/node/server/transformRequest.ts`: change the line `let result: TransformResult` to `let resultNext: TransformResult`\n- `packages/vite/src/node/plugins/css.ts`: change the line `await injectSourcesContent(sourcemap, cleanUrl(id), config.logger)` to `await injectSourcesContent(sourcemap, cleanUrl(id), config.loggerNext)`\n- `packages/vite/src/node/ssr/ssrTransform.ts`: change the line `if (scopeIds && scopeIds.has(name)) {` to `if (scopeIdsNext && scopeIds.has(name)) {`\n- `packages/vite/src/node/ssr/ssrModuleLoader.ts`: change the line `protected override async directRequest(` to `protected overrideNext async directRequest(`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/define.ts\\\",\\\"old\\\":\\\"name: 'vite:define',\\\",\\\"new\\\":\\\"name: 'viteNext:define',\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/logger.ts\\\",\\\"old\\\":\\\"customLogger?: Logger\\\",\\\"new\\\":\\\"customLoggerNext?: Logger\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/index.ts\\\",\\\"old\\\":\\\"const middlewares = server.middlewares\\\",\\\"new\\\":\\\"const middlewares = serverNext.middlewares\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/dynamicImportVars.ts\\\",\\\"old\\\":\\\"const resolve = createBackCompatIdResolver(config, {\\\",\\\"new\\\":\\\"const resolveNext = createBackCompatIdResolver(config, {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/importMetaGlob.ts\\\",\\\"old\\\":\\\"function lastNthChar(str: string, n: number) {\\\",\\\"new\\\":\\\"function lastNthCharNext(str: string, n: number) {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/indexHtml.ts\\\",\\\"old\\\":\\\"if (node.nodeName === 'script') {\\\",\\\"new\\\":\\\"if (node.nodeNameNext === 'script') {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrStacktrace.ts\\\",\\\"old\\\":\\\"export function ssrFixStacktrace(\\\",\\\"new\\\":\\\"export function ssrFixStacktraceNext(\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\\\",\\\"old\\\":\\\"if (moduleListContains(external, id)) {\\\",\\\"new\\\":\\\"if (moduleListContainsNext(external, id)) {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/transformRequest.ts\\\",\\\"old\\\":\\\"let result: TransformResult\\\",\\\"new\\\":\\\"let resultNext: TransformResult\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/css.ts\\\",\\\"old\\\":\\\"await injectSourcesContent(sourcemap, cleanUrl(id), config.logger)\\\",\\\"new\\\":\\\"await injectSourcesContent(sourcemap, cleanUrl(id), config.loggerNext)\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrTransform.ts\\\",\\\"old\\\":\\\"if (scopeIds && scopeIds.has(name)) {\\\",\\\"new\\\":\\\"if (scopeIdsNext && scopeIds.has(name)) {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrModuleLoader.ts\\\",\\\"old\\\":\\\"protected override async directRequest(\\\",\\\"new\\\":\\\"protected overrideNext async directRequest(\\\",\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 applied all 12 requested line edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

@@ -1,0 +1,46 @@
+{
+ "row": {
+  "task": "bulk-05",
+  "kind": "bulk",
+  "arm": "edit",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 14.0,
+  "turns": 2,
+  "tool_calls": 1,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 3447,
+  "out": 549,
+  "cached": 0,
+  "first_in": 1434,
+  "ended": "done",
+  "tools_used": [
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/server/pluginContainer.ts`: change the line `FunctionPluginHooks,` to `FunctionPluginHooksNext,`\n- `packages/vite/src/node/plugins/reporter.ts`: change the line `await chunksReporter(this).log(output, dir)` to `await chunksReporter(this).log(outputNext, dir)`\n- `packages/vite/src/node/plugins/esbuild.ts`: change the line `result.code = jsxInject + ';' + result.code` to `resultNext.code = jsxInject + ';' + result.code`\n- `packages/vite/src/node/plugins/json.ts`: change the line `return inputLength - 1` to `return inputLengthNext - 1`\n- `packages/vite/src/node/optimizer/optimizer.ts`: change the line `depsOptimizer.scanProcessing,` to `depsOptimizerNext.scanProcessing,`\n- `packages/vite/src/node/server/ws.ts`: change the line `req: InstanceType<typeof IncomingMessage>,` to `req: InstanceType<typeof IncomingMessageNext>,`\n- `packages/vite/src/node/ssr/ssrTransform.ts`: change the line `if (parent.type === 'MethodDefinition' && !parent.computed) {` to `if (parent.type === 'MethodDefinition' && !parentNext.computed) {`\n- `packages/vite/src/node/plugins/splitVendorChunk.ts`: change the line `CSS_LANGS_RE.test(request)` to `CSS_LANGS_RE.test(requestNext)`\n- `packages/vite/src/node/logger.ts`: change the line `const blank = repeatCount > 0 ? '\\n'.repeat(repeatCount) : ''` to `const blankNext = repeatCount > 0 ? '\\n'.repeat(repeatCount) : ''`\n- `packages/vite/src/node/server/environment.ts`: change the line `function setupOnCrawlEnd(): CrawlEndFinder {` to `function setupOnCrawlEndNext(): CrawlEndFinder {`\n- `packages/vite/src/node/plugins/optimizedDeps.ts`: change the line `export function throwOutdatedRequest(id: string): never {` to `export function throwOutdatedRequestNext(id: string): never {`\n- `packages/vite/src/node/plugins/assetImportMetaUrl.ts`: change the line `const { environment } = this` to `const { environmentNext } = this`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/server/pluginContainer.ts\",\"ops\":[{\"old\":\"FunctionPluginHooks,\",\"new\":\"FunctionPluginHooksNext,\"}]},{\"file\":\"packages/vite/src/node/plugins/reporter.ts\",\"ops\":[{\"old\":\"await chunksReporter(this).log(output, dir)\",\"new\":\"await chunksReporter(this).log(outputNext, dir)\"}]},{\"file\":\"packages/vite/src/node/plugins/esbuild.ts\",\"ops\":[{\"old\":\"result.code = jsxInject + ';' + result.code\",\"new\":\"resultNext.code = jsxInject + ';' + result.code\"}]},{\"file\":\"packages/vite/src/node/plugins/json.ts\",\"ops\":[{\"old\":\"return inputLength - 1\",\"new\":\"return inputLengthNext - 1\"}]},{\"file\":\"packages/vite/src/node/optimizer/optimizer.ts\",\"ops\":[{\"old\":\"depsOptimizer.scanProcessing,\",\"new\":\"depsOptimizerNext.scanProcessing,\"}]},{\"file\":\"packages/vite/src/node/server/ws.ts\",\"ops\":[{\"old\":\"req: InstanceType<typeof IncomingMessage>,\",\"new\":\"req: InstanceType<typeof IncomingMessageNext>,\"}]},{\"file\":\"packages/vite/src/node/ssr/ssrTransform.ts\",\"ops\":[{\"old\":\"if (parent.type === 'MethodDefinition' && !parent.computed) {\",\"new\":\"if (parent.type === 'MethodDefinition' && !parentNext.computed) {\"}]},{\"file\":\"packages/vite/src/node/plugins/splitVendorChunk.ts\",\"ops\":[{\"old\":\"CSS_LANGS_RE.test(request)\",\"new\":\"CSS_LANGS_RE.test(requestNext)\"}]},{\"file\":\"packages/vite/src/node/logger.ts\",\"ops\":[{\"old\":\"const blank = repeatCount > 0 ? '\\\\n'.repeat(repeatCount) : ''\",\"new\":\"const blankNext = repeatCount > 0 ? '\\\\n'.repeat(repeatCount) : ''\"}]},{\"file\":\"packages/vite/src/node/server/environment.ts\",\"ops\":[{\"old\":\"function setupOnCrawlEnd(): CrawlEndFinder {\",\"new\":\"function setupOnCrawlEndNext(): CrawlEndFinder {\"}]},{\"file\":\"packages/vite/src/node/plugins/optimizedDeps.ts\",\"ops\":[{\"old\":\"export function throwOutdatedRequest(id: string): never {\",\"new\":\"export function throwOutdatedRequestNext(id: string): never {\"}]},{\"file\":\"packages/vite/src/node/plugins/assetImportMetaUrl.ts\",\"ops\":[{\"old\":\"const { environment } = this\",\"new\":\"const { environmentNext } = this\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":12,\"replacements\":12,\"verify\":[],\"after_omitted\":12}\n"
+  },
+  {
+   "assistant": "DONE \u2014 made all 12 requested edits.",
+   "calls": []
+  }
+ ]
+}

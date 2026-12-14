@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-06",
+  "kind": "drift",
+  "arm": "patchloom-cli-lean",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 10.6,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4409,
+  "out": 158,
+  "cached": 0,
+  "first_in": 1322,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `throttle` change the line `if (timerHandle) return` to `if (timerHandleNext) return`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"if \\\\(timerHandle\\\\) return\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/plugins/reporter.ts-353-  let timerHandle: NodeJS.Timeout | null = null\npackages/vite/src/node/plugins/reporter.ts-354-  return (...args: any[]) => {\npackages/vite/src/node/plugins/reporter.ts:355:    if (timerHandle) return\npackages/vite/src/node/plugins/reporter.ts-356-    fn(...args)\npackages/vite/src/node/plugins/reporter.ts-357-    timerHandle = setTimeout(() => {"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/reporter.ts\\\",\\\"old\\\":\\\"    if (timerHandle) return\\\",\\\"new\\\":\\\"    if (timerHandleNext) return\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated the `throttle` condition to `if (timerHandleNext) return`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

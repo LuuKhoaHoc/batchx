@@ -1,0 +1,46 @@
+{
+ "row": {
+  "task": "bulk-06",
+  "kind": "bulk",
+  "arm": "batchx-cli",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 15.7,
+  "turns": 2,
+  "tool_calls": 1,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4037,
+  "out": 572,
+  "cached": 0,
+  "first_in": 1627,
+  "ended": "done",
+  "tools_used": [
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/worker.ts`: change the line `const { fileNameHash } = workerMap` to `const { fileNameHashNext } = workerMap`\n- `packages/vite/src/node/plugins/clientInjections.ts`: change the line `const overlay = hmrConfig?.overlay !== false` to `const overlay = hmrConfigNext?.overlay !== false`\n- `packages/vite/src/node/plugins/preAlias.ts`: change the line `const resolvedId = cleanUrl(resolved.id)` to `const resolvedIdNext = cleanUrl(resolved.id)`\n- `packages/vite/src/node/logger.ts`: change the line `error(msg: string, options?: LogErrorOptions): void` to `error(msg: string, optionsNext?: LogErrorOptions): void`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `let handler: ((data: HotPayload) => void) | undefined` to `let handler: ((data: HotPayloadNext) => void) | undefined`\n- `packages/vite/src/node/plugins/css.ts`: change the line `path.join(dir, '*'),` to `path.joinNext(dir, '*'),`\n- `packages/vite/src/node/optimizer/esbuildDepPlugin.ts`: change the line `const esmPackageCache: PackageCache = new Map()` to `const esmPackageCache: PackageCacheNext = new Map()`\n- `packages/vite/src/node/plugins/modulePreloadPolyfill.ts`: change the line `declare const MutationObserver: any` to `declareNext const MutationObserver: any`\n- `packages/vite/src/node/baseEnvironment.ts`: change the line `_plugins: Plugin[] | undefined` to `_plugins: PluginNext[] | undefined`\n- `packages/vite/src/node/plugins/importAnalysis.ts`: change the line `importSpec: ImportSpecifier,` to `importSpec: ImportSpecifierNext,`\n- `packages/vite/src/node/server/middlewares/error.ts`: change the line `<title>Error</title>` to `<title>ErrorNext</title>`\n- `packages/vite/src/node/server/index.ts`: change the line `.on('error', () => {` to `.on('errorNext', () => {`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"python3 - <<'PY'\\nfrom pathlib import Path\\nfiles = {\\n'packages/vite/src/node/plugins/worker.ts': ('const { fileNameHash } = workerMap', 'const { fileNameHashNext } = workerMap'),\\n'packages/vite/src/node/plugins/clientInjections.ts': ('const overlay = hmrConfig?.overlay !== false', 'const overlay = hmrConfigNext?.overlay !== false'),\\n'packages/vite/src/node/plugins/preAlias.ts': ('const resolvedId = cleanUrl(resolved.id)', 'const resolvedIdNext = cleanUrl(resolved.id)'),\\n'packages/vite/src/node/logger.ts': ('error(msg: string, options?: LogErrorOptions): void', 'error(msg: string, optionsNext?: LogErrorOptions): void'),\\n'packages/vite/src/node/ssr/runtime/serverModuleRunner.ts': ('let handler: ((data: HotPayload) => void) | undefined', 'let handler: ((data: HotPayloadNext) => void) | undefined'),\\n'packages/vite/src/node/plugins/css.ts': (\\\"path.join(dir, '*'),\\\", \\\"path.joinNext(dir, '*'),\\\"),\\n'packages/vite/src/node/optimizer/esbuildDepPlugin.ts': ('const esmPackageCache: PackageCache = new Map()', 'const esmPackageCache: PackageCacheNext = new Map()'),\\n'packages/vite/src/node/plugins/modulePreloadPolyfill.ts': ('declare const MutationObserver: any', 'declareNext const MutationObserver: any'),\\n'packages/vite/src/node/baseEnvironment.ts': ('_plugins: Plugin[] | undefined', '_plugins: PluginNext[] | undefined'),\\n'packages/vite/src/node/plugins/importAnalysis.ts': ('importSpec: ImportSpecifier,', 'importSpec: ImportSpecifierNext,'),\\n'packages/vite/src/node/server/middlewares/error.ts': ('<title>Error</title>', '<title>ErrorNext</title>'),\\n'packages/vite/src/node/server/index.ts': (\\\".on('error', () => {\\\", \\\".on('errorNext', () => {\\\"),\\n}\\nfor filename, (old, new) in files.items():\\n    p=Path(filename)\\n    text=p.read_text()\\n    n=text.count(old)\\n    if n != 1:\\n        raise SystemExit(f'{filename}: expected exactly one match, got {n}')\\n    p.write_text(text.replace(old,new,1))\\nPY\\ngit diff --check && git diff --stat\"}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/baseEnvironment.ts                | 2 +-\n packages/vite/src/node/logger.ts                         | 2 +-\n packages/vite/src/node/optimizer/esbuildDepPlugin.ts     | 2 +-\n packages/vite/src/node/plugins/clientInjections.ts       | 2 +-\n packages/vite/src/node/plugins/css.ts                    | 2 +-\n packages/vite/src/node/plugins/importAnalysis.ts         | 2 +-\n packages/vite/src/node/plugins/modulePreloadPolyfill.ts  | 2 +-\n packages/vite/src/node/plugins/preAlias.ts               | 2 +-\n packages/vite/src/node/plugins/worker.ts                 | 2 +-\n packages/vite/src/node/server/index.ts                   | 2 +-\n packages/vite/src/node/server/middlewares/error.ts"
+  },
+  {
+   "assistant": "DONE \u2014 Made the 12 requested line edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-03",
+  "kind": "drift",
+  "arm": "edit",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 10.1,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 3211,
+  "out": 130,
+  "cached": 0,
+  "first_in": 976,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `watchPackageDataPlugin` change the line `const watchedDirs = new Set<string>()` to `const watchedDirsNext = new Set<string>()`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"const watchedDirs = new Set<string>\\\\(\\\\)\",\"path\":\".\",\"glob\":\"*\",\"context\":0,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/packages.ts:256:  const watchedDirs = new Set<string>()"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/packages.ts\",\"ops\":[{\"old\":\"  const watchedDirs = new Set<string>()\",\"new\":\"  const watchedDirsNext = new Set<string>()\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/packages.ts\":\"b6c68e8036a934c5\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Renamed the set to `watchedDirsNext` in `watchPackageDataPlugin`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

@@ -1,0 +1,46 @@
+{
+ "row": {
+  "task": "bulk-06",
+  "kind": "bulk",
+  "arm": "patchloom-cli",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 15.8,
+  "turns": 2,
+  "tool_calls": 1,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 7308,
+  "out": 677,
+  "cached": 0,
+  "first_in": 3311,
+  "ended": "done",
+  "tools_used": [
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/worker.ts`: change the line `const { fileNameHash } = workerMap` to `const { fileNameHashNext } = workerMap`\n- `packages/vite/src/node/plugins/clientInjections.ts`: change the line `const overlay = hmrConfig?.overlay !== false` to `const overlay = hmrConfigNext?.overlay !== false`\n- `packages/vite/src/node/plugins/preAlias.ts`: change the line `const resolvedId = cleanUrl(resolved.id)` to `const resolvedIdNext = cleanUrl(resolved.id)`\n- `packages/vite/src/node/logger.ts`: change the line `error(msg: string, options?: LogErrorOptions): void` to `error(msg: string, optionsNext?: LogErrorOptions): void`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `let handler: ((data: HotPayload) => void) | undefined` to `let handler: ((data: HotPayloadNext) => void) | undefined`\n- `packages/vite/src/node/plugins/css.ts`: change the line `path.join(dir, '*'),` to `path.joinNext(dir, '*'),`\n- `packages/vite/src/node/optimizer/esbuildDepPlugin.ts`: change the line `const esmPackageCache: PackageCache = new Map()` to `const esmPackageCache: PackageCacheNext = new Map()`\n- `packages/vite/src/node/plugins/modulePreloadPolyfill.ts`: change the line `declare const MutationObserver: any` to `declareNext const MutationObserver: any`\n- `packages/vite/src/node/baseEnvironment.ts`: change the line `_plugins: Plugin[] | undefined` to `_plugins: PluginNext[] | undefined`\n- `packages/vite/src/node/plugins/importAnalysis.ts`: change the line `importSpec: ImportSpecifier,` to `importSpec: ImportSpecifierNext,`\n- `packages/vite/src/node/server/middlewares/error.ts`: change the line `<title>Error</title>` to `<title>ErrorNext</title>`\n- `packages/vite/src/node/server/index.ts`: change the line `.on('error', () => {` to `.on('errorNext', () => {`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/worker.ts\\\",\\\"old\\\":\\\"const { fileNameHash } = workerMap\\\",\\\"new\\\":\\\"const { fileNameHashNext } = workerMap\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/clientInjections.ts\\\",\\\"old\\\":\\\"const overlay = hmrConfig?.overlay !== false\\\",\\\"new\\\":\\\"const overlay = hmrConfigNext?.overlay !== false\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/preAlias.ts\\\",\\\"old\\\":\\\"const resolvedId = cleanUrl(resolved.id)\\\",\\\"new\\\":\\\"const resolvedIdNext = cleanUrl(resolved.id)\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/logger.ts\\\",\\\"old\\\":\\\"error(msg: string, options?: LogErrorOptions): void\\\",\\\"new\\\":\\\"error(msg: string, optionsNext?: LogErrorOptions): void\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\\\",\\\"old\\\":\\\"let handler: ((data: HotPayload) => void) | undefined\\\",\\\"new\\\":\\\"let handler: ((data: HotPayloadNext) => void) | undefined\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/css.ts\\\",\\\"old\\\":\\\"path.join(dir, '*'),\\\",\\\"new\\\":\\\"path.joinNext(dir, '*'),\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\\\",\\\"old\\\":\\\"const esmPackageCache: PackageCache = new Map()\\\",\\\"new\\\":\\\"const esmPackageCache: PackageCacheNext = new Map()\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/modulePreloadPolyfill.ts\\\",\\\"old\\\":\\\"declare const MutationObserver: any\\\",\\\"new\\\":\\\"declareNext const MutationObserver: any\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/baseEnvironment.ts\\\",\\\"old\\\":\\\"_plugins: Plugin[] | undefined\\\",\\\"new\\\":\\\"_plugins: PluginNext[] | undefined\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/importAnalysis.ts\\\",\\\"old\\\":\\\"importSpec: ImportSpecifier,\\\",\\\"new\\\":\\\"importSpec: ImportSpecifierNext,\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/error.ts\\\",\\\"old\\\":\\\"<title>Error</title>\\\",\\\"new\\\":\\\"<title>ErrorNext</title>\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/index.ts\\\",\\\"old\\\":\\\".on('error', () => {\\\",\\\"new\\\":\\\".on('errorNext', () => {\\\",\\\"unique\\\":true,\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 applied all 12 requested edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

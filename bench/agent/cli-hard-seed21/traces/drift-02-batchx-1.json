@@ -1,0 +1,111 @@
+{
+ "row": {
+  "task": "drift-02",
+  "kind": "drift",
+  "arm": "batchx",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 22.4,
+  "turns": 7,
+  "tool_calls": 6,
+  "tool_errors": 1,
+  "stale": 1,
+  "in": 11651,
+  "out": 312,
+  "cached": 0,
+  "first_in": 1101,
+  "ended": "done",
+  "tools_used": [
+   "probe",
+   "probe",
+   "probe",
+   "apply",
+   "probe",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `packageEntryFailure` change the line `const err: any = new Error(` to `const err: any = new ErrorNext(`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"const err: any = new Error\\\\(\",\"context\":3}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"const err: any = new Error\\\\(\" in . -> 0 matches in 0 files\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"packageEntryFailure\",\"context\":5}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"packageEntryFailure\" in . -> 3 matches in 1 files\npackages/vite/src/node/plugins/resolve.ts-966-        setResolvedCache('.', resolvedEntryPoint, options)\npackages/vite/src/node/plugins/resolve.ts-967-        return resolvedEntryPoint + postfix\npackages/vite/src/node/plugins/resolve.ts-968-      }\npackages/vite/src/node/plugins/resolve.ts-969-    }\npackages/vite/src/node/plugins/resolve.ts-970-  } catch (e) {\npackages/vite/src/node/plugins/resolve.ts:971:    packageEntryFailure(id, e.message)\npackages/vite/src/node/plugins/resolve.ts-972-  }\npackages/vite/src/node/plugins/resolve.ts:973:  packageEntryFailure(id)\npackages/vite/src/node/plugins/resolve.ts-974-}\npackages/vite/src/nod"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/plugins/resolve.ts\",\"start\":976,\"end\":983}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/plugins/resolve.ts:976-983 (of 1243) if_match=b1ccd5a51e2e4cb1\n976:function packageEntryFailure(id: string, details?: string) {\n977:  const err: any = new Error(\n978:    `Failed to resolve entry for package \"${id}\". ` +\n979:      `The package may have incorrect main/module/exports specified in its package.json` +\n980:      (details ? ': ' + details : '.'),\n981:  )\n982:  err.code = ERR_RESOLVE_PACKAGE_ENTRY_FAIL\n983:  throw err\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/resolve.ts\",\"if_match\":\"b1ccd5a51e2e4cb1\",\"ops\":[{\"old\":\"  const err: any = new Error(\\n\",\"new\":\"  const err: any = new ErrorNext(\\n\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"aborted\",\"files_written\":0,\"errors\":[{\"file\":\"packages/vite/src/node/plugins/resolve.ts\",\"kind\":\"stale_file\",\"hint\":\"file no longer matches the probe snapshot; re-probe and rerun\"}]}\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/plugins/resolve.ts\",\"start\":976,\"end\":980}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/plugins/resolve.ts:976-980 (of 1244) if_match=78147548b73b5c11\n976:function packageEntryFailure(id: string, details?: string) {\n977:  const err: any = new Error(\n978:    `Failed to resolve entry for package \"${id}\". ` +\n979:      `The package may have incorrect main/module/exports specified in its package.json` +\n980:      (details ? ': ' + details : '.'),\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/resolve.ts\",\"if_match\":\"78147548b73b5c11\",\"ops\":[{\"old\":\"  const err: any = new Error(\\n\",\"new\":\"  const err: any = new ErrorNext(\\n\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/plugins/resolve.ts\":\"972278907d5a91f9\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Changed `packageEntryFailure` to construct `ErrorNext`, preserving the indentation.",
+   "calls": []
+  }
+ ]
+}

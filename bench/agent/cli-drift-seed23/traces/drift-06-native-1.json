@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-06",
+  "kind": "drift",
+  "arm": "native",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 8.2,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 1902,
+  "out": 139,
+  "cached": 0,
+  "first_in": 476,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getHtmlFilename` change the line `return decodeURIComponent(fsPathFromId(url))` to `return decodeURIComponent(fsPathFromIdNext(url))`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"return decodeURIComponent\\\\(fsPathFromId\\\\(url\\\\)\\\\)\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/server/middlewares/indexHtml.ts-98-function getHtmlFilename(url: string, server: ViteDevServer) {\npackages/vite/src/node/server/middlewares/indexHtml.ts-99-  if (url.startsWith(FS_PREFIX)) {\npackages/vite/src/node/server/middlewares/indexHtml.ts:100:    return decodeURIComponent(fsPathFromId(url))\npackages/vite/src/node/server/middlewares/indexHtml.ts-101-  } else {\npackages/vite/src/node/server/middlewares/indexHtml.ts-102-    return decodeURIComponent("
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/middlewares/indexHtml.ts\",\"old_string\":\"    return decodeURIComponent(fsPathFromId(url))\",\"new_string\":\"    return decodeURIComponent(fsPathFromIdNext(url))\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/middlewares/indexHtml.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 Updated `getHtmlFilename` to call `fsPathFromIdNext(url)`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

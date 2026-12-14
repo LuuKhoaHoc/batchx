@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "bulk-03",
+  "kind": "bulk",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 28.3,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 8575,
+  "out": 1214,
+  "cached": 0,
+  "first_in": 1780,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/json.ts`: change the line `return inputLength - 1` to `return inputLengthNext - 1`\n- `packages/vite/src/node/server/openBrowser.ts`: change the line `const supportedChromiumBrowsers = [` to `const supportedChromiumBrowsersNext = [`\n- `packages/vite/src/node/ssr/ssrModuleLoader.ts`: change the line `viteMod.ssrModule = exports` to `viteMod.ssrModule = exportsNext`\n- `packages/vite/src/node/plugins/manifest.ts`: change the line `const endPos = ext.length !== 0 ? -ext.length : undefined` to `const endPos = ext.lengthNext !== 0 ? -ext.length : undefined`\n- `packages/vite/src/node/server/transformRequest.ts`: change the line `const originalCode = code` to `const originalCode = codeNext`\n- `packages/vite/src/node/preview.ts`: change the line `https: preview?.https ?? server.https,` to `httpsNext: preview?.https ?? server.https,`\n- `packages/vite/src/node/optimizer/optimizer.ts`: change the line `addMissingDep(dep, result.metadata.optimized[dep].src!)` to `addMissingDepNext(dep, result.metadata.optimized[dep].src!)`\n- `packages/vite/src/node/server/mixedModuleGraph.ts`: change the line `const clientModule = this._client.createFileOnlyEntry(file)` to `const clientModule = this._client.createFileOnlyEntry(fileNext)`\n- `packages/vite/src/node/server/index.ts`: change the line `hmr?: HmrOptions | boolean` to `hmr?: HmrOptionsNext | boolean`\n- `packages/vite/src/node/plugins/reporter.ts`: change the line `function clearLine() {` to `function clearLineNext() {`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `return readFileSync(id, 'utf-8')` to `return readFileSyncNext(id, 'utf-8')`\n- `packages/vite/src/node/ssr/ssrStacktrace.ts`: change the line `e.stack = stacktrace` to `e.stack = stacktraceNext`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"python3 - <<'PY'\\nimport json\\npairs = [\\n('packages/vite/src/node/plugins/json.ts','return inputLength - 1','return inputLengthNext - 1'),\\n('packages/vite/src/node/server/openBrowser.ts','const supportedChromiumBrowsers = [','const supportedChromiumBrowsersNext = ['),\\n('packages/vite/src/node/ssr/ssrModuleLoader.ts','viteMod.ssrModule = exports','viteMod.ssrModule = exportsNext'),\\n('packages/vite/src/node/plugins/manifest.ts','const endPos = ext.length !== 0 ? -ext.length : undefined','const endPos = ext.lengthNext !== 0 ? -ext.length : undefined'),\\n('packages/vite/src/node/server/transformRequest.ts','const originalCode = code','const originalCode = codeNext'),\\n('packages/vite/src/node/preview.ts','https: preview?.https ?? server.https,','httpsNext: preview?.https ?? server.https,'),\\n('packages/vite/src/node/optimizer/optimizer.ts','addMissingDep(dep, result.metadata.optimized[dep].src!)','addMissingDepNext(dep, result.metadata.optimized[dep].src!)'),\\n('packages/vite/src/node/server/mixedModuleGraph.ts','const clientModule = this._client.createFileOnlyEntry(file)','const clientModule = this._client.createFileOnlyEntry(fileNext)'),\\n('packages/vite/src/node/server/index.ts','hmr?: HmrOptions | boolean','hmr?: HmrOptionsNext | boolean'),\\n('packages/vite/src/node/plugins/reporter.ts','function clearLine() {','function clearLineNext() {'),\\n('packages/vite/src/node/ssr/runtime/serverModuleRunner.ts',\\\"return readFileSync(id, 'utf-8')\\\",\\\"return readFileSyncNext(id, 'utf-8')\\\"),\\n('packages/vite/src/node/ssr/ssrStacktrace.ts','e.stack = stacktrace','e.stack = stacktraceNext'),\\n]\\nops=[{'op':'replace','path':p,'old':o,'new':n,'unique':True,'require_change':True} for p,o,n in pairs]\\nprint(json.dumps({'version':1,'operations':ops}))\\nPY\"}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"version\": 1, \"operations\": [{\"op\": \"replace\", \"path\": \"packages/vite/src/node/plugins/json.ts\", \"old\": \"return inputLength - 1\", \"new\": \"return inputLengthNext - 1\", \"unique\": true, \"require_change\": true}, {\"op\": \"replace\", \"path\": \"packages/vite/src/node/server/openBrowser.ts\", \"old\": \"const supportedChromiumBrowsers = [\", \"new\": \"const supportedChromiumBrowsersNext = [\", \"unique\": true, \"require_change\": true}, {\"op\": \"replace\", \"path\": \"packages/vite/src/node/ssr/ssrModuleLoader.ts\", \"old\": \"viteMod.ssrModule = exports\", \"new\": \"viteMod.ssrModule = exportsNext\", \"unique\": true, \"require_change\": true}, {\"op\": \"replace\", \"path\": \"packages/vite/src/node/plugins/manifest.ts\", \"old\": \"cons"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/json.ts\\\",\\\"old\\\":\\\"return inputLength - 1\\\",\\\"new\\\":\\\"return inputLengthNext - 1\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/openBrowser.ts\\\",\\\"old\\\":\\\"const supportedChromiumBrowsers = [\\\",\\\"new\\\":\\\"const supportedChromiumBrowsersNext = [\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrModuleLoader.ts\\\",\\\"old\\\":\\\"viteMod.ssrModule = exports\\\",\\\"new\\\":\\\"viteMod.ssrModule = exportsNext\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/manifest.ts\\\",\\\"old\\\":\\\"const endPos = ext.length !== 0 ? -ext.length : undefined\\\",\\\"new\\\":\\\"const endPos = ext.lengthNext !== 0 ? -ext.length : undefined\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/transformRequest.ts\\\",\\\"old\\\":\\\"const originalCode = code\\\",\\\"new\\\":\\\"const originalCode = codeNext\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/preview.ts\\\",\\\"old\\\":\\\"https: preview?.https ?? server.https,\\\",\\\"new\\\":\\\"httpsNext: preview?.https ?? server.https,\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/optimizer/optimizer.ts\\\",\\\"old\\\":\\\"addMissingDep(dep, result.metadata.optimized[dep].src!)\\\",\\\"new\\\":\\\"addMissingDepNext(dep, result.metadata.optimized[dep].src!)\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/mixedModuleGraph.ts\\\",\\\"old\\\":\\\"const clientModule = this._client.createFileOnlyEntry(file)\\\",\\\"new\\\":\\\"const clientModule = this._client.createFileOnlyEntry(fileNext)\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/index.ts\\\",\\\"old\\\":\\\"hmr?: HmrOptions | boolean\\\",\\\"new\\\":\\\"hmr?: HmrOptionsNext | boolean\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/reporter.ts\\\",\\\"old\\\":\\\"function clearLine() {\\\",\\\"new\\\":\\\"function clearLineNext() {\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\\\",\\\"old\\\":\\\"return readFileSync(id, 'utf-8')\\\",\\\"new\\\":\\\"return readFileSyncNext(id, 'utf-8')\\\",\\\"unique\\\":true,\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/ssrStacktrace.ts\\\",\\\"old\\\":\\\"e.stack = stacktrace\\\",\\\"new\\\":\\\"e.stack = stacktraceNext\\\",\\\"unique\\\":true,\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 applied all 12 requested line edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

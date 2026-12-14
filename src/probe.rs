@@ -35,6 +35,8 @@ pub const EXAMPLE: &str = r#"
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProbeRequest {
+    /// Defaults to the current directory, as `git` does.
+    #[serde(default = "crate::guard::default_root")]
     root: PathBuf,
     #[serde(default = "d_line")]
     max_line_chars: usize,

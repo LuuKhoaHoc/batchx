@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-05",
+  "kind": "drift",
+  "arm": "native",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 7.0,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 1781,
+  "out": 120,
+  "cached": 0,
+  "first_in": 467,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `globEntries` change the line `return glob(pattern, {` to `return glob(patternNext, {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"return glob\\\\(pattern, \\\\{\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/optimizer/scan.ts-350-    )\npackages/vite/src/node/optimizer/scan.ts-351-  }\npackages/vite/src/node/optimizer/scan.ts:352:  return glob(pattern, {\npackages/vite/src/node/optimizer/scan.ts-353-    absolute: true,\npackages/vite/src/node/optimizer/scan.ts-354-    cwd: environment.config.root,"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/optimizer/scan.ts\",\"old_string\":\"  return glob(pattern, {\",\"new_string\":\"  return glob(patternNext, {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/optimizer/scan.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 Changed `globEntries` to call `glob(patternNext, {` with the existing indentation.",
+   "calls": []
+  }
+ ]
+}

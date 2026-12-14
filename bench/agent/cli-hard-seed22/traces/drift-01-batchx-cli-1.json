@@ -1,0 +1,85 @@
+{
+ "row": {
+  "task": "drift-01",
+  "kind": "drift",
+  "arm": "batchx-cli",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 14.1,
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 7152,
+  "out": 248,
+  "cached": 0,
+  "first_in": 1195,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command",
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `renderRestrictedErrorHTML` change the line `<h1>403 Restricted</h1>` to `<h1>403 RestrictedNext</h1>`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"rg -n -C 3 '403 Restricted' .\"}"
+    }
+   ]
+  },
+  {
+   "tool": "./packages/vite/src/node/server/middlewares/static.ts-293-  const html = String.raw\n./packages/vite/src/node/server/middlewares/static.ts-294-  return html`\n./packages/vite/src/node/server/middlewares/static.ts-295-    <body>\n./packages/vite/src/node/server/middlewares/static.ts:296:      <h1>403 Restricted</h1>\n./packages/vite/src/node/server/middlewares/static.ts-297-      <p>${escapeHtml(msg).replace(/\\n/g, '<br/>')}</p>\n./packages/vite/src/node/server/middlewares/static.ts-298-      <style>\n./packages/vite/src/node/server/middlewares/static.ts-299-        body {\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx probe <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"files\\\":[{\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/static.ts\\\",\\\"ranges\\\":[{\\\"start\\\":288,\\\"end\\\":301}]}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "batchx error: invalid probe request JSON: unknown field `ranges`, expected one of `glob`, `path`, `hidden`, `limit` at line 1 column 91\n[exit code 1]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"sed -n '290,300p' packages/vite/src/node/server/middlewares/static.ts\"}"
+    }
+   ]
+  },
+  {
+   "tool": "function renderRestrictedErrorHTML(msg: string): string {\n  // to have syntax highlighting and autocompletion in IDE\n  const html = String.raw\n  return html`\n    <body>\n      <h1>403 Restricted</h1>\n      <p>${escapeHtml(msg).replace(/\\n/g, '<br/>')}</p>\n      <style>\n        body {\n          padding: 1em 2em;\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx apply <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"edits\\\":[{\\\"file\\\":\\\"packages/vite/src/node/server/middlewares/static.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"      <h1>403 Restricted</h1>\\\",\\\"new\\\":\\\"      <h1>403 RestrictedNext</h1>\\\"}]}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/server/middlewares/static.ts\":\"da3b9ac2eda6c8b1\"}}\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Changed the heading to `<h1>403 RestrictedNext</h1>` and kept the indentation.",
+   "calls": []
+  }
+ ]
+}

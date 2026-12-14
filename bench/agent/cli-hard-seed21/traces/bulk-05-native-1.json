@@ -1,0 +1,189 @@
+{
+ "row": {
+  "task": "bulk-05",
+  "kind": "bulk",
+  "arm": "native",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 41.4,
+  "turns": 13,
+  "tool_calls": 12,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 17935,
+  "out": 684,
+  "cached": 0,
+  "first_in": 869,
+  "ended": "done",
+  "tools_used": [
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/server/openBrowser.ts`: change the line `'Google Chrome Beta',` to `'GoogleNext Chrome Beta',`\n- `packages/vite/src/node/plugins/index.ts`: change the line `clientInjectionsPlugin(config),` to `clientInjectionsPlugin(configNext),`\n- `packages/vite/src/node/plugins/asset.ts`: change the line `limit = DEFAULT_ASSETS_INLINE_LIMIT` to `limit = DEFAULT_ASSETS_INLINE_LIMITNext`\n- `packages/vite/src/node/server/sourcemap.ts`: change the line `sourcesContent[index] == null &&` to `sourcesContent[indexNext] == null &&`\n- `packages/vite/src/node/watch.ts`: change the line `constructor(public options: WatchOptions) {` to `constructorNext(public options: WatchOptions) {`\n- `packages/vite/src/node/index.ts`: change the line `SsrDepOptimizationConfig,` to `SsrDepOptimizationConfigNext,`\n- `packages/vite/src/node/server/hmr.ts`: change the line `config.inlineConfig.envFile !== false &&` to `configNext.inlineConfig.envFile !== false &&`\n- `packages/vite/src/node/plugins/optimizedDeps.ts`: change the line `name: 'vite:optimized-deps',` to `name: 'viteNext:optimized-deps',`\n- `packages/vite/src/node/plugins/importAnalysisBuild.ts`: change the line `const re = new RegExp(isModernFlag, 'g')` to `const re = new RegExp(isModernFlagNext, 'g')`\n- `packages/vite/src/node/plugins/manifest.ts`: change the line `function createAsset(` to `function createAssetNext(`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `root: environment.config.root,` to `root: environment.config.rootNext,`\n- `packages/vite/src/node/server/middlewares/static.ts`: change the line `export function serveStaticMiddleware(` to `export function serveStaticMiddlewareNext(`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/openBrowser.ts\",\"old_string\":\"'Google Chrome Beta',\",\"new_string\":\"'GoogleNext Chrome Beta',\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/openBrowser.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/index.ts\",\"old_string\":\"clientInjectionsPlugin(config),\",\"new_string\":\"clientInjectionsPlugin(configNext),\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/index.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/asset.ts\",\"old_string\":\"limit = DEFAULT_ASSETS_INLINE_LIMIT\",\"new_string\":\"limit = DEFAULT_ASSETS_INLINE_LIMITNext\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/asset.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/sourcemap.ts\",\"old_string\":\"sourcesContent[index] == null &&\",\"new_string\":\"sourcesContent[indexNext] == null &&\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/sourcemap.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/watch.ts\",\"old_string\":\"constructor(public options: WatchOptions) {\",\"new_string\":\"constructorNext(public options: WatchOptions) {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/watch.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/index.ts\",\"old_string\":\"SsrDepOptimizationConfig,\",\"new_string\":\"SsrDepOptimizationConfigNext,\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/index.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/hmr.ts\",\"old_string\":\"config.inlineConfig.envFile !== false &&\",\"new_string\":\"configNext.inlineConfig.envFile !== false &&\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/hmr.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/optimizedDeps.ts\",\"old_string\":\"name: 'vite:optimized-deps',\",\"new_string\":\"name: 'viteNext:optimized-deps',\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/optimizedDeps.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/importAnalysisBuild.ts\",\"old_string\":\"const re = new RegExp(isModernFlag, 'g')\",\"new_string\":\"const re = new RegExp(isModernFlagNext, 'g')\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/importAnalysisBuild.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/manifest.ts\",\"old_string\":\"function createAsset(\",\"new_string\":\"function createAssetNext(\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/manifest.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\",\"old_string\":\"root: environment.config.root,\",\"new_string\":\"root: environment.config.rootNext,\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/ssr/runtime/serverModuleRunner.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/middlewares/static.ts\",\"old_string\":\"export function serveStaticMiddleware(\",\"new_string\":\"export function serveStaticMiddlewareNext(\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/middlewares/static.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 applied all 12 requested line edits.",
+   "calls": []
+  }
+ ]
+}

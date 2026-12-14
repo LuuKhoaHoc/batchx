@@ -1,0 +1,189 @@
+{
+ "row": {
+  "task": "bulk-03",
+  "kind": "bulk",
+  "arm": "native",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 41.7,
+  "turns": 13,
+  "tool_calls": 12,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 19187,
+  "out": 754,
+  "cached": 0,
+  "first_in": 931,
+  "ended": "done",
+  "tools_used": [
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/define.ts`: change the line `name: 'vite:define',` to `name: 'viteNext:define',`\n- `packages/vite/src/node/logger.ts`: change the line `customLogger?: Logger` to `customLoggerNext?: Logger`\n- `packages/vite/src/node/server/index.ts`: change the line `const middlewares = server.middlewares` to `const middlewares = serverNext.middlewares`\n- `packages/vite/src/node/plugins/dynamicImportVars.ts`: change the line `const resolve = createBackCompatIdResolver(config, {` to `const resolveNext = createBackCompatIdResolver(config, {`\n- `packages/vite/src/node/plugins/importMetaGlob.ts`: change the line `function lastNthChar(str: string, n: number) {` to `function lastNthCharNext(str: string, n: number) {`\n- `packages/vite/src/node/server/middlewares/indexHtml.ts`: change the line `if (node.nodeName === 'script') {` to `if (node.nodeNameNext === 'script') {`\n- `packages/vite/src/node/ssr/ssrStacktrace.ts`: change the line `export function ssrFixStacktrace(` to `export function ssrFixStacktraceNext(`\n- `packages/vite/src/node/optimizer/esbuildDepPlugin.ts`: change the line `if (moduleListContains(external, id)) {` to `if (moduleListContainsNext(external, id)) {`\n- `packages/vite/src/node/server/transformRequest.ts`: change the line `let result: TransformResult` to `let resultNext: TransformResult`\n- `packages/vite/src/node/plugins/css.ts`: change the line `await injectSourcesContent(sourcemap, cleanUrl(id), config.logger)` to `await injectSourcesContent(sourcemap, cleanUrl(id), config.loggerNext)`\n- `packages/vite/src/node/ssr/ssrTransform.ts`: change the line `if (scopeIds && scopeIds.has(name)) {` to `if (scopeIdsNext && scopeIds.has(name)) {`\n- `packages/vite/src/node/ssr/ssrModuleLoader.ts`: change the line `protected override async directRequest(` to `protected overrideNext async directRequest(`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/define.ts\",\"old_string\":\"name: 'vite:define',\",\"new_string\":\"name: 'viteNext:define',\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/define.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/logger.ts\",\"old_string\":\"customLogger?: Logger\",\"new_string\":\"customLoggerNext?: Logger\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/logger.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/index.ts\",\"old_string\":\"const middlewares = server.middlewares\",\"new_string\":\"const middlewares = serverNext.middlewares\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/index.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/dynamicImportVars.ts\",\"old_string\":\"const resolve = createBackCompatIdResolver(config, {\",\"new_string\":\"const resolveNext = createBackCompatIdResolver(config, {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/dynamicImportVars.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/importMetaGlob.ts\",\"old_string\":\"function lastNthChar(str: string, n: number) {\",\"new_string\":\"function lastNthCharNext(str: string, n: number) {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/importMetaGlob.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/middlewares/indexHtml.ts\",\"old_string\":\"if (node.nodeName === 'script') {\",\"new_string\":\"if (node.nodeNameNext === 'script') {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/middlewares/indexHtml.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/ssr/ssrStacktrace.ts\",\"old_string\":\"export function ssrFixStacktrace(\",\"new_string\":\"export function ssrFixStacktraceNext(\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/ssr/ssrStacktrace.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\",\"old_string\":\"if (moduleListContains(external, id)) {\",\"new_string\":\"if (moduleListContainsNext(external, id)) {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/optimizer/esbuildDepPlugin.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/server/transformRequest.ts\",\"old_string\":\"let result: TransformResult\",\"new_string\":\"let resultNext: TransformResult\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/server/transformRequest.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/css.ts\",\"old_string\":\"await injectSourcesContent(sourcemap, cleanUrl(id), config.logger)\",\"new_string\":\"await injectSourcesContent(sourcemap, cleanUrl(id), config.loggerNext)\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/plugins/css.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/ssr/ssrTransform.ts\",\"old_string\":\"if (scopeIds && scopeIds.has(name)) {\",\"new_string\":\"if (scopeIdsNext && scopeIds.has(name)) {\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/ssr/ssrTransform.ts (1 replacement)"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"old_string\":\"protected override async directRequest(\",\"new_string\":\"protected overrideNext async directRequest(\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/ssr/ssrModuleLoader.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 applied all 12 requested line edits.",
+   "calls": []
+  }
+ ]
+}

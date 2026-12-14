@@ -1,0 +1,98 @@
+{
+ "row": {
+  "task": "drift-04",
+  "kind": "drift",
+  "arm": "batchx",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 20.8,
+  "turns": 6,
+  "tool_calls": 5,
+  "tool_errors": 1,
+  "stale": 1,
+  "in": 8944,
+  "out": 304,
+  "cached": 0,
+  "first_in": 1110,
+  "ended": "done",
+  "tools_used": [
+   "probe",
+   "probe",
+   "apply",
+   "probe",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getImportMetaEnvKeyRe` change the line `importMetaEnvKeyReCache.set(marker, re)` to `importMetaEnvKeyReCacheNext.set(marker, re)`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"importMetaEnvKeyReCache.set(marker, re)\"}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"importMetaEnvKeyReCache.set(marker, re)\" in . -> 1 matches in 1 files\npackages/vite/src/node/plugins/define.ts:259:    importMetaEnvKeyReCache.set(marker, re)\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/plugins/define.ts\",\"start\":250,\"end\":264}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/plugins/define.ts:250-262 (of 262) if_match=12ed5033a26c4eda\n250:  if (typeof value === 'undefined') return 'undefined'\n251:  if (typeof value === 'string') return value\n252:  return JSON.stringify(value)\n253:}\n254:\n255:function getImportMetaEnvKeyRe(marker: string): RegExp {\n256:  let re = importMetaEnvKeyReCache.get(marker)\n257:  if (!re) {\n258:    re = new RegExp(`${marker}\\\\..+?\\\\b`, 'g')\n259:    importMetaEnvKeyReCache.set(marker, re)\n260:  }\n261:  return re\n262:}\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/define.ts\",\"if_match\":\"12ed5033a26c4eda\",\"ops\":[{\"old\":\"    importMetaEnvKeyReCache.set(marker, re)\",\"new\":\"    importMetaEnvKeyReCacheNext.set(marker, re)\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"aborted\",\"files_written\":0,\"errors\":[{\"file\":\"packages/vite/src/node/plugins/define.ts\",\"kind\":\"stale_file\",\"hint\":\"file no longer matches the probe snapshot; re-probe and rerun\"}]}\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/plugins/define.ts\",\"start\":255,\"end\":261}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/plugins/define.ts:255-261 (of 263) if_match=db625e4e2d95fcbf\n255:function getImportMetaEnvKeyRe(marker: string): RegExp {\n256:  let re = importMetaEnvKeyReCache.get(marker)\n257:  if (!re) {\n258:    re = new RegExp(`${marker}\\\\..+?\\\\b`, 'g')\n259:    importMetaEnvKeyReCache.set(marker, re)\n260:  }\n261:  return re\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/define.ts\",\"if_match\":\"db625e4e2d95fcbf\",\"ops\":[{\"old\":\"    importMetaEnvKeyReCache.set(marker, re)\",\"new\":\"    importMetaEnvKeyReCacheNext.set(marker, re)\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/plugins/define.ts\":\"c92d06da68177a1f\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Changed the cache write in `getImportMetaEnvKeyRe` to `importMetaEnvKeyReCacheNext.set(marker, re)`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

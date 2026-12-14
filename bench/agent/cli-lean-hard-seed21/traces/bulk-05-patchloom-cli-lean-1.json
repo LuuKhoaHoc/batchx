@@ -1,0 +1,46 @@
+{
+ "row": {
+  "task": "bulk-05",
+  "kind": "bulk",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 14.2,
+  "turns": 2,
+  "tool_calls": 1,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4038,
+  "out": 585,
+  "cached": 0,
+  "first_in": 1722,
+  "ended": "done",
+  "tools_used": [
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/server/openBrowser.ts`: change the line `'Google Chrome Beta',` to `'GoogleNext Chrome Beta',`\n- `packages/vite/src/node/plugins/index.ts`: change the line `clientInjectionsPlugin(config),` to `clientInjectionsPlugin(configNext),`\n- `packages/vite/src/node/plugins/asset.ts`: change the line `limit = DEFAULT_ASSETS_INLINE_LIMIT` to `limit = DEFAULT_ASSETS_INLINE_LIMITNext`\n- `packages/vite/src/node/server/sourcemap.ts`: change the line `sourcesContent[index] == null &&` to `sourcesContent[indexNext] == null &&`\n- `packages/vite/src/node/watch.ts`: change the line `constructor(public options: WatchOptions) {` to `constructorNext(public options: WatchOptions) {`\n- `packages/vite/src/node/index.ts`: change the line `SsrDepOptimizationConfig,` to `SsrDepOptimizationConfigNext,`\n- `packages/vite/src/node/server/hmr.ts`: change the line `config.inlineConfig.envFile !== false &&` to `configNext.inlineConfig.envFile !== false &&`\n- `packages/vite/src/node/plugins/optimizedDeps.ts`: change the line `name: 'vite:optimized-deps',` to `name: 'viteNext:optimized-deps',`\n- `packages/vite/src/node/plugins/importAnalysisBuild.ts`: change the line `const re = new RegExp(isModernFlag, 'g')` to `const re = new RegExp(isModernFlagNext, 'g')`\n- `packages/vite/src/node/plugins/manifest.ts`: change the line `function createAsset(` to `function createAssetNext(`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `root: environment.config.root,` to `root: environment.config.rootNext,`\n- `packages/vite/src/node/server/middlewares/static.ts`: change the line `export function serveStaticMiddleware(` to `export function serveStaticMiddlewareNext(`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/openBrowser.ts\\\",\\\"old\\\":\\\"'Google Chrome Beta',\\\",\\\"new\\\":\\\"'GoogleNext Chrome Beta',\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/index.ts\\\",\\\"old\\\":\\\"clientInjectionsPlugin(config),\\\",\\\"new\\\":\\\"clientInjectionsPlugin(configNext),\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/asset.ts\\\",\\\"old\\\":\\\"limit = DEFAULT_ASSETS_INLINE_LIMIT\\\",\\\"new\\\":\\\"limit = DEFAULT_ASSETS_INLINE_LIMITNext\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/sourcemap.ts\\\",\\\"old\\\":\\\"sourcesContent[index] == null &&\\\",\\\"new\\\":\\\"sourcesContent[indexNext] == null &&\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/watch.ts\\\",\\\"old\\\":\\\"constructor(public options: WatchOptions) {\\\",\\\"new\\\":\\\"constructorNext(public options: WatchOptions) {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/index.ts\\\",\\\"old\\\":\\\"SsrDepOptimizationConfig,\\\",\\\"new\\\":\\\"SsrDepOptimizationConfigNext,\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/hmr.ts\\\",\\\"old\\\":\\\"config.inlineConfig.envFile !== false &&\\\",\\\"new\\\":\\\"configNext.inlineConfig.envFile !== false &&\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/optimizedDeps.ts\\\",\\\"old\\\":\\\"name: 'vite:optimized-deps',\\\",\\\"new\\\":\\\"name: 'viteNext:optimized-deps',\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/importAnalysisBuild.ts\\\",\\\"old\\\":\\\"const re = new RegExp(isModernFlag, 'g')\\\",\\\"new\\\":\\\"const re = new RegExp(isModernFlagNext, 'g')\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/manifest.ts\\\",\\\"old\\\":\\\"function createAsset(\\\",\\\"new\\\":\\\"function createAssetNext(\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\\\",\\\"old\\\":\\\"root: environment.config.root,\\\",\\\"new\\\":\\\"root: environment.config.rootNext,\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/static.ts\\\",\\\"old\\\":\\\"export function serveStaticMiddleware(\\\",\\\"new\\\":\\\"export function serveStaticMiddlewareNext(\\\",\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 applied all 12 requested edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

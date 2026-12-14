@@ -1,0 +1,111 @@
+{
+ "row": {
+  "task": "bulk-06",
+  "kind": "bulk",
+  "arm": "batchx-cli-root",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 41.1,
+  "turns": 7,
+  "tool_calls": 6,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 17796,
+  "out": 1555,
+  "cached": 0,
+  "first_in": 1642,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command",
+   "run_command",
+   "run_command",
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/worker.ts`: change the line `const { fileNameHash } = workerMap` to `const { fileNameHashNext } = workerMap`\n- `packages/vite/src/node/plugins/clientInjections.ts`: change the line `const overlay = hmrConfig?.overlay !== false` to `const overlay = hmrConfigNext?.overlay !== false`\n- `packages/vite/src/node/plugins/preAlias.ts`: change the line `const resolvedId = cleanUrl(resolved.id)` to `const resolvedIdNext = cleanUrl(resolved.id)`\n- `packages/vite/src/node/logger.ts`: change the line `error(msg: string, options?: LogErrorOptions): void` to `error(msg: string, optionsNext?: LogErrorOptions): void`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `let handler: ((data: HotPayload) => void) | undefined` to `let handler: ((data: HotPayloadNext) => void) | undefined`\n- `packages/vite/src/node/plugins/css.ts`: change the line `path.join(dir, '*'),` to `path.joinNext(dir, '*'),`\n- `packages/vite/src/node/optimizer/esbuildDepPlugin.ts`: change the line `const esmPackageCache: PackageCache = new Map()` to `const esmPackageCache: PackageCacheNext = new Map()`\n- `packages/vite/src/node/plugins/modulePreloadPolyfill.ts`: change the line `declare const MutationObserver: any` to `declareNext const MutationObserver: any`\n- `packages/vite/src/node/baseEnvironment.ts`: change the line `_plugins: Plugin[] | undefined` to `_plugins: PluginNext[] | undefined`\n- `packages/vite/src/node/plugins/importAnalysis.ts`: change the line `importSpec: ImportSpecifier,` to `importSpec: ImportSpecifierNext,`\n- `packages/vite/src/node/server/middlewares/error.ts`: change the line `<title>Error</title>` to `<title>ErrorNext</title>`\n- `packages/vite/src/node/server/index.ts`: change the line `.on('error', () => {` to `.on('errorNext', () => {`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx probe <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"files\\\":[\\\"packages/vite/src/node/plugins/worker.ts\\\",\\\"packages/vite/src/node/plugins/clientInjections.ts\\\",\\\"packages/vite/src/node/plugins/preAlias.ts\\\",\\\"packages/vite/src/node/logger.ts\\\",\\\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\\\",\\\"packages/vite/src/node/plugins/css.ts\\\",\\\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\\\",\\\"packages/vite/src/node/plugins/modulePreloadPolyfill.ts\\\",\\\"packages/vite/src/node/baseEnvironment.ts\\\",\\\"packages/vite/src/node/plugins/importAnalysis.ts\\\",\\\"packages/vite/src/node/server/middlewares/error.ts\\\",\\\"packages/vite/src/node/server/index.ts\\\"],\\\"search\\\":[\\\"const \\\\\\\\{ fileNameHash \\\\\\\\} = workerMap\\\",\\\"const overlay = hmrConfig\\\\\\\\?\\\\\\\\.overlay !== false\\\",\\\"const resolvedId = cleanUrl\\\\\\\\(resolved.id\\\\\\\\)\\\",\\\"error\\\\\\\\(msg: string, options\\\\\\\\?: LogErrorOptions\\\\\\\\): void\\\",\\\"let handler: \\\\\\\\(\\\\\\\\(data: HotPayload\\\\\\\\) => void\\\\\\\\) \\\\\\\\| undefined\\\",\\\"path.join\\\\\\\\(dir, '\\\\\\\\*'\\\\\\\\),\\\",\\\"const esmPackageCache: PackageCache = new Map\\\\\\\\(\\\\\\\\)\\\",\\\"declare const MutationObserver: any\\\",\\\"_plugins: Plugin\\\\\\\\[\\\\\\\\] \\\\\\\\| undefined\\\",\\\"importSpec: ImportSpecifier,\\\",\\\"<title>Error</title>\\\",\\\"\\\\\\\\.on\\\\\\\\('error', \\\\\\\\(\\\\\\\\) => \\\\\\\\{\\\"],\\\"context\\\":0}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "batchx error: invalid probe request JSON: invalid type: string \"packages/vite/src/node/plugins/worker.ts\", expected struct FilesReq at line 1 column 63\n[exit code 1]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx probe <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"files\\\":[{\\\"path\\\":\\\"packages/vite/src/node/plugins/worker.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/plugins/clientInjections.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/plugins/preAlias.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/logger.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/plugins/css.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/plugins/modulePreloadPolyfill.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/baseEnvironment.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/plugins/importAnalysis.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/error.ts\\\"},{\\\"path\\\":\\\"packages/vite/src/node/server/index.ts\\\"}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "batchx error: invalid probe request JSON: missing field `glob` at line 1 column 72\n[exit code 1]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx probe <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"files\\\":{\\\"glob\\\":\\\"packages/vite/src/node/**/*.ts\\\"},\\\"search\\\":{\\\"pattern\\\":\\\"fileNameHash|const overlay = hmrConfig|const resolvedId = cleanUrl|error\\\\\\\\(msg: string, options|let handler: \\\\\\\\(\\\\\\\\(data: HotPayload|path.join\\\\\\\\(dir|esmPackageCache: PackageCache|declare const MutationObserver|_plugins: Plugin|importSpec: ImportSpecifier|<title>Error|on\\\\\\\\('error', \\\\\\\\(\\\\\\\\) =>\\\",\\\"context\\\":0}}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "batchx error: invalid probe request JSON: invalid type: map, expected a sequence at line 1 column 20\n[exit code 1]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx probe <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"files\\\":[{\\\"glob\\\":\\\"packages/vite/src/node/**/*.ts\\\"}],\\\"search\\\":[{\\\"pattern\\\":\\\"fileNameHash|const overlay = hmrConfig|const resolvedId = cleanUrl|error\\\\\\\\(msg: string, options|let handler: \\\\\\\\(\\\\\\\\(data: HotPayload|path.join\\\\\\\\(dir|esmPackageCache: PackageCache|declare const MutationObserver|_plugins: Plugin|importSpec: ImportSpecifier|<title>Error|on\\\\\\\\('error', \\\\\\\\(\\\\\\\\) =>\\\",\\\"context\\\":0}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "batchx error: invalid probe request JSON: unknown field `search`, expected one of `root`, `max_line_chars`, `max_total_bytes`, `git_status`, `git_diff_stat`, `git_diff`, `ls`, `reads`, `searches`, `files`, `hashlines` at line 1 column 72\n[exit code 1]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx probe <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"searches\\\":[{\\\"pattern\\\":\\\"fileNameHash|const overlay = hmrConfig|const resolvedId = cleanUrl|error\\\\\\\\(msg: string, options|HotPayload|path.join\\\\\\\\(dir|esmPackageCache: PackageCache|declare const MutationObserver|_plugins: Plugin|importSpec: ImportSpecifier|<title>Error|on\\\\\\\\('error', \\\\\\\\(\\\\\\\\) =>\\\",\\\"glob\\\":\\\"packages/vite/src/node/**/*.ts\\\"}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"fileNameHash|const overlay = hmrConfig|const resolvedId = cleanUrl|error\\\\(msg: string, options|HotPayload|path.join\\\\(dir|esmPackageCache: PackageCache|declare const MutationObserver|_plugins: Plugin|importSpec: ImportSpecifier|<title>Error|on\\\\('error', \\\\(\\\\) =>\" in . [packages/vite/src/node/**/*.ts] -> 0 matches in 0 files\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"batchx apply <<'EOF'\\n{\\\"root\\\":\\\".\\\",\\\"edits\\\":[{\\\"file\\\":\\\"packages/vite/src/node/plugins/worker.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"const { fileNameHash } = workerMap\\\",\\\"new\\\":\\\"const { fileNameHashNext } = workerMap\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/plugins/clientInjections.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"const overlay = hmrConfig?.overlay !== false\\\",\\\"new\\\":\\\"const overlay = hmrConfigNext?.overlay !== false\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/plugins/preAlias.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"const resolvedId = cleanUrl(resolved.id)\\\",\\\"new\\\":\\\"const resolvedIdNext = cleanUrl(resolved.id)\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/logger.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"error(msg: string, options?: LogErrorOptions): void\\\",\\\"new\\\":\\\"error(msg: string, optionsNext?: LogErrorOptions): void\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"let handler: ((data: HotPayload) => void) | undefined\\\",\\\"new\\\":\\\"let handler: ((data: HotPayloadNext) => void) | undefined\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/plugins/css.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"path.join(dir, '*'),\\\",\\\"new\\\":\\\"path.joinNext(dir, '*'),\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"const esmPackageCache: PackageCache = new Map()\\\",\\\"new\\\":\\\"const esmPackageCache: PackageCacheNext = new Map()\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/plugins/modulePreloadPolyfill.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"declare const MutationObserver: any\\\",\\\"new\\\":\\\"declareNext const MutationObserver: any\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/baseEnvironment.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"_plugins: Plugin[] | undefined\\\",\\\"new\\\":\\\"_plugins: PluginNext[] | undefined\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/plugins/importAnalysis.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"importSpec: ImportSpecifier,\\\",\\\"new\\\":\\\"importSpec: ImportSpecifierNext,\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/server/middlewares/error.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\"<title>Error</title>\\\",\\\"new\\\":\\\"<title>ErrorNext</title>\\\"}]},{\\\"file\\\":\\\"packages/vite/src/node/server/index.ts\\\",\\\"ops\\\":[{\\\"old\\\":\\\".on('error', () => {\\\",\\\"new\\\":\\\".on('errorNext', () => {\\\"}]}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":12,\"replacements\":12,\"verify\":[],\"after_omitted\":12}\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 made the 12 requested edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

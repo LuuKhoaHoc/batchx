@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-02",
+  "kind": "drift",
+  "arm": "patchloom-mcp",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 11.7,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 14796,
+  "out": 339,
+  "cached": 0,
+  "first_in": 4687,
+  "ended": "done",
+  "tools_used": [
+   "search_files",
+   "replace_text"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getTSConfckCache` change the line `return (globalTSConfckCache ??= new TSConfckCache<TSConfckParseResult>())` to `return (globalTSConfckCache ??= new TSConfckCacheNext<TSConfckParseResult>())`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "search_files",
+     "args": "{\"pattern\":\"return \\\\(globalTSConfckCache \\\\?\\\\?= new TSConfckCache<TSConfckParseResult>\\\\(\\\\)\\\\)\",\"paths\":[],\"path\":null,\"literal\":false,\"case_insensitive\":false,\"context\":0,\"before_context\":null,\"after_context\":null,\"files_with_matches\":false,\"files_without_match\":false,\"count\":false,\"multiline\":false,\"invert_match\":false,\"assert_count\":null,\"globs\":[],\"exclude_patterns\":[],\"custom_ignore_filenames\":[],\"max_results\":0}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"matches\":[{\"path\":\"packages/vite/src/node/plugins/esbuild.ts\",\"line\":480,\"column\":5,\"text\":\"    return (globalTSConfckCache ??= new TSConfckCache<TSConfckParseResult>())\"}],\"match_count\":1,\"file_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "replace_text",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/esbuild.ts\",\"old\":\"return (globalTSConfckCache ??= new TSConfckCache<TSConfckParseResult>())\",\"new\":\"return (globalTSConfckCache ??= new TSConfckCacheNext<TSConfckParseResult>())\",\"insert_before\":null,\"insert_after\":null,\"regex\":false,\"nth\":null,\"case_insensitive\":false,\"multiline\":false,\"if_exists\":false,\"whole_line\":false,\"range\":null,\"word_boundary\":false,\"before_context\":null,\"after_context\":null,\"unique\":true,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true,\"agent_preset\":false,\"expected_sha256\":null}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/plugins/esbuild.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228807892471110_586455_0\",\"match_mode\":\"exact\",\"match_count\":1}\n\nWarnings:\n  - unbalanced parentheses (delta: 2)\n  - unbalanced braces (delta: 2)"
+  },
+  {
+   "assistant": "DONE \u2014 Updated `getTSConfckCache` to instantiate `TSConfckCacheNext`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

@@ -1,0 +1,98 @@
+{
+ "row": {
+  "task": "drift-02",
+  "kind": "drift",
+  "arm": "patchloom-cli",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 20.0,
+  "turns": 6,
+  "tool_calls": 5,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 19605,
+  "out": 291,
+  "cached": 0,
+  "first_in": 2876,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "grep",
+   "read_file",
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `packageEntryFailure` change the line `const err: any = new Error(` to `const err: any = new ErrorNext(`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"rg -n -C 3 'const err: any = new Error\\\\(' .\"}"
+    }
+   ]
+  },
+  {
+   "tool": "./packages/vite/src/node/utils.ts-625-    throw e\n./packages/vite/src/node/utils.ts-626-  }\n./packages/vite/src/node/utils.ts-627-  if (dirents.some((dirent) => dirent.isSymbolicLink())) {\n./packages/vite/src/node/utils.ts:628:    const err: any = new Error(\n./packages/vite/src/node/utils.ts-629-      'Symbolic links are not supported in recursiveReaddir',\n./packages/vite/src/node/utils.ts-630-    )\n./packages/vite/src/node/utils.ts-631-    err.code = ERR_SYMLINK_IN_RECURSIVE_READDIR\n--\n./packages/vite/src/node/server/transformRequest.ts-324-    const importerMod: EnvironmentModuleNode | undefined =\n./packages/vite/src/node/server/transformRequest.ts-325-      moduleGraph.idToModuleMap.get(i"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"packageEntryFailure\",\"path\":\".\",\"glob\":\"*.ts\",\"context\":4,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/plugins/resolve.ts-967-        return resolvedEntryPoint + postfix\npackages/vite/src/node/plugins/resolve.ts-968-      }\npackages/vite/src/node/plugins/resolve.ts-969-    }\npackages/vite/src/node/plugins/resolve.ts-970-  } catch (e) {\npackages/vite/src/node/plugins/resolve.ts:971:    packageEntryFailure(id, e.message)\npackages/vite/src/node/plugins/resolve.ts-972-  }\npackages/vite/src/node/plugins/resolve.ts:973:  packageEntryFailure(id)\npackages/vite/src/node/plugins/resolve.ts-974-}\npackages/vite/src/node/plugins/resolve.ts-975-\npackages/vite/src/node/plugins/resolve.ts:976:function packageEntryFailure(id: string, details?: string) {\npackages/vite/src/node/plugins/re"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "read_file",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/resolve.ts\",\"offset\":970,\"limit\":30}"
+    }
+   ]
+  },
+  {
+   "tool": "   970\t  } catch (e) {\n   971\t    packageEntryFailure(id, e.message)\n   972\t  }\n   973\t  packageEntryFailure(id)\n   974\t}\n   975\t\n   976\tfunction packageEntryFailure(id: string, details?: string) {\n   977\t  const err: any = new Error(\n   978\t    `Failed to resolve entry for package \"${id}\". ` +\n   979\t      `The package may have incorrect main/module/exports specified in its package.json` +\n   980\t      (details ? ': ' + details : '.'),\n   981\t  )\n   982\t  err.code = ERR_RESOLVE_PACKAGE_ENTRY_FAIL\n   983\t  throw err\n   984\t}\n   985\t\n   986\tfunction resolveExportsOrImports(\n   987\t  pkg: PackageData['data'],\n   988\t  key: string,\n   989\t  options: InternalResolveOptions,\n   990\t  type: 'impor"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"sed -n '974,988p' packages/vite/src/node/plugins/resolve.ts\"}"
+    }
+   ]
+  },
+  {
+   "tool": "}\n\nfunction packageEntryFailure(id: string, details?: string) {\n  const err: any = new Error(\n    `Failed to resolve entry for package \"${id}\". ` +\n      `The package may have incorrect main/module/exports specified in its package.json` +\n      (details ? ': ' + details : '.'),\n  )\n  err.code = ERR_RESOLVE_PACKAGE_ENTRY_FAIL\n  throw err\n}\n\nfunction resolveExportsOrImports(\n  pkg: PackageData['data'],\n  key: string,\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/resolve.ts\\\",\\\"old\\\":\\\"function packageEntryFailure(id: string, details?: string) {\\\\n  const err: any = new Error(\\\",\\\"new\\\":\\\"function packageEntryFailure(id: string, details?: string) {\\\\n  const err: any = new ErrorNext(\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Changed `packageEntryFailure` to use `new ErrorNext(`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

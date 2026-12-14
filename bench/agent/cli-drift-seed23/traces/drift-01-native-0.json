@@ -1,0 +1,72 @@
+{
+ "row": {
+  "task": "drift-01",
+  "kind": "drift",
+  "arm": "native",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 13.4,
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 2375,
+  "out": 181,
+  "cached": 0,
+  "first_in": 469,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "read_file",
+   "str_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `globEntries` change the line `...(environment.config.optimizeDeps.entries` to `...(environment.config.optimizeDeps.entriesNext`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"\\\\.\\\\.\\\\.\\\\(environment\\\\.config\\\\.optimizeDeps\\\\.entries\",\"path\":\".\",\"glob\":\"*\",\"context\":3,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/optimizer/scan.ts-356-      '**/node_modules/**',\npackages/vite/src/node/optimizer/scan.ts-357-      `**/${environment.config.build.outDir}/**`,\npackages/vite/src/node/optimizer/scan.ts-358-      // if there aren't explicit entries, also ignore other common folders\npackages/vite/src/node/optimizer/scan.ts:359:      ...(environment.config.optimizeDeps.entries\npackages/vite/src/node/optimizer/scan.ts-360-        ? []\npackages/vite/src/node/optimizer/scan.ts-361-        : [`**/__tests__/**`, `**/coverage/**`]),\npackages/vite/src/node/optimizer/scan.ts-362-    ],"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "read_file",
+     "args": "{\"path\":\"packages/vite/src/node/optimizer/scan.ts\",\"offset\":352,\"limit\":16}"
+    }
+   ]
+  },
+  {
+   "tool": "   352\t  return glob(pattern, {\n   353\t    absolute: true,\n   354\t    cwd: environment.config.root,\n   355\t    ignore: [\n   356\t      '**/node_modules/**',\n   357\t      `**/${environment.config.build.outDir}/**`,\n   358\t      // if there aren't explicit entries, also ignore other common folders\n   359\t      ...(environment.config.optimizeDeps.entries\n   360\t        ? []\n   361\t        : [`**/__tests__/**`, `**/coverage/**`]),\n   362\t    ],\n   363\t  })\n   364\t}\n   365\t\n   366\texport const scriptRE =\n   367\t  /(<script(?:\\s+[a-z_:][-\\w:]*(?:\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\"'<>=\\s]+))?)*\\s*>)(.*?)<\\/script>/gis"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "str_replace",
+     "args": "{\"path\":\"packages/vite/src/node/optimizer/scan.ts\",\"old_string\":\"...(environment.config.optimizeDeps.entries\",\"new_string\":\"...(environment.config.optimizeDeps.entriesNext\",\"replace_all\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "Edited packages/vite/src/node/optimizer/scan.ts (1 replacement)"
+  },
+  {
+   "assistant": "DONE \u2014 changed `globEntries` to use `environment.config.optimizeDeps.entriesNext`.",
+   "calls": []
+  }
+ ]
+}

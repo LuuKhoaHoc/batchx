@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-03",
+  "kind": "drift",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 8.0,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4419,
+  "out": 168,
+  "cached": 0,
+  "first_in": 1328,
+  "ended": "done",
+  "tools_used": [
+   "grep",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `watchPackageDataPlugin` change the line `const watchedDirs = new Set<string>()` to `const watchedDirsNext = new Set<string>()`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "grep",
+     "args": "{\"pattern\":\"const watchedDirs = new Set<string>\\\\(\\\\)\",\"path\":\".\",\"glob\":\"*\",\"context\":2,\"files_only\":false}"
+    }
+   ]
+  },
+  {
+   "tool": "packages/vite/src/node/packages.ts-254-  // a list of files to watch before the plugin is ready\npackages/vite/src/node/packages.ts-255-  const watchQueue = new Set<string>()\npackages/vite/src/node/packages.ts:256:  const watchedDirs = new Set<string>()\npackages/vite/src/node/packages.ts-257-\npackages/vite/src/node/packages.ts-258-  const watchFileStub = (id: string) => {"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/packages.ts\\\",\\\"old\\\":\\\"  const watchedDirs = new Set<string>()\\\",\\\"new\\\":\\\"  const watchedDirsNext = new Set<string>()\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Renamed `watchedDirs` to `watchedDirsNext` in `watchPackageDataPlugin`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

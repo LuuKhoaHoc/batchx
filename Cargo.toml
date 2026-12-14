@@ -8,7 +8,7 @@ license = "MIT"
 authors = ["Lưu Khoa Học"]
 repository = "https://github.com/LuuKhoaHoc/batchx"
 readme = "README.md"
-exclude = ["bench/"]
+exclude = ["bench/", "assets/"]
 keywords = ["agent", "llm", "refactoring", "cli", "transactional"]
 categories = ["command-line-utilities", "development-tools"]
 

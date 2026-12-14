@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "config-01",
+  "kind": "config",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 9.0,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4418,
+  "out": 209,
+  "cached": 0,
+  "first_in": 1329,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In `tsconfig.json` set `compilerOptions.strict` to true and add \"coverage\" to the `exclude` array. Keep the comments and the rest of the file as it is."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"cat tsconfig.json\"}"
+    }
+   ]
+  },
+  {
+   "tool": "{\n  // Project compiler options\n  \"compilerOptions\": {\n    \"target\": \"ES2022\",\n    \"strict\": false, // flip once the migration is done\n    \"outDir\": \"dist\",\n    /* keep sourcemaps for debugging */\n    \"sourceMap\": true\n  },\n  \"include\": [\"src\"],\n  \"exclude\": [\"node_modules\", \"dist\"]\n}\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"tsconfig.json\\\",\\\"old\\\":\\\"\\\\\\\"strict\\\\\\\": false, // flip once the migration is done\\\",\\\"new\\\":\\\"\\\\\\\"strict\\\\\\\": true, // flip once the migration is done\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"tsconfig.json\\\",\\\"old\\\":\\\"\\\\\\\"exclude\\\\\\\": [\\\\\\\"node_modules\\\\\\\", \\\\\\\"dist\\\\\\\"]\\\",\\\"new\\\":\\\"\\\\\\\"exclude\\\\\\\": [\\\\\\\"node_modules\\\\\\\", \\\\\\\"dist\\\\\\\", \\\\\\\"coverage\\\\\\\"]\\\",\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Set `compilerOptions.strict` to `true` and added `\"coverage\"` to `exclude`, preserving the comments and rest of the file.",
+   "calls": []
+  }
+ ]
+}

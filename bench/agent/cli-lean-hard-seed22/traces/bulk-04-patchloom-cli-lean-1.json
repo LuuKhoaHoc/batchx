@@ -1,0 +1,46 @@
+{
+ "row": {
+  "task": "bulk-04",
+  "kind": "bulk",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 14.8,
+  "turns": 2,
+  "tool_calls": 1,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4186,
+  "out": 637,
+  "cached": 0,
+  "first_in": 1770,
+  "ended": "done",
+  "tools_used": [
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/logger.ts`: change the line `if (options.timestamp) {` to `if (options.timestampNext) {`\n- `packages/vite/src/node/server/sourcemap.ts`: change the line `} else if (type === 'css') {` to `} else if (type === 'css') { // changed`\n- `packages/vite/src/node/plugins/workerImportMetaUrl.ts`: change the line `opts = evalValue<WorkerOptions>(rawOpts)` to `optsNext = evalValue<WorkerOptions>(rawOpts)`\n- `packages/vite/src/node/plugins/reporter.ts`: change the line `chunk.type === 'chunk' && chunk.code.length / 1000 > chunkLimit` to `chunk.type === 'chunk' && chunkNext.code.length / 1000 > chunkLimit`\n- `packages/vite/src/node/idResolver.ts`: change the line `aliasPlugin({ entries: environment.config.resolve.alias }),` to `aliasPlugin({ entries: environment.configNext.resolve.alias }),`\n- `packages/vite/src/node/external.ts`: change the line `function createIsExternal(` to `function createIsExternalNext(`\n- `packages/vite/src/node/plugins/index.ts`: change the line `return sortedPlugins as PluginWithRequiredHook<K>[]` to `return sortedPluginsNext as PluginWithRequiredHook<K>[]`\n- `packages/vite/src/node/watch.ts`: change the line `return resolvedWatchOptions` to `return resolvedWatchOptionsNext`\n- `packages/vite/src/node/plugins/importAnalysis.ts`: change the line `url = stripBase(url, base)` to `url = stripBaseNext(url, base)`\n- `packages/vite/src/node/ssr/fetchModule.ts`: change the line `environment.config.resolve` to `environment.configNext.resolve`\n- `packages/vite/src/node/plugins/importMetaGlob.ts`: change the line `code.slice(start, end).match(/\\n/g)?.length ?? 0` to `code.slice(start, end).matchNext(/\\n/g)?.length ?? 0`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `onMessage({ type: 'connected' })` to `onMessageNext({ type: 'connected' })`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/logger.ts\\\",\\\"old\\\":\\\"if (options.timestamp) {\\\",\\\"new\\\":\\\"if (options.timestampNext) {\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/sourcemap.ts\\\",\\\"old\\\":\\\"} else if (type === 'css') {\\\",\\\"new\\\":\\\"} else if (type === 'css') { // changed\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/workerImportMetaUrl.ts\\\",\\\"old\\\":\\\"opts = evalValue<WorkerOptions>(rawOpts)\\\",\\\"new\\\":\\\"optsNext = evalValue<WorkerOptions>(rawOpts)\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/reporter.ts\\\",\\\"old\\\":\\\"chunk.type === 'chunk' && chunk.code.length / 1000 > chunkLimit\\\",\\\"new\\\":\\\"chunk.type === 'chunk' && chunkNext.code.length / 1000 > chunkLimit\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/idResolver.ts\\\",\\\"old\\\":\\\"aliasPlugin({ entries: environment.config.resolve.alias }),\\\",\\\"new\\\":\\\"aliasPlugin({ entries: environment.configNext.resolve.alias }),\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/external.ts\\\",\\\"old\\\":\\\"function createIsExternal(\\\",\\\"new\\\":\\\"function createIsExternalNext(\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/index.ts\\\",\\\"old\\\":\\\"return sortedPlugins as PluginWithRequiredHook<K>[]\\\",\\\"new\\\":\\\"return sortedPluginsNext as PluginWithRequiredHook<K>[]\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/watch.ts\\\",\\\"old\\\":\\\"return resolvedWatchOptions\\\",\\\"new\\\":\\\"return resolvedWatchOptionsNext\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/importAnalysis.ts\\\",\\\"old\\\":\\\"url = stripBase(url, base)\\\",\\\"new\\\":\\\"url = stripBaseNext(url, base)\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/fetchModule.ts\\\",\\\"old\\\":\\\"environment.config.resolve\\\",\\\"new\\\":\\\"environment.configNext.resolve\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/plugins/importMetaGlob.ts\\\",\\\"old\\\":\\\"code.slice(start, end).match(/\\\\\\\\n/g)?.length ?? 0\\\",\\\"new\\\":\\\"code.slice(start, end).matchNext(/\\\\\\\\n/g)?.length ?? 0\\\",\\\"require_change\\\":true},{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\\\",\\\"old\\\":\\\"onMessage({ type: 'connected' })\\\",\\\"new\\\":\\\"onMessageNext({ type: 'connected' })\\\",\\\"require_change\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 applied all 12 requested edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

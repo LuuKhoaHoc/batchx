@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-06",
+  "kind": "drift",
+  "arm": "patchloom-cli",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 10.6,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 8955,
+  "out": 165,
+  "cached": 0,
+  "first_in": 2879,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `getHtmlFilename` change the line `return decodeURIComponent(fsPathFromId(url))` to `return decodeURIComponent(fsPathFromIdNext(url))`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"rg -n -C 3 'return decodeURIComponent\\\\(fsPathFromId\\\\(url\\\\)\\\\)' .\"}"
+    }
+   ]
+  },
+  {
+   "tool": "./packages/vite/src/node/server/middlewares/indexHtml.ts-97-\n./packages/vite/src/node/server/middlewares/indexHtml.ts-98-function getHtmlFilename(url: string, server: ViteDevServer) {\n./packages/vite/src/node/server/middlewares/indexHtml.ts-99-  if (url.startsWith(FS_PREFIX)) {\n./packages/vite/src/node/server/middlewares/indexHtml.ts:100:    return decodeURIComponent(fsPathFromId(url))\n./packages/vite/src/node/server/middlewares/indexHtml.ts-101-  } else {\n./packages/vite/src/node/server/middlewares/indexHtml.ts-102-    return decodeURIComponent(\n./packages/vite/src/node/server/middlewares/indexHtml.ts-103-      normalizePath(path.join(server.config.root, url.slice(1))),\n[exit code 0]"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/indexHtml.ts\\\",\\\"old\\\":\\\"return decodeURIComponent(fsPathFromId(url))\\\",\\\"new\\\":\\\"return decodeURIComponent(fsPathFromIdNext(url))\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated `getHtmlFilename` to call `fsPathFromIdNext(url)`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

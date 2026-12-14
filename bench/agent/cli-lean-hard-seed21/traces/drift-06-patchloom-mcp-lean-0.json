@@ -1,0 +1,85 @@
+{
+ "row": {
+  "task": "drift-06",
+  "kind": "drift",
+  "arm": "patchloom-mcp-lean",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 21.2,
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 1,
+  "stale": 0,
+  "in": 17146,
+  "out": 575,
+  "cached": 0,
+  "first_in": 3025,
+  "ended": "done",
+  "tools_used": [
+   "search_files",
+   "replace_text",
+   "search_files",
+   "replace_text"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `throttle` change the line `timerHandle = setTimeout(() => {` to `timerHandleNext = setTimeout(() => {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "search_files",
+     "args": "{\"pattern\":\"timerHandle = setTimeout\\\\(\\\\(\\\\) => \\\\{\",\"paths\":[],\"path\":null,\"literal\":false,\"case_insensitive\":false,\"context\":2,\"before_context\":null,\"after_context\":null,\"files_with_matches\":false,\"files_without_match\":false,\"count\":false,\"multiline\":false,\"invert_match\":false,\"assert_count\":1,\"globs\":[],\"exclude_patterns\":[],\"custom_ignore_filenames\":[],\"max_results\":0}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"assert_count\":{\"expected\":1,\"actual\":1,\"matched\":true}}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "replace_text",
+     "args": "{\"path\":\"src/index.js\",\"old\":\"timerHandle = setTimeout(() => {\",\"new\":\"timerHandleNext = setTimeout(() => {\",\"insert_before\":null,\"insert_after\":null,\"regex\":false,\"nth\":null,\"case_insensitive\":false,\"multiline\":false,\"if_exists\":false,\"whole_line\":false,\"range\":null,\"word_boundary\":false,\"before_context\":null,\"after_context\":null,\"unique\":true,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true,\"agent_preset\":true,\"expected_sha256\":null}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":false,\"status\":\"error\",\"applied\":false,\"files_changed\":0,\"files_created\":0,\"files_deleted\":0,\"changes\":[],\"error_kind\":\"not_found\",\"error\":\"not_found: operation 1 (replace) failed: failed to read src/index.js: No such file or directory (os error 2)\"}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "search_files",
+     "args": "{\"pattern\":\"timerHandle = setTimeout\\\\(\\\\(\\\\) => \\\\{\",\"paths\":[],\"path\":null,\"literal\":false,\"case_insensitive\":false,\"context\":2,\"before_context\":null,\"after_context\":null,\"files_with_matches\":false,\"files_without_match\":false,\"count\":false,\"multiline\":false,\"invert_match\":false,\"assert_count\":null,\"globs\":[],\"exclude_patterns\":[],\"custom_ignore_filenames\":[],\"max_results\":20}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"matches\":[{\"path\":\"packages/vite/src/node/plugins/reporter.ts\",\"line\":357,\"column\":5,\"text\":\"    timerHandle = setTimeout(() => {\",\"context_before\":[\"    if (timerHandle) return\",\"    fn(...args)\"],\"context_after\":[\"      timerHandle = null\",\"    }, 100)\"]}],\"match_count\":1,\"file_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "replace_text",
+     "args": "{\"path\":\"packages/vite/src/node/plugins/reporter.ts\",\"old\":\"    timerHandle = setTimeout(() => {\",\"new\":\"    timerHandleNext = setTimeout(() => {\",\"insert_before\":null,\"insert_after\":null,\"regex\":false,\"nth\":null,\"case_insensitive\":false,\"multiline\":false,\"if_exists\":false,\"whole_line\":false,\"range\":null,\"word_boundary\":false,\"before_context\":null,\"after_context\":null,\"unique\":true,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true,\"agent_preset\":true,\"expected_sha256\":null}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/plugins/reporter.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797229750525406530_635410_0\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "DONE \u2014 Changed the `throttle` line to use `timerHandleNext`, keeping the indentation.",
+   "calls": []
+  }
+ ]
+}

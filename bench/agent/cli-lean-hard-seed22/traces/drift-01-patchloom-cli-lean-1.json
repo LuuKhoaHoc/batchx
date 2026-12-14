@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-01",
+  "kind": "drift",
+  "arm": "patchloom-cli-lean",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 7.9,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 4380,
+  "out": 175,
+  "cached": 0,
+  "first_in": 1329,
+  "ended": "done",
+  "tools_used": [
+   "run_command",
+   "run_command"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `renderRestrictedErrorHTML` change the line `<h1>403 Restricted</h1>` to `<h1>403 RestrictedNext</h1>`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"rg -n -C 3 '403 Restricted</h1>|renderRestrictedErrorHTML' . --glob '!node_modules'\"}"
+    }
+   ]
+  },
+  {
+   "tool": "./packages/vite/src/node/server/middlewares/static.ts-278-    server.config.logger.error(urlMessage)\n./packages/vite/src/node/server/middlewares/static.ts-279-    server.config.logger.warnOnce(hintMessage + '\\n')\n./packages/vite/src/node/server/middlewares/static.ts-280-    res.statusCode = 403\n./packages/vite/src/node/server/middlewares/static.ts:281:    res.write(renderRestrictedErrorHTML(urlMessage + '\\n' + hintMessage))\n./packages/vite/src/node/server/middlewares/static.ts-282-    res.end()\n./packages/vite/src/node/server/middlewares/static.ts-283-  } else {\n./packages/vite/src/node/server/middlewares/static.ts-284-    // if the file doesn't exist, we shouldn't restrict this path as it c"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "run_command",
+     "args": "{\"command\":\"patchloom tx - --plan-format json --apply <<'EOF'\\n{\\\"version\\\":1,\\\"operations\\\":[{\\\"op\\\":\\\"replace\\\",\\\"path\\\":\\\"packages/vite/src/node/server/middlewares/static.ts\\\",\\\"old\\\":\\\"<h1>403 Restricted</h1>\\\",\\\"new\\\":\\\"<h1>403 RestrictedNext</h1>\\\",\\\"require_change\\\":true,\\\"unique\\\":true}]}\\nEOF\"}"
+    }
+   ]
+  },
+  {
+   "tool": "\n[exit code 0]"
+  },
+  {
+   "assistant": "DONE \u2014 Updated the heading in `renderRestrictedErrorHTML` to `<h1>403 RestrictedNext</h1>`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

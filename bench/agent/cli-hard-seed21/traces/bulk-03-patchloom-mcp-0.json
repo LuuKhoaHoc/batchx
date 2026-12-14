@@ -1,0 +1,72 @@
+{
+ "row": {
+  "task": "bulk-03",
+  "kind": "bulk",
+  "arm": "patchloom-mcp",
+  "sample": 0,
+  "ok": true,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 30.8,
+  "turns": 4,
+  "tool_calls": 3,
+  "tool_errors": 1,
+  "stale": 0,
+  "in": 24187,
+  "out": 885,
+  "cached": 0,
+  "first_in": 5110,
+  "ended": "done",
+  "tools_used": [
+   "batch_replace",
+   "operation_schema",
+   "execute_plan"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/plugins/json.ts`: change the line `return inputLength - 1` to `return inputLengthNext - 1`\n- `packages/vite/src/node/server/openBrowser.ts`: change the line `const supportedChromiumBrowsers = [` to `const supportedChromiumBrowsersNext = [`\n- `packages/vite/src/node/ssr/ssrModuleLoader.ts`: change the line `viteMod.ssrModule = exports` to `viteMod.ssrModule = exportsNext`\n- `packages/vite/src/node/plugins/manifest.ts`: change the line `const endPos = ext.length !== 0 ? -ext.length : undefined` to `const endPos = ext.lengthNext !== 0 ? -ext.length : undefined`\n- `packages/vite/src/node/server/transformRequest.ts`: change the line `const originalCode = code` to `const originalCode = codeNext`\n- `packages/vite/src/node/preview.ts`: change the line `https: preview?.https ?? server.https,` to `httpsNext: preview?.https ?? server.https,`\n- `packages/vite/src/node/optimizer/optimizer.ts`: change the line `addMissingDep(dep, result.metadata.optimized[dep].src!)` to `addMissingDepNext(dep, result.metadata.optimized[dep].src!)`\n- `packages/vite/src/node/server/mixedModuleGraph.ts`: change the line `const clientModule = this._client.createFileOnlyEntry(file)` to `const clientModule = this._client.createFileOnlyEntry(fileNext)`\n- `packages/vite/src/node/server/index.ts`: change the line `hmr?: HmrOptions | boolean` to `hmr?: HmrOptionsNext | boolean`\n- `packages/vite/src/node/plugins/reporter.ts`: change the line `function clearLine() {` to `function clearLineNext() {`\n- `packages/vite/src/node/ssr/runtime/serverModuleRunner.ts`: change the line `return readFileSync(id, 'utf-8')` to `return readFileSyncNext(id, 'utf-8')`\n- `packages/vite/src/node/ssr/ssrStacktrace.ts`: change the line `e.stack = stacktrace` to `e.stack = stacktraceNext`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/plugins/json.ts\",\"packages/vite/src/node/server/openBrowser.ts\",\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"packages/vite/src/node/plugins/manifest.ts\",\"packages/vite/src/node/server/transformRequest.ts\",\"packages/vite/src/node/preview.ts\",\"packages/vite/src/node/optimizer/optimizer.ts\",\"packages/vite/src/node/server/mixedModuleGraph.ts\",\"packages/vite/src/node/server/index.ts\",\"packages/vite/src/node/plugins/reporter.ts\",\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\",\"packages/vite/src/node/ssr/ssrStacktrace.ts\"],\"file\":null,\"old\":\"return inputLength - 1\",\"new\":\"return inputLengthNext - 1\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":false,\"status\":\"error\",\"applied\":false,\"files_changed\":0,\"files_created\":0,\"files_deleted\":0,\"changes\":[],\"error_kind\":\"no_matches\",\"error\":\"no_matches: operation 2 (replace) failed: no matches for 'return inputLength - 1' in packages/vite/src/node/server/openBrowser.ts (did you mean: return true?)\"}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "operation_schema",
+     "args": "{\"op\":\"replace\"}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"op\":\"replace\",\"schema\":{\"type\":\"object\",\"properties\":{\"allow_absent_old\":{\"description\":\"When exact `old` is absent, allow Similarity/fuzzy apply of a nearby\\nspan (historical default). When false (default), refuse the write and\\nreport the best candidate (#1758). Anchored context matches still apply.\",\"type\":\"boolean\",\"default\":false},\"glob\":{\"description\":\"Glob pattern to match files (e.g. \\\"src/**/*.rs\\\"). Mutually exclusive with path.\",\"type\":[\"string\",\"null\"]},\"path\":{\"description\":\"File path to replace in. Mutually exclusive with glob.\\nAlias `file` matches MCP replace_text / LLM prior (#fixloop).\",\"type\":[\"string\",\"null\"]},\"regex\":{\"description\":\"Treat `old` as a regex pat"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "execute_plan",
+     "args": "{\"plan\":{\"version\":1,\"operations\":[{\"op\":\"replace\",\"path\":\"packages/vite/src/node/plugins/json.ts\",\"old\":\"return inputLength - 1\",\"new\":\"return inputLengthNext - 1\",\"require_change\":true},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/server/openBrowser.ts\",\"old\":\"const supportedChromiumBrowsers = [\",\"new\":\"const supportedChromiumBrowsersNext = [\",\"require_change\":true},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"old\":\"viteMod.ssrModule = exports\",\"new\":\"viteMod.ssrModule = exportsNext\",\"require_change\":true},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/plugins/manifest.ts\",\"old\":\"const endPos = ext.length !== 0 ? -ext.length : undefined\",\"new\":\"const endPos = ext.lengthNext !== 0 ? -ext.length : undefined\",\"require_change\":true},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/server/transformRequest.ts\",\"old\":\"const originalCode = code\",\"new\":\"const originalCode = codeNext\",\"require_change\":true},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/preview.ts\",\"old\":\"https: preview?.https ?? server.https,\",\"new\":\"httpsNext: preview?.https ?? server.https,\",\"require_change\":true},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/optimizer/optimizer.ts\",\"old\":\"addMissingDep(dep, result.metadata.optimized[dep].src!)\",\"new\":\"addMissingDepNext(dep, result.metadata.optimized[dep].src!)\",\"require_change\":true},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/server/mixedModuleGraph.ts\",\"old\":\"const clientModule = this._client.createFileOnlyEntry(file)\",\"new\":\"const clientModule = this._client.createFileOnlyEntry(fileNext)\",\"require_change\":true},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/server/index.ts\",\"old\":\"hmr?: HmrOptions | boolean\",\"new\":\"hmr?: HmrOptionsNext | boolean\",\"require_change\":true},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/plugins/reporter.ts\",\"old\":\"function clearLine() {\",\"new\":\"function clearLineNext() {\",\"require_change\":true},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/ssr/runtime/serverModuleRunner.ts\",\"old\":\"return readFileSync(id, 'utf-8')\",\"new\":\"return readFileSyncNext(id, 'utf-8')\",\"require_change\":true},{\"op\":\"replace\",\"path\":\"packages/vite/src/node/ssr/ssrStacktrace.ts\",\"old\":\"e.stack = stacktrace\",\"new\":\"e.stack = stacktraceNext\",\"require_change\":true}]}}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":12,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/optimizer/optimizer.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1},{\"path\":\"packages/vite/src/node/plugins/json.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1},{\"path\":\"packages/vite/src/node/plugins/manifest.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1},{\"path\":\"packages/vite/src/node/plugins/reporter.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1},{\"path\":\"packages/vite/src/node/preview.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1},{\"path\":\"packages/vite/src/node/server/index"
+  },
+  {
+   "assistant": "DONE \u2014 Applied all 12 requested line edits, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

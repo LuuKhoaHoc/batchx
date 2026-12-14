@@ -1,0 +1,111 @@
+{
+ "row": {
+  "task": "drift-03",
+  "kind": "drift",
+  "arm": "batchx",
+  "sample": 1,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 26.3,
+  "turns": 7,
+  "tool_calls": 6,
+  "tool_errors": 1,
+  "stale": 1,
+  "in": 12028,
+  "out": 365,
+  "cached": 0,
+  "first_in": 1116,
+  "ended": "done",
+  "tools_used": [
+   "probe",
+   "probe",
+   "probe",
+   "apply",
+   "probe",
+   "apply"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `registerCustomMime` change the line `mrmime.mimes['flac'] = 'audio/flac'` to `mrmime.mimes['flac'] = 'audioNext/flac'`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"mrmime.mimes\\\\['flac'\\\\] = 'audio/flac'\",\"literal\":true,\"context\":2}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"mrmime.mimes\\\\['flac'\\\\] = 'audio/flac'\" in . -> 0 matches in 0 files\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"searches\":[{\"pattern\":\"registerCustomMime\",\"context\":3}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== search \"registerCustomMime\" in . -> 3 matches in 2 files\npackages/vite/src/node/constants.ts-113-// ** READ THIS ** before editing `KNOWN_ASSET_TYPES`.\npackages/vite/src/node/constants.ts-114-//   If you add an asset to `KNOWN_ASSET_TYPES`, make sure to also add it\npackages/vite/src/node/constants.ts-115-//   to the TypeScript declaration file `packages/vite/client.d.ts` and\npackages/vite/src/node/constants.ts:116://   add a mime type to the `registerCustomMime` in\npackages/vite/src/node/constants.ts-117-//   `packages/vite/src/node/plugin/assets.ts` if mime type cannot be\npackages/vite/src/node/constants.ts-118-//   looked up by mrmime.\npackages/vite/src/node/constants.ts-119-//   You ca"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/plugins/asset.ts\",\"start\":42,\"end\":68}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/plugins/asset.ts:42-68 (of 516) if_match=85dc8069ec836f67\n42:\n43:const assetCache = new WeakMap<Environment, Map<string, string>>()\n44:\n45:/** a set of referenceId for entry CSS assets for each environment */\n46:export const cssEntriesMap = new WeakMap<Environment, Set<string>>()\n47:\n48:// add own dictionary entry by directly assigning mrmime\n49:export function registerCustomMime(): void {\n50:  // https://github.com/lukeed/mrmime/issues/3\n51:  // instead of `image/vnd.microsoft.icon` which is registered on IANA Media Types DB\n52:  // image/x-icon should be used instead for better compatibility (https://github.com/h5bp/html5-boilerplate/issues/219)\n53:  mrmime.m"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/asset.ts\",\"if_match\":\"85dc8069ec836f67\",\"ops\":[{\"old\":\"  mrmime.mimes['flac'] = 'audio/flac'\",\"new\":\"  mrmime.mimes['flac'] = 'audioNext/flac'\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"aborted\",\"files_written\":0,\"errors\":[{\"file\":\"packages/vite/src/node/plugins/asset.ts\",\"kind\":\"stale_file\",\"hint\":\"file no longer matches the probe snapshot; re-probe and rerun\"}]}\n"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "probe",
+     "args": "{\"reads\":[{\"file\":\"packages/vite/src/node/plugins/asset.ts\",\"start\":49,\"end\":59}]}"
+    }
+   ]
+  },
+  {
+   "tool": "== read packages/vite/src/node/plugins/asset.ts:49-59 (of 517) if_match=d38366a3d3f49f57\n49:export function registerCustomMime(): void {\n50:  // https://github.com/lukeed/mrmime/issues/3\n51:  // instead of `image/vnd.microsoft.icon` which is registered on IANA Media Types DB\n52:  // image/x-icon should be used instead for better compatibility (https://github.com/h5bp/html5-boilerplate/issues/219)\n53:  mrmime.mimes['ico'] = 'image/x-icon'\n54:  // https://mimesniff.spec.whatwg.org/#matching-an-image-type-pattern\n55:  mrmime.mimes['cur'] = 'image/x-icon'\n56:  // https://developer.mozilla.org/en-US/docs/Web/Media/Formats/Containers#flac\n57:  mrmime.mimes['flac'] = 'audio/flac'\n58:  // https://de"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "apply",
+     "args": "{\"edits\":[{\"file\":\"packages/vite/src/node/plugins/asset.ts\",\"if_match\":\"d38366a3d3f49f57\",\"ops\":[{\"old\":\"  mrmime.mimes['flac'] = 'audio/flac'\",\"new\":\"  mrmime.mimes['flac'] = 'audioNext/flac'\"}]}]}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"status\":\"applied\",\"files_written\":1,\"replacements\":1,\"verify\":[],\"after_tags\":{\"packages/vite/src/node/plugins/asset.ts\":\"271f194ce8d96daa\"}}\n"
+  },
+  {
+   "assistant": "DONE \u2014 Updated the FLAC MIME type in `registerCustomMime` to `audioNext/flac`, keeping the indentation.",
+   "calls": []
+  }
+ ]
+}

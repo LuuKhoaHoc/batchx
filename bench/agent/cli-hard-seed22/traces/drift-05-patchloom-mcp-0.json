@@ -1,0 +1,85 @@
+{
+ "row": {
+  "task": "drift-05",
+  "kind": "drift",
+  "arm": "patchloom-mcp",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 20.3,
+  "turns": 5,
+  "tool_calls": 4,
+  "tool_errors": 1,
+  "stale": 0,
+  "in": 25486,
+  "out": 448,
+  "cached": 0,
+  "first_in": 4650,
+  "ended": "done",
+  "tools_used": [
+   "search_files",
+   "search_files",
+   "read_file",
+   "replace_text"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `globEntries` change the line `return glob(pattern, {` to `return glob(patternNext, {`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "search_files",
+     "args": "{\"pattern\":\"return glob\\\\(pattern, \\\\{\",\"paths\":[],\"path\":null,\"literal\":true,\"case_insensitive\":false,\"context\":2,\"before_context\":null,\"after_context\":null,\"files_with_matches\":false,\"files_without_match\":false,\"count\":false,\"multiline\":false,\"invert_match\":false,\"assert_count\":null,\"globs\":[],\"exclude_patterns\":[],\"custom_ignore_filenames\":[],\"max_results\":20}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":false,\"error_kind\":\"no_matches\",\"error\":\"no matches for 'return glob\\\\(pattern, \\\\{' in .\",\"match_count\":0,\"file_count\":0}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "search_files",
+     "args": "{\"pattern\":\"globEntries\",\"paths\":[],\"path\":null,\"literal\":true,\"case_insensitive\":false,\"context\":2,\"before_context\":null,\"after_context\":null,\"files_with_matches\":false,\"files_without_match\":false,\"count\":false,\"multiline\":false,\"invert_match\":false,\"assert_count\":null,\"globs\":[],\"exclude_patterns\":[],\"custom_ignore_filenames\":[],\"max_results\":20}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"matches\":[{\"path\":\"packages/vite/src/node/optimizer/scan.ts\",\"line\":254,\"column\":21,\"text\":\"    entries = await globEntries(explicitEntryPatterns, environment)\",\"context_before\":[\"\",\"  if (explicitEntryPatterns) {\"],\"context_after\":[\"  } else if (buildInput) {\",\"    const resolvePath = async (p: string) => {\"]},{\"path\":\"packages/vite/src/node/optimizer/scan.ts\",\"line\":279,\"column\":21,\"text\":\"    entries = await globEntries('**/*.html', environment)\",\"context_before\":[\"    }\",\"  } else {\"],\"context_after\":[\"  }\",\"\"]},{\"path\":\"packages/vite/src/node/optimizer/scan.ts\",\"line\":345,\"column\":10,\"text\":\"function globEntries(pattern: string | string[], environment: ScanEnvironment) {\",\"c"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "read_file",
+     "args": "{\"end_line\":380,\"path\":\"packages/vite/src/node/optimizer/scan.ts\",\"lines\":\"340:380\",\"offset\":null,\"limit\":null,\"start_line\":null}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":false,\"status\":\"error\",\"applied\":false,\"files_changed\":0,\"files_created\":0,\"files_deleted\":0,\"changes\":[],\"error_kind\":\"invalid_input\",\"error\":\"invalid_input: operation 1 (read) failed: lines '340:380' disagrees with offset/limit or start_line/end_line (1:380)\"}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "replace_text",
+     "args": "{\"path\":\"packages/vite/src/node/optimizer/scan.ts\",\"old\":\"return glob(pattern, {\",\"new\":\"return glob(patternNext, {\",\"insert_before\":null,\"insert_after\":null,\"regex\":false,\"nth\":null,\"case_insensitive\":false,\"multiline\":false,\"if_exists\":false,\"whole_line\":false,\"range\":null,\"word_boundary\":false,\"before_context\":null,\"after_context\":null,\"unique\":true,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true,\"agent_preset\":false,\"expected_sha256\":null}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/optimizer/scan.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228757268254541_583301_0\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "DONE \u2014 Updated `globEntries` to call `glob(patternNext, {`, preserving indentation.",
+   "calls": []
+  }
+ ]
+}

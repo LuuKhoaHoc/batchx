@@ -1003,6 +1003,88 @@ fn json_null_is_a_value_and_crlf_files_keep_their_line_endings() {
     );
 }
 
+fn batchx_in(dir: &Path, args: &[&str], stdin: &str) -> (i32, String, String) {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_batchx"))
+        .current_dir(dir)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(stdin.as_bytes())
+        .unwrap();
+    let o = child.wait_with_output().unwrap();
+    (
+        o.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&o.stdout).into_owned(),
+        String::from_utf8_lossy(&o.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn cli_root_defaults_to_the_current_directory() {
+    let d = tempfile::tempdir().unwrap();
+    let outer = tempfile::tempdir().unwrap();
+    write(d.path(), "a.txt", "port=80\n");
+    write(outer.path(), "b.txt", "keep\n");
+
+    // apply and probe with no `root` work on the directory the command runs in
+    let (code, out, err) = batchx_in(
+        d.path(),
+        &["apply"],
+        r#"{"edits":[{"file":"a.txt","ops":[{"old":"port=80","new":"port=443"}]}]}"#,
+    );
+    assert_eq!(code, 0, "{out} / {err}");
+    assert_eq!(read(d.path(), "a.txt"), "port=443\n");
+    let (code, out, err) = batchx_in(d.path(), &["probe"], r#"{"reads":[{"file":"a.txt"}]}"#);
+    assert_eq!(code, 0, "{out} / {err}");
+    assert!(out.contains("port=443"), "{out}");
+
+    // a path that leaves the default root is still refused, and nothing is written
+    let escape = format!(
+        r#"{{"edits":[{{"file":"../{}/b.txt","ops":[{{"old":"keep","new":"gone"}}]}}]}}"#,
+        outer.path().file_name().unwrap().to_str().unwrap()
+    );
+    let (code, _, _) = batchx_in(d.path(), &["apply"], &escape);
+    assert_ne!(code, 0);
+    assert_eq!(read(outer.path(), "b.txt"), "keep\n");
+
+    // an explicit `root` still wins over the directory the command runs in
+    let (code, out, err) = batchx_in(
+        outer.path(),
+        &["apply"],
+        &serde_json::json!({
+            "root": root(&d),
+            "edits": [{"file": "a.txt", "ops": [{"old": "port=443", "new": "port=8080"}]}]
+        })
+        .to_string(),
+    );
+    assert_eq!(code, 0, "{out} / {err}");
+    assert_eq!(read(d.path(), "a.txt"), "port=8080\n");
+}
+
+#[test]
+fn cli_schemas_do_not_require_root() {
+    for which in ["apply", "probe"] {
+        let (code, out, _) = batchx(&["schema", which], "");
+        assert_eq!(code, 0);
+        let s: Value = serde_json::from_str(&out).unwrap();
+        let required = s["required"].as_array().cloned().unwrap_or_default();
+        assert!(
+            !required.iter().any(|r| r == "root"),
+            "{which}: {required:?}"
+        );
+        assert!(s["properties"]["root"].is_object(), "{which}");
+    }
+    let (_, out, _) = batchx(&["schema", "apply"], "");
+    assert!(out.contains("default: the current directory"), "{out}");
+}
+
 fn serde_fields(sub: &str, req: &str) -> std::collections::BTreeSet<String> {
     let (_, out, err) = batchx(&[sub], req);
     let msg = format!("{out}{err}");

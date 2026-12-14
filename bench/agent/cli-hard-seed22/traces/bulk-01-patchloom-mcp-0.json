@@ -1,0 +1,213 @@
+{
+ "row": {
+  "task": "bulk-01",
+  "kind": "bulk",
+  "arm": "patchloom-mcp",
+  "sample": 0,
+  "ok": false,
+  "drifted": false,
+  "extra_files": [],
+  "missing_files": [
+   "packages/vite/src/node/ssr/ssrTransform.ts"
+  ],
+  "secs": 72.0,
+  "turns": 14,
+  "tool_calls": 14,
+  "tool_errors": 3,
+  "stale": 0,
+  "in": 100322,
+  "out": 2324,
+  "cached": 0,
+  "first_in": 5102,
+  "ended": "turn_cap",
+  "tools_used": [
+   "batch_replace",
+   "execute_plan",
+   "batch_replace",
+   "batch_replace",
+   "batch_replace",
+   "batch_replace",
+   "batch_replace",
+   "batch_replace",
+   "batch_replace",
+   "batch_replace",
+   "batch_replace",
+   "batch_replace",
+   "batch_replace",
+   "batch_replace"
+  ]
+ },
+ "messages": [
+  {
+   "user": "Make these 12 edits, keeping each line's indentation:\n- `packages/vite/src/node/server/middlewares/static.ts`: change the line `filePath = decodeURI(filePath)` to `filePathNext = decodeURI(filePath)`\n- `packages/vite/src/node/plugins/html.ts`: change the line `styleUrls.map(async (styleUrl) => ({` to `styleUrlsNext.map(async (styleUrl) => ({`\n- `packages/vite/src/node/server/moduleGraph.ts`: change the line `fileToModulesMap = new Map<string, Set<EnvironmentModuleNode>>()` to `fileToModulesMap = new Map<string, Set<EnvironmentModuleNodeNext>>()`\n- `packages/vite/src/node/server/environment.ts`: change the line `callOnCrawlEndWhenIdle,` to `callOnCrawlEndWhenIdleNext,`\n- `packages/vite/src/node/optimizer/esbuildDepPlugin.ts`: change the line `cjsPackageCache.clear()` to `cjsPackageCache.clearNext()`\n- `packages/vite/src/node/logger.ts`: change the line `clearScreen(type: LogType): void` to `clearScreenNext(type: LogType): void`\n- `packages/vite/src/node/ssr/ssrModuleLoader.ts`: change the line `protected override async directRequest(` to `protected override async directRequestNext(`\n- `packages/vite/src/node/plugins/clientInjections.ts`: change the line `'globalThis.process.env.NODE_ENV': nodeEnv,` to `'globalThis.processNext.env.NODE_ENV': nodeEnv,`\n- `packages/vite/src/node/assetSource.ts`: change the line `attributes[getAttrKey(attr)] = attr.value` to `attributes[getAttrKey(attrNext)] = attr.value`\n- `packages/vite/src/node/server/middlewares/proxy.ts`: change the line `const rewriteOriginHeader = (` to `const rewriteOriginHeaderNext = (`\n- `packages/vite/src/node/server/hmr.ts`: change the line `const { name, data: args } = data` to `const { name, data: args } = dataNext`\n- `packages/vite/src/node/ssr/ssrTransform.ts`: change the line `parent?.type === 'AssignmentPattern' &&` to `parentNext?.type === 'AssignmentPattern' &&`"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/server/middlewares/static.ts\",\"packages/vite/src/node/plugins/html.ts\",\"packages/vite/src/node/server/moduleGraph.ts\",\"packages/vite/src/node/server/environment.ts\",\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\",\"packages/vite/src/node/logger.ts\",\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"packages/vite/src/node/plugins/clientInjections.ts\",\"packages/vite/src/node/assetSource.ts\",\"packages/vite/src/node/server/middlewares/proxy.ts\",\"packages/vite/src/node/server/hmr.ts\",\"packages/vite/src/node/ssr/ssrTransform.ts\"],\"file\":null,\"old\":\"filePath = decodeURI(filePath)\",\"new\":\"filePathNext = decodeURI(filePath)\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":false,\"status\":\"error\",\"applied\":false,\"files_changed\":0,\"files_created\":0,\"files_deleted\":0,\"changes\":[],\"error_kind\":\"no_matches\",\"error\":\"no_matches: operation 2 (replace) failed: no matches for \\\"filePath = decodeURI(filePath)\\\" in packages/vite/src/node/plugins/html.ts\"}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "execute_plan",
+     "args": "{\"plan\":{\"version\":1,\"operations\":[{\"op\":\"text.replace\",\"path\":\"packages/vite/src/node/server/middlewares/static.ts\",\"old\":\"filePath = decodeURI(filePath)\",\"new\":\"filePathNext = decodeURI(filePath)\"},{\"op\":\"text.replace\",\"path\":\"packages/vite/src/node/plugins/html.ts\",\"old\":\"styleUrls.map(async (styleUrl) => ({\",\"new\":\"styleUrlsNext.map(async (styleUrl) => ({\"},{\"op\":\"text.replace\",\"path\":\"packages/vite/src/node/server/moduleGraph.ts\",\"old\":\"fileToModulesMap = new Map<string, Set<EnvironmentModuleNode>>()\",\"new\":\"fileToModulesMap = new Map<string, Set<EnvironmentModuleNodeNext>>()\"},{\"op\":\"text.replace\",\"path\":\"packages/vite/src/node/server/environment.ts\",\"old\":\"callOnCrawlEndWhenIdle,\",\"new\":\"callOnCrawlEndWhenIdleNext,\"},{\"op\":\"text.replace\",\"path\":\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\",\"old\":\"cjsPackageCache.clear()\",\"new\":\"cjsPackageCache.clearNext()\"},{\"op\":\"text.replace\",\"path\":\"packages/vite/src/node/logger.ts\",\"old\":\"clearScreen(type: LogType): void\",\"new\":\"clearScreenNext(type: LogType): void\"},{\"op\":\"text.replace\",\"path\":\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"old\":\"protected override async directRequest(\",\"new\":\"protected override async directRequestNext(\"},{\"op\":\"text.replace\",\"path\":\"packages/vite/src/node/plugins/clientInjections.ts\",\"old\":\"'globalThis.process.env.NODE_ENV': nodeEnv,\",\"new\":\"'globalThis.processNext.env.NODE_ENV': nodeEnv,\"},{\"op\":\"text.replace\",\"path\":\"packages/vite/src/node/assetSource.ts\",\"old\":\"attributes[getAttrKey(attr)] = attr.value\",\"new\":\"attributes[getAttrKey(attrNext)] = attr.value\"},{\"op\":\"text.replace\",\"path\":\"packages/vite/src/node/server/middlewares/proxy.ts\",\"old\":\"const rewriteOriginHeader = (\",\"new\":\"const rewriteOriginHeaderNext = (\"},{\"op\":\"text.replace\",\"path\":\"packages/vite/src/node/server/hmr.ts\",\"old\":\"const { name, data: args } = data\",\"new\":\"const { name, data: args } = dataNext\"},{\"op\":\"text.replace\",\"path\":\"packages/vite/src/node/ssr/ssrTransform.ts\",\"old\":\"parent?.type === 'AssignmentPattern' &&\",\"new\":\"parentNext?.type === 'AssignmentPattern' &&\"}]}}"
+    }
+   ]
+  },
+  {
+   "tool": "Error: RuntimeError: tools/call: {'code': -32602, 'message': 'failed to parse plan: unknown variant `text.replace`, expected one of `replace`, `apply.fragment`, `doc.set`, `doc.delete`, `doc.merge`, `doc.append`, `doc.prepend`, `doc.update`, `doc.move`, `doc.ensure`, `doc.delete_where`, `md.replace_section`, `md.insert_after_heading`, `md.insert_after_section`, `md.insert_before_heading`, `md.insert_before_section`, `md.upsert_bullet`, `md.table_append`, `md.move_section`, `md.dedupe_headings`, `tidy.fix`, `notebook.edit`, `file.create`, `file.append`, `file.prepend`, `file.delete`, `file.rename`, `patch.apply`, `search`, `read`, `md.lint_agents`, `ast.rename`, `ast.replace`, `ast.replace_sy"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/server/middlewares/static.ts\"],\"file\":null,\"old\":\"filePath = decodeURI(filePath)\",\"new\":\"filePathNext = decodeURI(filePath)\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/server/middlewares/static.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228115133291973_559254_0\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/plugins/html.ts\"],\"file\":null,\"old\":\"styleUrls.map(async (styleUrl) => ({\",\"new\":\"styleUrlsNext.map(async (styleUrl) => ({\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/plugins/html.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228118867052078_559254_1\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/server/moduleGraph.ts\"],\"file\":null,\"old\":\"fileToModulesMap = new Map<string, Set<EnvironmentModuleNode>>()\",\"new\":\"fileToModulesMap = new Map<string, Set<EnvironmentModuleNodeNext>>()\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/server/moduleGraph.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228123512864969_559254_2\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/server/environment.ts\",\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\",\"packages/vite/src/node/logger.ts\",\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"packages/vite/src/node/plugins/clientInjections.ts\",\"packages/vite/src/node/assetSource.ts\",\"packages/vite/src/node/server/middlewares/proxy.ts\",\"packages/vite/src/node/server/hmr.ts\",\"packages/vite/src/node/ssr/ssrTransform.ts\"],\"file\":null,\"old\":\"callOnCrawlEndWhenIdle,\",\"new\":\"callOnCrawlEndWhenIdleNext,\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":false,\"status\":\"error\",\"applied\":false,\"files_changed\":0,\"files_created\":0,\"files_deleted\":0,\"changes\":[],\"error_kind\":\"no_matches\",\"error\":\"no_matches: operation 2 (replace) failed: no matches for \\\"callOnCrawlEndWhenIdle,\\\" in packages/vite/src/node/optimizer/esbuildDepPlugin.ts\"}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/server/environment.ts\"],\"file\":null,\"old\":\"callOnCrawlEndWhenIdle,\",\"new\":\"callOnCrawlEndWhenIdleNext,\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/server/environment.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228133004472251_559254_3\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\"],\"file\":null,\"old\":\"cjsPackageCache.clear()\",\"new\":\"cjsPackageCache.clearNext()\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/optimizer/esbuildDepPlugin.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228137570796268_559254_4\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/logger.ts\"],\"file\":null,\"old\":\"clearScreen(type: LogType): void\",\"new\":\"clearScreenNext(type: LogType): void\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/logger.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228141566838536_559254_5\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/ssr/ssrModuleLoader.ts\"],\"file\":null,\"old\":\"protected override async directRequest(\",\"new\":\"protected override async directRequestNext(\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/ssr/ssrModuleLoader.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228146036612832_559254_6\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/plugins/clientInjections.ts\"],\"file\":null,\"old\":\"'globalThis.process.env.NODE_ENV': nodeEnv,\",\"new\":\"'globalThis.processNext.env.NODE_ENV': nodeEnv,\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/plugins/clientInjections.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228150129527708_559254_7\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/assetSource.ts\"],\"file\":null,\"old\":\"attributes[getAttrKey(attr)] = attr.value\",\"new\":\"attributes[getAttrKey(attrNext)] = attr.value\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/assetSource.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228155129429632_559254_8\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/server/middlewares/proxy.ts\"],\"file\":null,\"old\":\"const rewriteOriginHeader = (\",\"new\":\"const rewriteOriginHeaderNext = (\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/server/middlewares/proxy.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228158974278668_559254_9\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "batch_replace",
+     "args": "{\"files\":[\"packages/vite/src/node/server/hmr.ts\"],\"file\":null,\"old\":\"const { name, data: args } = data\",\"new\":\"const { name, data: args } = dataNext\",\"regex\":false,\"case_insensitive\":false,\"multiline\":false,\"word_boundary\":false,\"if_exists\":false,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/server/hmr.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797228162970240881_559254_10\",\"match_mode\":\"exact\",\"match_count\":1}"
+  }
+ ]
+}

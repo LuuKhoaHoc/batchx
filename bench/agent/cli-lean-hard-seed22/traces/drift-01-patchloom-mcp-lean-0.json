@@ -1,0 +1,59 @@
+{
+ "row": {
+  "task": "drift-01",
+  "kind": "drift",
+  "arm": "patchloom-mcp-lean",
+  "sample": 0,
+  "ok": true,
+  "drifted": true,
+  "extra_files": [],
+  "missing_files": [],
+  "secs": 12.6,
+  "turns": 3,
+  "tool_calls": 2,
+  "tool_errors": 0,
+  "stale": 0,
+  "in": 9713,
+  "out": 296,
+  "cached": 0,
+  "first_in": 3028,
+  "ended": "done",
+  "tools_used": [
+   "search_files",
+   "replace_text"
+  ]
+ },
+ "messages": [
+  {
+   "user": "In the function `renderRestrictedErrorHTML` change the line `<h1>403 Restricted</h1>` to `<h1>403 RestrictedNext</h1>`. Keep the indentation."
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "search_files",
+     "args": "{\"pattern\":\"<h1>403 Restricted</h1>\",\"paths\":[],\"path\":null,\"literal\":true,\"case_insensitive\":false,\"context\":0,\"before_context\":0,\"after_context\":0,\"files_with_matches\":false,\"files_without_match\":false,\"count\":false,\"multiline\":false,\"invert_match\":false,\"assert_count\":null,\"globs\":[],\"exclude_patterns\":[],\"custom_ignore_filenames\":[],\"max_results\":0}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"matches\":[{\"path\":\"packages/vite/src/node/server/middlewares/static.ts\",\"line\":296,\"column\":7,\"text\":\"      <h1>403 Restricted</h1>\"}],\"match_count\":1,\"file_count\":1}"
+  },
+  {
+   "assistant": "",
+   "calls": [
+    {
+     "name": "replace_text",
+     "args": "{\"path\":\"packages/vite/src/node/server/middlewares/static.ts\",\"old\":\"<h1>403 Restricted</h1>\",\"new\":\"<h1>403 RestrictedNext</h1>\",\"insert_before\":null,\"insert_after\":null,\"regex\":false,\"nth\":null,\"case_insensitive\":false,\"multiline\":false,\"if_exists\":false,\"whole_line\":false,\"range\":null,\"word_boundary\":false,\"before_context\":null,\"after_context\":null,\"unique\":true,\"require_change\":true,\"command_position\":false,\"fuzzy\":false,\"min_fuzzy_score\":null,\"allow_absent_old\":false,\"strict\":true,\"agent_preset\":true,\"expected_sha256\":null}"
+    }
+   ]
+  },
+  {
+   "tool": "{\"ok\":true,\"status\":\"success\",\"applied\":true,\"files_changed\":1,\"files_created\":0,\"files_deleted\":0,\"changes\":[{\"path\":\"packages/vite/src/node/server/middlewares/static.ts\",\"action\":\"modified\",\"match_mode\":\"exact\",\"match_count\":1}],\"backup_session\":\"1797230011499454373_647705_0\",\"match_mode\":\"exact\",\"match_count\":1}"
+  },
+  {
+   "assistant": "DONE \u2014 Changed the heading to `<h1>403 RestrictedNext</h1>` and kept the indentation.",
+   "calls": []
+  }
+ ]
+}
