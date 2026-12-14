@@ -9,11 +9,14 @@ fn batchx(args: &[&str], stdin: &str) -> (i32, String, String) {
 }
 
 fn batchx_with_state(args: &[&str], stdin: &str, state: Option<&Path>) -> (i32, String, String) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_batchx"));
-    if let Some(state) = state {
-        cmd.env("XDG_STATE_HOME", state);
-    }
-    let mut child = cmd
+    let state = state.map(|s| s.to_str().unwrap());
+    let env: Vec<(&str, &str)> = state.map(|s| ("XDG_STATE_HOME", s)).into_iter().collect();
+    batchx_env(args, stdin, &env)
+}
+
+fn batchx_env(args: &[&str], stdin: &str, env: &[(&str, &str)]) -> (i32, String, String) {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_batchx"))
+        .envs(env.iter().copied())
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1083,6 +1086,194 @@ fn cli_schemas_do_not_require_root() {
     }
     let (_, out, _) = batchx(&["schema", "apply"], "");
     assert!(out.contains("default: the current directory"), "{out}");
+}
+
+#[cfg(unix)]
+fn running(pid: &str) -> bool {
+    let ps = Command::new("ps")
+        .args(["-o", "stat=", "-p", pid])
+        .output()
+        .unwrap();
+    let state = String::from_utf8_lossy(&ps.stdout);
+    !state.trim().is_empty() && !state.trim().starts_with('Z')
+}
+
+#[cfg(unix)]
+fn stops(pid: &str) -> bool {
+    (0..60).any(|_| {
+        let gone = !running(pid);
+        if !gone {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        gone
+    })
+}
+
+#[cfg(unix)]
+#[test]
+fn verify_timeout_kills_the_command_and_what_it_started() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.txt", "one\n");
+    let req = serde_json::json!({
+        "root": root(&d), "on_verify_fail": "revert",
+        "edits": [{"file": "a.txt", "ops": [{"old": "one", "new": "two"}]}],
+        "verify": ["sleep 300 & echo $! > bg.pid; wait"]
+    })
+    .to_string();
+    let started = std::time::Instant::now();
+    let (code, out, err) = batchx_env(&["apply"], &req, &[("BATCHX_VERIFY_TIMEOUT_SECS", "1")]);
+    assert_eq!(code, 3, "{out} / {err}");
+    assert!(started.elapsed() < std::time::Duration::from_secs(20));
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["status"], "verify_failed");
+    assert!(v["verify"][0]["exit"].is_null(), "{out}");
+    let tail = v["verify"][0]["tail"].as_str().unwrap();
+    assert!(tail.contains("timed out after 1s"), "{tail}");
+    assert_eq!(v["reverted"], 1, "{out}");
+    assert_eq!(read(d.path(), "a.txt"), "one\n");
+    let pid = read(d.path(), "bg.pid").trim().to_string();
+    assert!(stops(&pid), "process {pid} outlived the timeout");
+}
+
+#[cfg(unix)]
+#[test]
+fn signalling_batchx_stops_the_verify_command_too() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.txt", "one\n");
+    let req = serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.txt", "ops": [{"old": "one", "new": "two"}]}],
+        "verify": ["sleep 300 & echo $! > bg.pid; wait"]
+    })
+    .to_string();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_batchx"))
+        .arg("apply")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(req.as_bytes())
+        .unwrap();
+    let pid = (0..100)
+        .find_map(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            fs::read_to_string(d.path().join("bg.pid"))
+                .ok()
+                .filter(|s| s.ends_with('\n'))
+        })
+        .expect("the verify command never started");
+    let pid = pid.trim().to_string();
+    assert!(running(&pid));
+    let sent = Command::new("kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(sent.success());
+    let status = (0..200)
+        .find_map(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            child.try_wait().unwrap()
+        })
+        .unwrap_or_else(|| {
+            child.kill().unwrap();
+            panic!("batchx ignored SIGTERM while verify ran")
+        });
+    assert!(!status.success());
+    assert!(stops(&pid), "process {pid} outlived batchx");
+}
+
+#[cfg(unix)]
+#[test]
+fn verify_does_not_wait_for_a_command_left_in_the_background() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.txt", "one\n");
+    let started = std::time::Instant::now();
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.txt", "ops": [{"old": "one", "new": "two"}]}],
+        "verify": ["sleep 4 & echo started"]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["verify"][0]["tail"], "started");
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(3),
+        "waited for the background command: {:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
+fn verify_output_far_beyond_the_cap_still_counts_the_omitted_lines() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.txt", "one\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.txt", "ops": [{"old": "one", "new": "two"}]}],
+        "verify": ["seq 1 1500000"]
+    }));
+    assert_eq!(code, 0, "{v}");
+    let tail = v["verify"][0]["tail"].as_str().unwrap();
+    assert!(
+        tail.starts_with("[1499960 earlier lines omitted]\n1499961\n"),
+        "{}",
+        &tail[..60]
+    );
+    assert!(tail.ends_with("\n1500000"));
+}
+
+#[test]
+fn verify_reports_a_shell_syntax_error() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.txt", "one\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.txt", "ops": [{"old": "one", "new": "two"}]}],
+        "verify": ["if then fi"]
+    }));
+    assert_eq!(code, 3, "{v}");
+    let tail = v["verify"][0]["tail"].as_str().unwrap_or_default();
+    assert!(tail.to_lowercase().contains("syntax"), "no message: {v}");
+}
+
+#[test]
+fn touched_paths_starting_with_a_dash_are_not_read_as_options() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "-n.txt", "one\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "-n.txt", "ops": [{"old": "one", "new": "two"}]}],
+        "verify": ["cat {touched}"]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["verify"][0]["tail"], "two");
+}
+
+#[test]
+fn root_must_be_a_directory_and_an_empty_root_means_the_default() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.txt", "one\n");
+    let edit = |root: &str| {
+        serde_json::json!({
+            "root": root,
+            "edits": [{"file": "a.txt", "ops": [{"old": "one", "new": "two"}]}]
+        })
+        .to_string()
+    };
+    let file = d.path().join("a.txt");
+    let (code, _, err) = batchx(&["apply"], &edit(file.to_str().unwrap()));
+    assert_eq!(code, 1);
+    assert!(err.contains("not a directory"), "{err}");
+    let (code, _, err) = batchx(&["probe"], r#"{"root":"/no/such/dir","reads":[]}"#);
+    assert_eq!(code, 1);
+    assert!(err.contains("root not found"), "{err}");
+    let (code, out, err) = batchx_in(d.path(), &["apply"], &edit(""));
+    assert_eq!(code, 0, "{out} / {err}");
+    assert_eq!(read(d.path(), "a.txt"), "two\n");
 }
 
 fn serde_fields(sub: &str, req: &str) -> std::collections::BTreeSet<String> {

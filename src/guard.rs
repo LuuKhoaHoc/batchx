@@ -7,6 +7,26 @@ pub fn default_root() -> PathBuf {
     PathBuf::from(".")
 }
 
+/// The canonical form of a request's `root`, which has to be an existing directory. An empty
+/// `root` means the default.
+pub fn resolve_root(root: &Path) -> anyhow::Result<PathBuf> {
+    use anyhow::Context;
+    let root = if root.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        root
+    };
+    let resolved = root
+        .canonicalize()
+        .with_context(|| format!("root not found: {}", root.display()))?;
+    anyhow::ensure!(
+        resolved.is_dir(),
+        "root is not a directory: {}",
+        resolved.display()
+    );
+    Ok(resolved)
+}
+
 /// Files whose content must never reach the agent's context or be rewritten by the engine.
 pub fn is_secret_path(path: &Path) -> bool {
     let name = path
@@ -136,6 +156,16 @@ pub fn shell_quote(s: &str) -> String {
         s.to_string()
     } else {
         format!("'{}'", s.replace('\'', "'\\''"))
+    }
+}
+
+/// A relative path as a shell argument: quoted, and with `./` in front of a name that starts with
+/// `-` so the command does not read it as an option.
+pub fn path_arg(rel: &str) -> String {
+    if rel.starts_with('-') {
+        shell_quote(&format!("./{rel}"))
+    } else {
+        shell_quote(rel)
     }
 }
 

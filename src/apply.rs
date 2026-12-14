@@ -11,7 +11,7 @@
 use crate::file_lock;
 use crate::guard::{
     cap_bytes, head, is_git_internal, is_secret_path, looks_binary, rel, resolve_in_root,
-    resolve_new_in_root, shell_quote,
+    resolve_new_in_root,
 };
 use crate::json_edit::JsonOp;
 use crate::snapshot;
@@ -23,7 +23,7 @@ use std::collections::BTreeSet;
 use std::fs::{self, File, Metadata};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode, Stdio};
+use std::process::ExitCode;
 
 pub const EXAMPLE: &str = r#"
 {
@@ -624,10 +624,7 @@ fn abort(out: &mut dyn Write, errors: Vec<OpError>) -> Result<ExitCode> {
 
 pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
     let mut req: ApplyRequest = serde_json::from_str(raw).context("invalid apply request JSON")?;
-    let root = req
-        .root
-        .canonicalize()
-        .with_context(|| format!("root not found: {}", req.root.display()))?;
+    let root = crate::guard::resolve_root(&req.root)?;
     let edits = req.take_edits()?;
     let mut seen = BTreeSet::new();
 
@@ -945,7 +942,7 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
     let touched = staged
         .iter()
         .filter(|s| s.updated.is_some())
-        .map(|s| shell_quote(&s.rel))
+        .map(|s| crate::guard::path_arg(&s.rel))
         .collect::<Vec<_>>()
         .join(" ");
     let mut verify = Vec::new();
@@ -2303,27 +2300,35 @@ fn remove_empty_dirs(created_dirs: &[PathBuf]) {
 
 fn run_verify(root: &Path, cmd: &str) -> Result<VerifyReport> {
     // A POSIX shell exits when `set` gets an option it lacks (dash before 0.5.12 has no pipefail,
-    // and `2>/dev/null` does not stop that), so probe it in a subshell first.
-    let script =
-        format!("if (set -o pipefail) 2>/dev/null; then set -o pipefail; fi\n{{ {cmd}\n}} 2>&1");
-    let out = Command::new("sh")
-        .arg("-c")
-        .arg(&script)
-        .current_dir(root)
-        .stdin(Stdio::null())
-        .output()
+    // and `2>/dev/null` does not stop that), so probe it in a subshell first. Stderr is merged
+    // from the first line, so a syntax error in `cmd` is reported like any other output.
+    let script = format!(
+        "exec 2>&1\nif (set -o pipefail) 2>/dev/null; then set -o pipefail; fi\n{{ {cmd}\n}}"
+    );
+    let out = crate::verify::run(root, &script)
         .with_context(|| format!("failed to spawn verify command: {cmd}"))?;
-    let text = String::from_utf8_lossy(&out.stdout);
+    let text = String::from_utf8_lossy(&out.output);
     let lines: Vec<&str> = text.lines().collect();
-    let skipped = lines.len().saturating_sub(VERIFY_TAIL_LINES);
+    let shown_from = lines.len().saturating_sub(VERIFY_TAIL_LINES);
+    let skipped = shown_from + out.dropped_lines;
     let mut tail: Vec<String> = Vec::new();
     if skipped > 0 {
         tail.push(format!("[{skipped} earlier lines omitted]"));
     }
-    tail.extend(lines[skipped..].iter().map(|l| head(l, VERIFY_LINE_CHARS)));
+    tail.extend(
+        lines[shown_from..]
+            .iter()
+            .map(|l| head(l, VERIFY_LINE_CHARS)),
+    );
+    if let Some(limit) = out.timed_out {
+        tail.push(format!(
+            "[verify timed out after {}s and was killed; BATCHX_VERIFY_TIMEOUT_SECS changes the limit, 0 removes it]",
+            limit.as_secs()
+        ));
+    }
     Ok(VerifyReport {
-        cmd: (out.status.code() != Some(0)).then(|| cmd.to_string()),
-        exit: out.status.code(),
+        cmd: (out.exit != Some(0)).then(|| cmd.to_string()),
+        exit: out.exit,
         tail: tail.join("\n"),
     })
 }

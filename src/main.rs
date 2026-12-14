@@ -13,6 +13,7 @@ mod probe;
 mod schema;
 mod snapshot;
 mod surface;
+mod verify;
 mod yaml_editing;
 
 use anyhow::{bail, Context, Result};

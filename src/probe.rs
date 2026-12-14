@@ -173,10 +173,7 @@ impl ProbeResult {
 
 pub fn collect(raw: &str) -> Result<ProbeResult> {
     let req: ProbeRequest = serde_json::from_str(raw).context("invalid probe request JSON")?;
-    let root = req
-        .root
-        .canonicalize()
-        .with_context(|| format!("root not found: {}", req.root.display()))?;
+    let root = crate::guard::resolve_root(&req.root)?;
     let mut out = Out {
         buf: String::new(),
         max_line: req.max_line_chars.max(20),
