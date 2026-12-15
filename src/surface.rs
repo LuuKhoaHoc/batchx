@@ -33,7 +33,7 @@ pub fn tool_description(name: &str, surface: Surface) -> Option<&'static str> {
         (Surface::Full, _) => None,
         (_, "probe") => Some("Read files and search in one call"),
         (Surface::Core, "apply") => Some(
-            "Edit files in one transaction: every op is checked before anything is written, and a miss aborts the batch. A success returns after_tags (next if_match per file)",
+            "Edit files in one transaction: every op is checked before anything is written, and a miss aborts the batch. A success returns after_tags (next if_match per file); an abort returns `retry` and `at` pointers: send {resume, patch} to fix it without resending",
         ),
         (Surface::Edit, "apply") => Some(
             "Edit files in one transaction: every op is checked before anything is written, and a miss aborts the batch",
@@ -50,7 +50,7 @@ pub fn curate(name: &str, surface: Surface, allow_verify: bool, input: &mut Valu
     }
     match name {
         "apply" => {
-            let mut top = vec!["edits", "dry_run"];
+            let mut top = vec!["edits", "dry_run", "partial", "resume", "patch"];
             if surface == Surface::Core {
                 top.push("journal");
             }
@@ -60,6 +60,12 @@ pub fn curate(name: &str, surface: Surface, allow_verify: bool, input: &mut Valu
             let top_descs: &[(&str, &str)] = &[
                 ("edits", "Per-file edits, applied together"),
                 ("dry_run", "Check everything, write nothing"),
+                ("partial", "Write the files that check out, list the rest in skipped"),
+                ("resume", "retry id from an aborted or reverted apply"),
+                (
+                    "patch",
+                    "With resume: [{set: pointer, value} | {delete: pointer}] on the stored request; an error's `at` is the pointer",
+                ),
                 ("journal", "Keep a snapshot for undo"),
                 ("verify", "Shell commands to run after writing"),
                 (
@@ -68,7 +74,10 @@ pub fn curate(name: &str, surface: Surface, allow_verify: bool, input: &mut Valu
                 ),
             ];
             shape(input, "", &top, top_descs);
-            input["required"] = json!(["edits"]);
+            if let Some(root) = input.as_object_mut() {
+                root.remove("required");
+                root.remove("anyOf");
+            }
             let edit: &[&str] = if surface == Surface::Core {
                 &["file", "if_match", "ops", "create", "delete", "rename"]
             } else {
@@ -90,19 +99,39 @@ pub fn curate(name: &str, surface: Surface, allow_verify: bool, input: &mut Valu
                 input,
                 "/$defs/op",
                 &[
-                    "old", "new", "count", "regex", "before", "after", "from", "to", "lines",
-                    "set", "value", "delete",
+                    "old",
+                    "new",
+                    "count",
+                    "max_matches",
+                    "word",
+                    "regex",
+                    "before",
+                    "after",
+                    "from",
+                    "to",
+                    "lines",
+                    "set",
+                    "value",
+                    "delete",
                 ],
                 &[
                     ("old", "Text to find; must match exactly count times"),
                     ("new", "Replacement"),
-                    ("count", "Expected matches (default 1)"),
+                    (
+                        "count",
+                        "Expected matches (default 1), or \"all\" for every one",
+                    ),
+                    ("max_matches", "Accept 1..=max matches"),
+                    (
+                        "word",
+                        "Match old as a whole word (identifier rename); replaces all",
+                    ),
                     ("regex", "old is a regex; needs count"),
                     ("before", "Insert before old"),
                     ("after", "Insert after old"),
                     ("from", "Block start (matches once)"),
                     ("to", "Block end, inclusive"),
-                    ("lines", "Lines from..to spans, when to repeats"),
+                    ("lines", "Lines from..to spans; only when to repeats"),
                     ("set", "JSON Pointer to set or add"),
                     ("value", "JSON value for set"),
                     ("delete", "JSON Pointer to remove"),

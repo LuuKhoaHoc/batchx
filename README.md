@@ -78,6 +78,7 @@ Add `"dry_run": true` to any request to see the unified diff first.
 
 - **Probe.** Git status, directory listings, line windows, scoped searches, definition-only outlines and the working-tree diff in one capped call, so the agent answers a whole question set without a turn per read.
 - **Apply.** Literal anchors, line ranges (`from`/`to`/`lines`), bounded regex, hashline edits, compact `each` and `replace` forms, and create, delete or rename in the same batch.
+- **Cheap retries.** A failed `apply` returns `retry` and an `at` pointer per error; `{resume, patch}` fixes one count or one command without resending the payload. `count: "all"` and `word: true` rename without counting, `partial: true` writes the files that check out, and near-miss request shapes are read and reported instead of rejected. `batchx stats` shows first-try success and the payload re-sent after failures, from a metadata-only call log.
 - **Config files.** JSON Pointer `set` and `delete` for JSON, JSONC, TOML and YAML change only that key's bytes: formatting, key order and untouched comments stay.
 - **Guards.** Paths outside the root, `.git/`, secret files (`.env`, private keys, agent configs), binaries and hard-linked files are refused. Writers lock per inode: without locks, 40 of 40 concurrent trials lost an update; with batchx's locks, 0 of 40 did, and the second writer gets a conflict to retry.
 - **Undo.** Opt-in `journal: true` returns a `tx_id`; `batchx undo` reverses it only if nothing changed since.

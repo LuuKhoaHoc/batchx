@@ -8,11 +8,14 @@ mod init;
 mod journal;
 mod json_edit;
 mod mcp;
+mod normalize;
 mod outline;
 mod probe;
+mod retry;
 mod schema;
 mod snapshot;
 mod surface;
+mod telemetry;
 mod verify;
 mod yaml_editing;
 
@@ -27,7 +30,7 @@ use std::process::ExitCode;
     name = "batchx",
     version,
     about = "Transactional probe/edit engine for coding agents. Requests are JSON on stdin.",
-    after_help = "Exit codes: 0 ok, 1 usage/IO error, 2 aborted before any write, 3 verify failed (files stay written, or are restored with on_verify_fail:revert).\nRun `batchx example apply|probe` for a request template."
+    after_help = "Exit codes: 0 ok, 1 usage/IO error, 2 aborted before any write, 3 verify failed (files stay written, or are restored with on_verify_fail:revert), 4 partial (some files written, the rest in `skipped`).\nRun `batchx example apply|probe` for a request template."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -144,6 +147,15 @@ enum Cmd {
         #[arg(long, default_value_t = 16000)]
         max_bytes: usize,
     },
+    /// Summarize the call log: outcomes, error kinds and re-sent payload per agent
+    Stats {
+        /// Look back this many days
+        #[arg(long, default_value_t = 14)]
+        days: u64,
+        /// Print the summary as JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Print an example request for `apply` or `probe`
     Example { which: String },
     /// Print the JSON Schema of the `apply` or `probe` request
@@ -199,17 +211,45 @@ fn undo(tx_id: Option<&str>, list: bool, dry_run: bool, root: Option<&Path>) -> 
     apply::undo(tx_id, dry_run, scope.as_deref(), &mut out)
 }
 
+fn probe_cli(raw: &str, format: ProbeFormat) -> Result<ExitCode> {
+    let call = telemetry::start("probe", &telemetry::cli_agent(), raw.len());
+    let rendered = probe::collect(raw).and_then(|result| match format {
+        ProbeFormat::Text => Ok(result.text()),
+        ProbeFormat::Json => Ok(serde_json::to_string(&result)? + "\n"),
+    });
+    match rendered {
+        Ok(text) => {
+            print!("{text}");
+            call.finish(Some(&text), None);
+            Ok(ExitCode::SUCCESS)
+        }
+        Err(e) => {
+            call.finish(None, Some(&format!("{e:#}")));
+            Err(e)
+        }
+    }
+}
+
+fn apply_cli(raw: &str) -> Result<ExitCode> {
+    let call = telemetry::start("apply", &telemetry::cli_agent(), raw.len());
+    let mut buf = Vec::new();
+    match apply::run(raw, &mut buf) {
+        Ok(code) => {
+            std::io::stdout().lock().write_all(&buf)?;
+            call.finish(Some(&String::from_utf8_lossy(&buf)), None);
+            Ok(code)
+        }
+        Err(e) => {
+            call.finish(None, Some(&format!("{e:#}")));
+            Err(e)
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let res = match cli.command {
-        Cmd::Probe { format } => read_stdin().and_then(|raw| {
-            let result = probe::collect(&raw)?;
-            match format {
-                ProbeFormat::Text => print!("{}", result.text()),
-                ProbeFormat::Json => println!("{}", serde_json::to_string(&result)?),
-            }
-            Ok(ExitCode::SUCCESS)
-        }),
+        Cmd::Probe { format } => read_stdin().and_then(|raw| probe_cli(&raw, format)),
         Cmd::Undo {
             tx_id,
             last: _,
@@ -217,7 +257,10 @@ fn main() -> ExitCode {
             dry_run,
             root,
         } => undo(tx_id.as_deref(), list, dry_run, root.as_deref()),
-        Cmd::Apply => read_stdin().and_then(|raw| apply::run(&raw, &mut std::io::stdout().lock())),
+        Cmd::Apply => read_stdin().and_then(|raw| apply_cli(&raw)),
+        Cmd::Stats { days, json } => {
+            telemetry::report(days, json, &mut std::io::stdout().lock()).map(|()| ExitCode::SUCCESS)
+        }
         Cmd::Mcp {
             root,
             allow_root,

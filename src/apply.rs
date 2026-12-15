@@ -18,6 +18,7 @@ use crate::snapshot;
 use anyhow::{bail, Context, Result};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use similar::TextDiff;
 use std::collections::BTreeSet;
 use std::fs::{self, File, Metadata};
@@ -33,12 +34,14 @@ pub const EXAMPLE: &str = r#"
   "durable": false,
   "verify_output": "always",
   "on_verify_fail": "keep",
+  "partial": false,
   "edits": [
     { "file": "src/a.ts", "ops": [
       { "old": "const ready = Boolean(open && record);", "new": "const ready = Boolean(open && record && !loading);" },
       { "old": "import { a } from './a';", "after": "\nimport { b } from './b';" },
       { "old": "export function useX(", "new": "export function useX(\n  // ...\n", "count": 1 },
-      { "from": "export function old() {", "to": "\n}\n", "new": "export function old() {\n  return 1;\n}\n", "lines": 12 }
+      { "old": "oldName", "new": "newName", "count": "all", "word": true },
+      { "from": "export function old() {", "to": "\n}\n", "new": "export function old() {\n  return 1;\n}\n" }
     ] },
     { "file": "package.json", "ops": [
       { "set": "/scripts/lint", "value": "eslint ." },
@@ -100,6 +103,17 @@ struct ApplyRequest {
     verify: Vec<String>,
     #[serde(default)]
     journal: bool,
+    /// Write the files whose edits check out and report the others in `skipped`, instead of
+    /// aborting the whole batch for one bad op.
+    #[serde(default)]
+    partial: bool,
+    /// Handled before parsing (`retry::resume`); listed so the strict parser names them.
+    #[serde(default)]
+    #[allow(dead_code)]
+    resume: Option<Value>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    patch: Option<Value>,
     /// Also return `after_lines`: hashline-tagged lines around every changed hunk of each file.
     #[serde(default)]
     return_hashlines: bool,
@@ -154,7 +168,7 @@ fn grouped_replacements(
                 ops: vec![ReplaceOp {
                     old: Some(old),
                     new: Some(new),
-                    count: Some(1),
+                    count: Some(Count::Exact(1)),
                     ..Default::default()
                 }],
                 create: None,
@@ -162,6 +176,7 @@ fn grouped_replacements(
                 rename: None,
                 if_match: None,
                 compact: true,
+                idx: None,
             });
         }
     }
@@ -196,6 +211,9 @@ impl ApplyRequest {
             bail!("`edits`, `each` and `replace` must be nonempty when supplied");
         }
         let mut edits = self.edits.take().unwrap_or_default();
+        for (i, e) in edits.iter_mut().enumerate() {
+            e.idx = Some(i);
+        }
         // Avoid expanding a small shared request into unbounded copies of the payload.
         let mut remaining = MAX_SHARED_BYTES;
         for group in self.each.take().unwrap_or_default() {
@@ -234,7 +252,7 @@ impl ApplyRequest {
                     before: group.before.clone(),
                     after,
                     whole_line: group.below.is_some(),
-                    count: Some(1),
+                    count: Some(Count::Exact(1)),
                     ..Default::default()
                 };
                 edits.push(FileEdit {
@@ -245,6 +263,7 @@ impl ApplyRequest {
                     rename: None,
                     if_match: None,
                     compact: true,
+                    idx: None,
                 });
             }
         }
@@ -289,6 +308,9 @@ struct FileEdit {
     if_match: Option<String>,
     #[serde(skip)]
     compact: bool,
+    /// Position in the request's `edits` list, so an error can name the op as a JSON Pointer.
+    #[serde(skip)]
+    idx: Option<usize>,
 }
 
 /// Anchor form: `old` is the anchor and exactly one of `new` (replace it), `before` (insert ahead
@@ -310,7 +332,7 @@ struct ReplaceOp {
     new: Option<String>,
     before: Option<String>,
     after: Option<String>,
-    count: Option<usize>,
+    count: Option<Count>,
     from: Option<String>,
     to: Option<String>,
     lines: Option<usize>,
@@ -321,6 +343,9 @@ struct ReplaceOp {
     insert_after: Option<String>,
     #[serde(default)]
     regex: bool,
+    /// Literal `old` matched as a whole word (renames); counts every occurrence unless `count` says otherwise.
+    #[serde(default)]
+    word: bool,
     max_matches: Option<usize>,
     set: Option<String>,
     #[serde(default, deserialize_with = "present")]
@@ -333,10 +358,56 @@ fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<serde_json::
     serde_json::Value::deserialize(d).map(Some)
 }
 
+/// How many matches an op expects: a number, or `"all"` for every match (at least one).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Count {
+    Exact(usize),
+    All,
+}
+
+impl<'de> Deserialize<'de> for Count {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Raw {
+            N(usize),
+            S(String),
+        }
+        let bad = || D::Error::custom("`count` is a positive integer or \"all\"");
+        match Raw::deserialize(d).map_err(|_| bad())? {
+            Raw::N(n) => Ok(Count::Exact(n)),
+            Raw::S(s) if s.eq_ignore_ascii_case("all") => Ok(Count::All),
+            Raw::S(s) => s.trim().parse().map(Count::Exact).map_err(|_| bad()),
+        }
+    }
+}
+
+/// What a literal anchor must match.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Expect {
+    Exactly(usize),
+    /// 1..=n matches.
+    AtMost(usize),
+    /// Every match, at least one.
+    All,
+}
+
+impl Expect {
+    fn allows(self, found: usize) -> bool {
+        match self {
+            Expect::Exactly(n) => found == n,
+            Expect::AtMost(n) => (1..=n).contains(&found),
+            Expect::All => found >= 1,
+        }
+    }
+}
+
 enum Resolved {
     Anchor {
         old: String,
         new: String,
+        expect: Expect,
     },
     Range {
         from: String,
@@ -358,13 +429,51 @@ enum Resolved {
     Json(JsonOp),
 }
 
+/// The match count an op asks for. `default_all` is for ops that mean "every occurrence" unless
+/// told otherwise (`word`).
+fn count_expect(op: &ReplaceOp, default_all: bool) -> Result<Expect, &'static str> {
+    Ok(match (op.count, op.max_matches) {
+        (Some(_), Some(_)) => return Err("use `count` or `max_matches`, not both"),
+        (Some(Count::All), None) => Expect::All,
+        (Some(Count::Exact(n)), None) => Expect::Exactly(n),
+        (None, Some(m)) if m > 0 => Expect::AtMost(m),
+        (None, Some(_)) => return Err("`max_matches` must be at least 1"),
+        (None, None) if default_all => Expect::All,
+        (None, None) => Expect::Exactly(1),
+    })
+}
+
+/// A regex op bounds its matches with `count` (exact) or `max` (1..=max).
+fn regex_bounds(expect: Expect) -> Result<(Option<usize>, Option<usize>), &'static str> {
+    match expect {
+        Expect::Exactly(0) => Err("`count` must be at least 1"),
+        Expect::Exactly(n) => Ok((Some(n), None)),
+        Expect::AtMost(m) => Ok((None, Some(m))),
+        Expect::All => Ok((None, Some(usize::MAX))),
+    }
+}
+
+/// `old` as a whole-word pattern: `\b` goes on each end that is a word character, so renaming
+/// `use` leaves `user` alone while `$foo` and `foo(` still anchor on the `foo` side.
+fn word_pattern(old: &str) -> String {
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let lead = old.chars().next().is_some_and(word);
+    let trail = old.chars().next_back().is_some_and(word);
+    format!(
+        "{}{}{}",
+        if lead { "\\b" } else { "" },
+        regex::escape(old),
+        if trail { "\\b" } else { "" }
+    )
+}
+
 fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
     let positional = op.at_hash.is_some()
         || op.from_hash.is_some()
         || op.to_hash.is_some()
         || op.insert_before.is_some()
         || op.insert_after.is_some();
-    if positional || op.regex || op.max_matches.is_some() {
+    if positional || op.regex {
         if op.before.is_some()
             || op.after.is_some()
             || op.from.is_some()
@@ -377,6 +486,9 @@ fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
             return Err(
                 "hashline and regex ops do not accept anchors, insertion or structured fields",
             );
+        }
+        if op.word {
+            return Err("`word` is for a literal `old`; with `regex` write `\\b` yourself");
         }
         if positional
             && !op.regex
@@ -412,12 +524,8 @@ fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
         }
         if op.regex && !positional {
             if let (Some(pattern), Some(replacement)) = (&op.old, &op.new) {
-                let count = op.count.filter(|n| *n > 0);
-                let max = op.max_matches.filter(|n| *n > 0);
-                if !pattern.is_empty()
-                    && (count.is_some() ^ max.is_some())
-                    && (op.count.is_some() ^ op.max_matches.is_some())
-                {
+                if !pattern.is_empty() && (op.count.is_some() ^ op.max_matches.is_some()) {
+                    let (count, max) = regex_bounds(count_expect(op, false)?)?;
                     return Ok(Resolved::Regex {
                         pattern: pattern.clone(),
                         replacement: replacement.clone(),
@@ -427,7 +535,7 @@ fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
                 }
             }
             return Err(
-                "regex needs `old`, `new`, and exactly one positive `count` or `max_matches`",
+                "regex needs `old`, `new`, and exactly one of `count` (a number or \"all\") or `max_matches`",
             );
         }
         return Err("incompatible hashline or regex fields");
@@ -440,7 +548,9 @@ fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
             || op.from.is_some()
             || op.to.is_some()
             || op.lines.is_some()
-            || op.count.unwrap_or(1) != 1
+            || op.max_matches.is_some()
+            || op.word
+            || op.count.is_some_and(|c| c != Count::Exact(1))
         {
             return Err("a JSON op uses only `set` + `value`, or only `delete`");
         }
@@ -457,7 +567,9 @@ fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
         if op.old.is_some()
             || op.before.is_some()
             || op.after.is_some()
-            || op.count.unwrap_or(1) != 1
+            || op.max_matches.is_some()
+            || op.word
+            || op.count.is_some_and(|c| c != Count::Exact(1))
         {
             return Err("a range op uses only `from`, `to`, `new` and `lines`");
         }
@@ -492,9 +604,19 @@ fn resolve_op(op: &ReplaceOp) -> Result<Resolved, &'static str> {
         (_, _, Some(a)) => format!("{old}{a}"),
         _ => unreachable!("exactly one is set"),
     };
+    if op.word && !old.is_empty() {
+        let (count, max) = regex_bounds(count_expect(op, true)?)?;
+        return Ok(Resolved::Regex {
+            pattern: word_pattern(old),
+            replacement: new,
+            count,
+            max,
+        });
+    }
     Ok(Resolved::Anchor {
         old: old.clone(),
         new,
+        expect: count_expect(op, false)?,
     })
 }
 
@@ -518,6 +640,9 @@ struct OpError {
     nearest: Option<Nearest>,
     #[serde(skip_serializing_if = "Option::is_none")]
     hint: Option<String>,
+    /// JSON Pointer of the failing op in the request (`/edits/0/ops/2`), for `resume` + `patch`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    at: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -560,6 +685,8 @@ struct Group {
     path: PathBuf,
     rel: String,
     ops: Vec<ReplaceOp>,
+    /// Request pointer of each op, parallel to `ops` (`None` for ops expanded from `each`).
+    origins: Vec<Option<String>>,
     /// Content of a file to create (then `ops` is empty).
     create: Option<String>,
     if_match: Option<String>,
@@ -582,6 +709,8 @@ struct Staged {
     mode: Option<u32>,
     replacements: usize,
     crlf: bool,
+    /// Things the agent should know about how an op was read (a range that ran long).
+    notes: Vec<String>,
     /// `None` means the file is new; undoing it means deleting it.
     source: Option<Source>,
 }
@@ -610,21 +739,51 @@ fn print_json(out: &mut dyn Write, mut v: serde_json::Value) -> Result<()> {
     Ok(())
 }
 
-fn abort(out: &mut dyn Write, errors: Vec<OpError>) -> Result<ExitCode> {
+fn abort(
+    out: &mut dyn Write,
+    errors: Vec<OpError>,
+    notes: &[String],
+    retry: Option<String>,
+) -> Result<ExitCode> {
     print_json(
         out,
         serde_json::json!({
             "status": "aborted",
             "files_written": 0,
             "errors": errors,
+            "notes": (!notes.is_empty()).then_some(notes),
+            "retry": retry,
         }),
     )?;
     Ok(ExitCode::from(2))
 }
 
+/// The normalized request, kept for `resume` when the call fails in a way a patch can fix.
+struct Retry(Value);
+
+impl Retry {
+    fn id(&self) -> Option<String> {
+        crate::retry::save(&self.0)
+    }
+}
+
 pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
-    let mut req: ApplyRequest = serde_json::from_str(raw).context("invalid apply request JSON")?;
+    let mut value: Value = serde_json::from_str(raw).context("invalid apply request JSON")?;
+    let mut notes: Vec<String> = Vec::new();
+    if crate::retry::resume(&mut value)? {
+        crate::telemetry::note("resumed", true);
+    }
+    crate::normalize::apply_request(&mut value, &mut notes);
+    if !notes.is_empty() {
+        crate::telemetry::note("normalized", notes.len());
+    }
+    let mut req: ApplyRequest =
+        serde_json::from_value(value.clone()).context("invalid apply request JSON")?;
     let root = crate::guard::resolve_root(&req.root)?;
+    if let Some(map) = value.as_object_mut() {
+        map.insert("root".into(), serde_json::json!(root));
+    }
+    let retry = Retry(value);
     let edits = req.take_edits()?;
     let mut seen = BTreeSet::new();
 
@@ -782,6 +941,7 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
                     rel: rel(&root, &path),
                     path,
                     ops: Vec::new(),
+                    origins: Vec::new(),
                     create: Some(content.clone()),
                     if_match: None,
                     delete: false,
@@ -813,6 +973,9 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
                 continue;
             }
         }
+        let origins: Vec<Option<String>> = (0..e.ops.len())
+            .map(|oi| e.idx.map(|ei| format!("/edits/{ei}/ops/{oi}")))
+            .collect();
         match groups.iter_mut().find(|g| g.path == path) {
             Some(g) => {
                 if let Some(tag) = e.if_match {
@@ -827,11 +990,13 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
                     g.if_match = Some(tag);
                 }
                 g.ops.extend(e.ops);
+                g.origins.extend(origins);
             }
             None => groups.push(Group {
                 rel: rel(&root, &path),
                 path,
                 ops: e.ops,
+                origins,
                 create: None,
                 if_match: e.if_match,
                 delete: e.delete,
@@ -854,6 +1019,7 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
                         replacements: s.replacements,
                         crlf: s.crlf,
                         source: None,
+                        notes: Vec::new(),
                         mode: s
                             .source
                             .as_ref()
@@ -863,12 +1029,25 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
                 }
                 staged.push(s);
             }
-            Err(mut e) => errors.append(&mut e),
+            Err(mut e) => {
+                for x in &mut e {
+                    if x.at.is_none() {
+                        x.at = x.op.and_then(|i| g.origins.get(i).cloned().flatten());
+                    }
+                }
+                errors.append(&mut e);
+            }
         }
     }
+    let mut skipped: Vec<OpError> = Vec::new();
     if !errors.is_empty() {
-        return abort(out, errors);
+        if req.partial && !staged.is_empty() {
+            skipped = std::mem::take(&mut errors);
+        } else {
+            return abort(out, errors, &notes, retry.id());
+        }
     }
+    notes.extend(staged.iter().flat_map(|s| s.notes.iter().cloned()));
 
     let replacements: usize = staged.iter().map(|s| s.replacements).sum();
 
@@ -890,6 +1069,8 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
                 "files_written": 0,
                 "replacements": replacements,
                 "files": files,
+                "skipped": (!skipped.is_empty()).then_some(&skipped),
+                "notes": (!notes.is_empty()).then_some(&notes),
                 "diff": render_diffs(&staged),
             }),
         )?;
@@ -907,7 +1088,7 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
         .transpose()?;
     let written = match write_all(&root, &staged, req.durable) {
         Ok(written) => written,
-        Err(WriteFail::Changed(errs)) => return abort(out, errs),
+        Err(WriteFail::Changed(errs)) => return abort(out, errs, &notes, retry.id()),
         Err(WriteFail::Io { written, error }) => {
             let back = revert(&root, &staged, &written);
             print_json(
@@ -947,6 +1128,7 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
         .join(" ");
     let mut verify = Vec::new();
     let mut failed = false;
+    let verify_started = std::time::Instant::now();
     for tpl in &req.verify {
         let command = tpl.replace("{touched}", &touched);
         let mut report = run_verify(&root, &command).unwrap_or_else(|e| VerifyReport {
@@ -962,6 +1144,9 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
         if failed {
             break;
         }
+    }
+    if !req.verify.is_empty() {
+        crate::telemetry::note("verify_ms", verify_started.elapsed().as_millis() as u64);
     }
 
     let reverted = (failed && req.on_verify_fail == OnVerifyFail::Revert)
@@ -983,10 +1168,20 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
     } else {
         After::default()
     };
+    // A fully reverted verify failure leaves the tree as it was, so the same request can be
+    // resumed with a patch. A kept one does not: resuming would apply the edits twice.
+    let retry_id = reverted
+        .as_ref()
+        .is_some_and(|r| r.kept.is_empty())
+        .then(|| retry.id())
+        .flatten();
+    if !skipped.is_empty() {
+        crate::telemetry::note("skipped", skipped.len());
+    }
     print_json(
         out,
         serde_json::json!({
-            "status": if failed { "verify_failed" } else { "applied" },
+            "status": if failed { "verify_failed" } else if skipped.is_empty() { "applied" } else { "partial" },
             "files_written": reverted.as_ref().map_or(staged.len(), |r| r.kept.len()),
             "created": (created > 0 && reverted.is_none()).then_some(created),
             "deleted": (deleted > 0 && reverted.is_none()).then_some(deleted),
@@ -1002,13 +1197,18 @@ pub fn run(raw: &str, out: &mut dyn Write) -> Result<ExitCode> {
             "after_omitted": (after.omitted > 0).then_some(after.omitted),
             "after_lines": (!after.lines.is_empty()).then_some(after.lines),
             "after_lines_truncated": after.truncated.then_some(true),
+            "skipped": (!skipped.is_empty()).then_some(&skipped),
+            "notes": (!notes.is_empty()).then_some(&notes),
+            "retry": retry_id,
             "diff": req.diff.then(|| render_diffs(&staged)),
         }),
     )?;
     Ok(if failed {
         ExitCode::from(3)
-    } else {
+    } else if skipped.is_empty() {
         ExitCode::SUCCESS
+    } else {
+        ExitCode::from(4)
     })
 }
 
@@ -1147,6 +1347,7 @@ pub fn undo(
                 updated: entry.before.clone(),
                 crlf: false,
                 replacements: 0,
+                notes: Vec::new(),
             })
         };
         if !seen.insert(entry.path.clone()) {
@@ -1174,7 +1375,7 @@ pub fn undo(
     }
     let written = match write_all(root, &staged, false) {
         Ok(w) => w,
-        Err(WriteFail::Changed(errs)) => return abort(out, errs),
+        Err(WriteFail::Changed(errs)) => return abort(out, errs, &[], None),
         Err(WriteFail::Io { written, error }) => {
             let back = revert(root, &staged, &written);
             print_json(
@@ -1262,7 +1463,15 @@ fn regex_replace(
     let re = regex::RegexBuilder::new(pattern)
         .crlf(crlf)
         .build()
-        .map_err(|e| err("invalid_regex", e.to_string()))?;
+        .map_err(|e| {
+            err(
+                "invalid_regex",
+                format!(
+                    "{}. `regex: true` takes a Rust regex; to match this text literally drop `regex` and use `count: \"all\"` (add `word: true` for identifiers)",
+                    e.to_string().lines().last().unwrap_or("bad pattern")
+                ),
+            )
+        })?;
     let limit = count.or(max).expect("checked in resolve_op");
     let mut n = 0;
     for m in re.find_iter(text) {
@@ -1292,6 +1501,8 @@ fn regex_replace(
                 "expected {} matches; observed {}{}",
                 if count.is_some() {
                     limit.to_string()
+                } else if limit == usize::MAX {
+                    "at least 1".to_string()
                 } else {
                     format!("1..={limit}")
                 },
@@ -1326,6 +1537,7 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
             mode: None,
             replacements: 0,
             crlf: is_pure_crlf(content),
+            notes: Vec::new(),
             source: None,
         });
     }
@@ -1422,10 +1634,18 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
             })),
         }
     }
+    let mut notes = Vec::new();
     for (i, (op, resolved)) in g.ops.iter().zip(resolved).enumerate() {
-        let count = op.count.unwrap_or(1);
+        let expect: Expect;
         let (old_raw, new_raw) = match resolved {
-            Ok(Resolved::Anchor { old, new }) => (old, new),
+            Ok(Resolved::Anchor {
+                old,
+                new,
+                expect: wanted,
+            }) => {
+                expect = wanted;
+                (old, new)
+            }
             Ok(Resolved::Range {
                 from,
                 to,
@@ -1433,9 +1653,10 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
                 lines,
             }) => {
                 match apply_range(&cur, crlf, &from, &to, &new, lines) {
-                    Ok(next) => {
+                    Ok((next, note)) => {
                         cur = next;
                         replacements += 1;
+                        notes.extend(note.map(|n| format!("{}: {n}", g.rel)));
                     }
                     Err(mut e) => {
                         e.file = g.rel.clone();
@@ -1495,7 +1716,7 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
                 continue;
             }
         };
-        if old_raw.is_empty() || old_raw == new_raw || count == 0 {
+        if old_raw.is_empty() || old_raw == new_raw || expect == Expect::Exactly(0) {
             errs.push(OpError {
                 op: Some(i),
                 kind: "empty_or_noop".into(),
@@ -1519,11 +1740,14 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
                 continue;
             }
         };
-        if positions.len() != count {
+        if !expect.allows(positions.len()) {
             let mut e = OpError {
                 op: Some(i),
                 kind: "count_mismatch".into(),
-                expected: Some(count),
+                expected: match expect {
+                    Expect::Exactly(n) => Some(n),
+                    _ => None,
+                },
                 actual: Some(positions.len()),
                 anchor_head: Some(head(&old_raw, 80)),
                 ..file_error(&g.rel, "", None)
@@ -1532,10 +1756,14 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
                 diagnose_missing(&cur, &old, &mut e);
             } else {
                 e.matches_at = positions.iter().map(|p| line_of(&cur, *p)).collect();
-                e.hint = Some(if positions.len() > count {
-                    "matches more places than `count`: widen the anchor or raise `count`".into()
-                } else {
-                    "matches fewer places than `count`".into()
+                let found = positions.len();
+                e.hint = Some(match expect {
+                    Expect::Exactly(n) if found > n => format!(
+                        "matches {found} places, not {n}: widen the anchor, set `count: {found}`, or `count: \"all\"` to change every match (`word: true` for a whole-word rename)"
+                    ),
+                    Expect::Exactly(n) => format!("matches {found} places, fewer than `count: {n}`"),
+                    Expect::AtMost(m) => format!("matches {found} places, more than `max_matches: {m}`"),
+                    Expect::All => "no match".to_string(),
                 });
             }
             errs.push(e);
@@ -1559,7 +1787,7 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
             }
         }
         cur = cur.replace(old.as_str(), new.as_str());
-        replacements += count;
+        replacements += positions.len();
     }
 
     if cur.contains('\0') {
@@ -1578,6 +1806,7 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
             mode: None,
             replacements,
             crlf,
+            notes,
             source: Some(Source {
                 file,
                 metadata,
@@ -1589,8 +1818,8 @@ fn stage(g: &Group) -> Result<Staged, Vec<OpError>> {
     }
 }
 
-/// A range span longer than this must be confirmed with `lines`; a shorter one with a `to` that
-/// occurs once after `from` needs no count.
+/// A range longer than this is reported back in `notes`, so a block that ran further than the
+/// agent expected is visible.
 const UNCHECKED_RANGE_MAX_LINES: usize = 40;
 /// Candidate end lines named in a range error.
 const RANGE_CANDIDATES_SHOWN: usize = 6;
@@ -1600,8 +1829,8 @@ const RANGE_CANDIDATES_SHOWN: usize = 6;
 /// Every `to` after `from` is a candidate end. With `lines`, the candidate whose span covers
 /// exactly that many lines is the one meant: a closer like `}` that also occurs earlier no longer
 /// ends the range early, and a wrong count is refused instead of leaving half a block behind.
-/// Without `lines`, `to` must occur exactly once after `from` and the span must stay short; a
-/// long span is where an overrun costs most, so it has to be confirmed by counting.
+/// Without `lines`, `to` must occur exactly once after `from`, whatever the span. A `lines` that is
+/// off by a few is accepted when only one candidate end is that close, and the note says so.
 #[allow(clippy::result_large_err)] // an error is built once per failed op, never on a hot path
 fn apply_range(
     text: &str,
@@ -1610,7 +1839,7 @@ fn apply_range(
     to_raw: &str,
     new_raw: &str,
     lines: Option<usize>,
-) -> Result<String, OpError> {
+) -> Result<(String, Option<String>), OpError> {
     let err = |kind: &str, hint: String| OpError {
         kind: kind.into(),
         hint: Some(hint),
@@ -1702,31 +1931,52 @@ fn apply_range(
             .collect()
     };
 
-    let end = match lines {
+    let (end, note) = match lines {
         Some(n) => {
             let hits: Vec<&(usize, usize)> = ends.iter().filter(|(_, l)| span(*l) == n).collect();
             match hits.as_slice() {
-                [hit] => hit.0,
+                [hit] => (hit.0, None),
                 [] => {
-                    let hint = if ends.len() == 1 {
-                        format!(
-                            "`from` is at line {first}, `to` ends at line {}: {} lines; fix `lines` or tighten `from`/`to`",
-                            ends[0].1,
-                            span(ends[0].1)
+                    // A unique `to` already pins the block, and a miscounted `lines` should not
+                    // cost a rewrite of the payload: take the only candidate within a small
+                    // tolerance and say so.
+                    let tolerance = (n / 10).max(2);
+                    let near: Vec<&(usize, usize)> = if ends.len() == 1 {
+                        ends.iter().collect()
+                    } else {
+                        ends.iter()
+                            .filter(|(_, l)| span(*l).abs_diff(n) <= tolerance)
+                            .collect()
+                    };
+                    if let [only] = near.as_slice() {
+                        (
+                            only.0,
+                            Some(format!(
+                                "range at line {first} replaced {} lines, not the {n} given",
+                                span(only.1)
+                            )),
                         )
                     } else {
-                        format!(
-                            "`from` is at line {first}; `to` occurs {} times after it, ending at {}: none spans {n} lines; set `lines` to the span you mean or widen `to` until it occurs once",
-                            ends.len(),
-                            listed()
-                        )
-                    };
-                    return Err(OpError {
-                        expected: Some(n),
-                        actual: Some(span(ends[0].1)),
-                        matches_at: candidate_lines(),
-                        ..err("range_lines_mismatch", hint)
-                    });
+                        let hint = if ends.len() == 1 {
+                            format!(
+                                "`from` is at line {first}, `to` ends at line {}: {} lines; fix `lines` or tighten `from`/`to`",
+                                ends[0].1,
+                                span(ends[0].1)
+                            )
+                        } else {
+                            format!(
+                                "`from` is at line {first}; `to` occurs {} times after it, ending at {}: none spans {n} lines; set `lines` to the span you mean or widen `to` until it occurs once",
+                                ends.len(),
+                                listed()
+                            )
+                        };
+                        return Err(OpError {
+                            expected: Some(n),
+                            actual: Some(span(ends[0].1)),
+                            matches_at: candidate_lines(),
+                            ..err("range_lines_mismatch", hint)
+                        });
+                    }
                 }
                 _ => {
                     return Err(OpError {
@@ -1739,22 +1989,14 @@ fn apply_range(
                 }
             }
         }
+        // A `to` that occurs once after `from` is the block's end, however long it is. A long
+        // block is reported back so an overrun is visible.
         None => match ends.as_slice() {
-            [(end, last)] if span(*last) <= UNCHECKED_RANGE_MAX_LINES => *end,
-            [(_, last)] => {
-                return Err(OpError {
-                    actual: Some(span(*last)),
-                    matches_at: vec![*last],
-                    ..err(
-                        "range_needs_lines",
-                        format!(
-                            "`from` is at line {first}, `to` ends at line {last}: {} lines, more than {UNCHECKED_RANGE_MAX_LINES}; pass `lines: {}` to confirm the block is that long",
-                            span(*last),
-                            span(*last)
-                        ),
-                    )
-                });
-            }
+            [(end, last)] => (
+                *end,
+                (span(*last) > UNCHECKED_RANGE_MAX_LINES)
+                    .then(|| format!("range at line {first} replaced {} lines", span(*last))),
+            ),
             _ => {
                 return Err(OpError {
                     actual: Some(ends.len()),
@@ -1777,7 +2019,7 @@ fn apply_range(
             "the range already equals `new`".into(),
         ));
     }
-    Ok(format!("{}{}{}", &text[..start], new, &text[end..]))
+    Ok((format!("{}{}{}", &text[..start], new, &text[end..]), note))
 }
 
 fn diagnose_missing(text: &str, old: &str, e: &mut OpError) {

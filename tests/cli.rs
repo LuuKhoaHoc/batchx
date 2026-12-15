@@ -3,6 +3,18 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+
+/// State directory shared by every test that does not bring its own, so none of them write the
+/// real `~/.local/state/batchx` (retry store, call log).
+fn default_state() -> &'static str {
+    static STATE: OnceLock<String> = OnceLock::new();
+    STATE.get_or_init(|| {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("state-default");
+        fs::create_dir_all(&dir).unwrap();
+        dir.display().to_string()
+    })
+}
 
 fn batchx(args: &[&str], stdin: &str) -> (i32, String, String) {
     batchx_with_state(args, stdin, None)
@@ -16,6 +28,8 @@ fn batchx_with_state(args: &[&str], stdin: &str, state: Option<&Path>) -> (i32, 
 
 fn batchx_env(args: &[&str], stdin: &str, env: &[(&str, &str)]) -> (i32, String, String) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_batchx"))
+        .env("XDG_STATE_HOME", default_state())
+        .env("BATCHX_TELEMETRY", "0")
         .envs(env.iter().copied())
         .args(args)
         .stdin(Stdio::piped())
@@ -332,26 +346,28 @@ fn range_replaces_a_block_named_by_its_first_and_last_line() {
 }
 
 #[test]
-fn range_lines_mismatch_aborts_and_says_where_the_span_runs() {
+fn range_lines_off_for_a_unique_to_is_accepted_and_noted() {
     let d = tempfile::tempdir().unwrap();
     write(d.path(), "a.ts", &block_file());
+    // `to` occurs once, so it already pins the block: a miscounted `lines` costs no rewrite.
     let (code, v) = apply(serde_json::json!({
         "root": root(&d),
         "edits": [{"file": "a.ts", "ops": [
             {"from": "function old() {", "to": "step4();", "new": "x", "lines": 13}
         ]}]
     }));
-    assert_eq!(code, 2, "{v}");
-    let e = &v["errors"][0];
-    assert_eq!(e["kind"], "range_lines_mismatch");
-    assert_eq!(e["expected"], 13);
-    assert_eq!(e["actual"], 6);
-    assert!(e["hint"].as_str().unwrap().contains("line 2"), "{v}");
-    assert_eq!(read(d.path(), "a.ts"), block_file());
+    assert_eq!(code, 0, "{v}");
+    assert!(
+        v["notes"][0]
+            .as_str()
+            .unwrap()
+            .contains("6 lines, not the 13"),
+        "{v}"
+    );
 }
 
 #[test]
-fn range_lines_is_optional_for_a_unique_to_and_a_short_span_only() {
+fn range_lines_is_optional_for_a_unique_to() {
     let d = tempfile::tempdir().unwrap();
     let mut big = String::from("start();\n");
     for i in 0..250 {
@@ -366,22 +382,14 @@ fn range_lines_is_optional_for_a_unique_to_and_a_short_span_only() {
         }
         serde_json::json!({"root": root(&d), "edits": [{"file": "b.ts", "ops": [o]}]})
     };
-    // 252 lines without a count: an overrun here costs most, so it has to be confirmed.
     let (code, v) = apply(op(None));
-    assert_eq!(code, 2);
-    assert_eq!(v["errors"][0]["kind"], "range_needs_lines");
-    assert_eq!(v["errors"][0]["actual"], 252);
-    assert!(
-        v["errors"][0]["hint"]
-            .as_str()
-            .unwrap()
-            .contains("lines: 252"),
-        "{v}"
-    );
-    assert_eq!(read(d.path(), "b.ts"), big);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(read(d.path(), "b.ts"), "gone();\n");
 
+    write(d.path(), "b.ts", &big);
     let (code, v) = apply(op(Some(252)));
     assert_eq!(code, 0, "{v}");
+    assert!(v["notes"].is_null(), "{v}");
     assert_eq!(read(d.path(), "b.ts"), "gone();\n");
 
     // A short block with a unique `to` needs no count.
@@ -1008,6 +1016,8 @@ fn json_null_is_a_value_and_crlf_files_keep_their_line_endings() {
 
 fn batchx_in(dir: &Path, args: &[&str], stdin: &str) -> (i32, String, String) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_batchx"))
+        .env("XDG_STATE_HOME", default_state())
+        .env("BATCHX_TELEMETRY", "0")
         .current_dir(dir)
         .args(args)
         .stdin(Stdio::piped())
@@ -1147,6 +1157,8 @@ fn signalling_batchx_stops_the_verify_command_too() {
     })
     .to_string();
     let mut child = Command::new(env!("CARGO_BIN_EXE_batchx"))
+        .env("XDG_STATE_HOME", default_state())
+        .env("BATCHX_TELEMETRY", "0")
         .arg("apply")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -2467,7 +2479,9 @@ fn mcp_session(
     env: &[(&str, &Path)],
 ) -> Vec<Value> {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_batchx"));
-    cmd.args(args)
+    cmd.env("XDG_STATE_HOME", default_state())
+        .env("BATCHX_TELEMETRY", "0")
+        .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -2621,7 +2635,8 @@ fn mcp_core_and_edit_list_a_small_schema_but_accept_every_field() {
         core[0]["inputSchema"]["properties"]["searches"]["items"]["properties"]["pattern"]
             .is_object()
     );
-    assert_eq!(core[1]["inputSchema"]["required"], json!(["edits"]));
+    // `resume` is a way to call apply without `edits`, so nothing is required.
+    assert!(core[1]["inputSchema"]["required"].is_null());
     // Tools a surface does not list are refused.
     let r = mcp_session(
         &["mcp", "--root", &root(&d), "--surface", "edit"],
@@ -3250,6 +3265,8 @@ fn git_diff_staged_cap_clean_and_bad_input() {
 /// `batchx init ...` run in `dir` with a private home, so no real agent config is read or written.
 fn init_in(dir: &Path, home: &Path, args: &[&str]) -> (i32, String, String) {
     let o = Command::new(env!("CARGO_BIN_EXE_batchx"))
+        .env("XDG_STATE_HOME", default_state())
+        .env("BATCHX_TELEMETRY", "0")
         .current_dir(dir)
         .env("HOME", home)
         .env("USERPROFILE", home)
@@ -3673,4 +3690,363 @@ fn server_json_and_binstall_metadata_follow_the_crate_version() {
     );
     assert!(cargo.contains("/releases/download/v{ version }/batchx-v{ version }-{ target }.tar.gz"));
     assert!(cargo.contains("bin-dir = \"batchx-v{ version }-{ target }/{ bin }{ binary-ext }\""));
+}
+
+// ---- 0.6: fewer rewrites after a failed apply ----
+
+fn apply_in_state(req: Value, state: &Path) -> (i32, Value) {
+    let (code, out, err) = batchx_with_state(&["apply"], &req.to_string(), Some(state));
+    let v = serde_json::from_str(&out).unwrap_or_else(|_| panic!("stdout not JSON: {out} / {err}"));
+    (code, v)
+}
+
+#[test]
+fn count_all_changes_every_occurrence_and_still_needs_one() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "foo(1);\nfoo(2);\nfoo(3);\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.ts", "ops": [{"old": "foo(", "new": "bar(", "count": "all"}]}]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["replacements"], 3);
+    assert_eq!(read(d.path(), "a.ts"), "bar(1);\nbar(2);\nbar(3);\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.ts", "ops": [{"old": "missing", "new": "x", "count": "all"}]}]
+    }));
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["kind"], "count_mismatch");
+}
+
+#[test]
+fn a_wrong_count_hint_names_the_right_count_and_all() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "x();\nx();\nx();\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.ts", "ops": [{"old": "x();", "new": "y();", "count": 2}]}]
+    }));
+    assert_eq!(code, 2, "{v}");
+    let hint = v["errors"][0]["hint"].as_str().unwrap();
+    assert!(
+        hint.contains("count: 3") && hint.contains("\"all\""),
+        "{hint}"
+    );
+}
+
+#[test]
+fn max_matches_bounds_a_literal_op() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "x();\nx();\n");
+    let run = |max: u64| {
+        apply(serde_json::json!({
+            "root": root(&d),
+            "edits": [{"file": "a.ts", "ops": [{"old": "x();", "new": "y();", "max_matches": max}]}]
+        }))
+    };
+    let (code, v) = run(1);
+    assert_eq!(code, 2, "{v}");
+    assert!(v["errors"][0]["hint"]
+        .as_str()
+        .unwrap()
+        .contains("max_matches"));
+    let (code, v) = run(5);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(read(d.path(), "a.ts"), "y();\ny();\n");
+}
+
+#[test]
+fn word_renames_whole_identifiers_only() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        d.path(),
+        "a.ts",
+        "use(a); user(b); reuse(c); $use; use_it(); use\n",
+    );
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.ts", "ops": [{"old": "use", "new": "take", "word": true}]}]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(
+        read(d.path(), "a.ts"),
+        "take(a); user(b); reuse(c); $take; use_it(); take\n"
+    );
+    assert_eq!(v["replacements"], 3);
+}
+
+#[test]
+fn word_with_a_symbol_edge_anchors_only_the_word_side() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "foo(1); xfoo(2); foo(3);\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.ts", "ops": [{"old": "foo(", "new": "bar(", "word": true}]}]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(read(d.path(), "a.ts"), "bar(1); xfoo(2); bar(3);\n");
+}
+
+#[test]
+fn invalid_regex_points_at_the_literal_alternative() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "f(a)\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.ts", "ops": [{"old": "f(", "new": "g(", "regex": true, "count": 1}]}]
+    }));
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["kind"], "invalid_regex");
+    assert!(v["errors"][0]["hint"]
+        .as_str()
+        .unwrap()
+        .contains("count: \"all\""));
+}
+
+#[test]
+fn a_unique_to_ends_the_range_at_any_length_and_a_long_one_is_reported() {
+    let d = tempfile::tempdir().unwrap();
+    let mut big = String::from("start();\n");
+    for i in 0..250 {
+        big.push_str(&format!("  line{i}();\n"));
+    }
+    big.push_str("end();\n");
+    write(d.path(), "b.ts", &big);
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "b.ts", "ops": [{"from": "start();", "to": "end();", "new": "gone();"}]}]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(read(d.path(), "b.ts"), "gone();\n");
+    assert!(v["notes"][0].as_str().unwrap().contains("252 lines"), "{v}");
+}
+
+#[test]
+fn a_lines_count_off_by_a_little_is_accepted_when_one_end_is_that_close() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "n.ts", NESTED);
+    // The whole function spans 6 lines; 7 is within tolerance of line 7 (6 lines) only.
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "n.ts", "ops": [
+            {"from": "function f() {", "to": "}", "new": "function g() {}", "lines": 7}
+        ]}]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(
+        read(d.path(), "n.ts"),
+        "head();\nfunction g() {}\ntail();\n"
+    );
+    assert!(v["notes"][0].as_str().unwrap().contains("not the 7"), "{v}");
+    // Far off and ambiguous: still refused.
+    write(d.path(), "n.ts", NESTED);
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "n.ts", "ops": [
+            {"from": "function f() {", "to": "}", "new": "x", "lines": 30}
+        ]}]
+    }));
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["kind"], "range_lines_mismatch");
+}
+
+#[test]
+fn near_miss_request_shapes_are_read_and_reported() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "one\ntwo\n");
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "file": "a.ts",
+        "ops": [{"old": "one", "new": "1"}],
+        "verify": "grep -q 1 a.ts"
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(read(d.path(), "a.ts"), "1\ntwo\n");
+    let notes = v["notes"].to_string();
+    assert!(
+        notes.contains("top-level `file`") && notes.contains("`verify` string"),
+        "{v}"
+    );
+
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "edits": [{"path": "a.ts", "old": "two", "new": "2", "count": "1"}]
+    }));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(read(d.path(), "a.ts"), "1\n2\n");
+}
+
+#[test]
+fn an_abort_returns_a_retry_id_and_resume_with_a_patch_applies_it() {
+    let d = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "x();\nx();\nx();\n");
+    write(d.path(), "b.ts", "keep\n");
+    let (code, v) = apply_in_state(
+        serde_json::json!({
+            "root": root(&d),
+            "edits": [
+                {"file": "b.ts", "ops": [{"old": "keep", "new": "kept"}]},
+                {"file": "a.ts", "ops": [{"old": "x();", "new": "y();", "count": 2}]}
+            ]
+        }),
+        state.path(),
+    );
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(v["errors"][0]["at"], "/edits/1/ops/0", "{v}");
+    let retry = v["retry"].as_str().unwrap().to_owned();
+    assert_eq!(retry.len(), 12);
+    assert_eq!(read(d.path(), "a.ts"), "x();\nx();\nx();\n");
+
+    let (code, v) = apply_in_state(
+        serde_json::json!({
+            "resume": retry,
+            "patch": [{"set": "/edits/1/ops/0/count", "value": "all"}]
+        }),
+        state.path(),
+    );
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(read(d.path(), "a.ts"), "y();\ny();\ny();\n");
+    assert_eq!(read(d.path(), "b.ts"), "kept\n");
+}
+
+#[test]
+fn resume_rejects_an_unknown_id_and_a_patch_without_resume() {
+    let state = tempfile::tempdir().unwrap();
+    let (code, out, err) = batchx_with_state(
+        &["apply"],
+        r#"{"resume":"0123456789ab"}"#,
+        Some(state.path()),
+    );
+    assert_eq!(code, 1, "{out}");
+    assert!(err.contains("unknown or expired"), "{err}");
+    let (code, _, err) = batchx_with_state(
+        &["apply"],
+        r#"{"patch":[],"edits":[{"file":"a","ops":[]}]}"#,
+        Some(state.path()),
+    );
+    assert_eq!(code, 1);
+    assert!(err.contains("`patch` needs `resume`"), "{err}");
+    let (code, _, err) =
+        batchx_with_state(&["apply"], r#"{"resume":"../../x"}"#, Some(state.path()));
+    assert_eq!(code, 1);
+    assert!(err.contains("12-character"), "{err}");
+}
+
+#[test]
+fn a_reverted_verify_failure_is_resumable_and_a_kept_one_is_not() {
+    let d = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "one\n");
+    let req = |mode: &str| {
+        serde_json::json!({
+            "root": root(&d),
+            "edits": [{"file": "a.ts", "ops": [{"old": "one", "new": "two"}]}],
+            "verify": ["grep -q three a.ts"],
+            "on_verify_fail": mode
+        })
+    };
+    let (code, v) = apply_in_state(req("keep"), state.path());
+    assert_eq!(code, 3, "{v}");
+    assert!(v["retry"].is_null(), "{v}");
+    write(d.path(), "a.ts", "one\n");
+    let (code, v) = apply_in_state(req("revert"), state.path());
+    assert_eq!(code, 3, "{v}");
+    assert_eq!(read(d.path(), "a.ts"), "one\n");
+    let retry = v["retry"].as_str().expect("retry id").to_owned();
+    let (code, v) = apply_in_state(
+        serde_json::json!({"resume": retry, "patch": [
+            {"set": "/edits/0/ops/0/new", "value": "three"}
+        ]}),
+        state.path(),
+    );
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(read(d.path(), "a.ts"), "three\n");
+}
+
+#[test]
+fn partial_writes_the_good_files_and_lists_the_rest() {
+    let d = tempfile::tempdir().unwrap();
+    write(d.path(), "good.ts", "a\n");
+    write(d.path(), "bad.ts", "b\n");
+    let req = |partial: bool| {
+        serde_json::json!({
+            "root": root(&d),
+            "partial": partial,
+            "edits": [
+                {"file": "good.ts", "ops": [{"old": "a", "new": "A"}]},
+                {"file": "bad.ts", "ops": [{"old": "missing", "new": "x"}]}
+            ]
+        })
+    };
+    let (code, v) = apply(req(false));
+    assert_eq!(code, 2, "{v}");
+    assert_eq!(read(d.path(), "good.ts"), "a\n");
+    let (code, v) = apply(req(true));
+    assert_eq!(code, 4, "{v}");
+    assert_eq!(v["status"], "partial");
+    assert_eq!(v["files_written"], 1);
+    assert_eq!(v["skipped"][0]["file"], "bad.ts");
+    assert_eq!(read(d.path(), "good.ts"), "A\n");
+    assert_eq!(read(d.path(), "bad.ts"), "b\n");
+    // Nothing good to write: still an abort.
+    let (code, v) = apply(serde_json::json!({
+        "root": root(&d),
+        "partial": true,
+        "edits": [{"file": "bad.ts", "ops": [{"old": "missing", "new": "x"}]}]
+    }));
+    assert_eq!(code, 2, "{v}");
+}
+
+#[test]
+fn the_call_log_feeds_stats_and_can_be_turned_off() {
+    let d = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    write(d.path(), "a.ts", "x();\nx();\n");
+    let env = [
+        ("XDG_STATE_HOME", state.path().to_str().unwrap()),
+        ("BATCHX_TELEMETRY", "1"),
+        ("BATCHX_AGENT", "test"),
+    ];
+    let bad = serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.ts", "ops": [{"old": "x();", "new": "y();"}]}]
+    })
+    .to_string();
+    let good = serde_json::json!({
+        "root": root(&d),
+        "edits": [{"file": "a.ts", "ops": [{"old": "x();", "new": "y();", "count": "all"}]}],
+        "verify": "true"
+    })
+    .to_string();
+    batchx_env(&["apply"], &bad, &env);
+    batchx_env(&["apply"], &good, &env);
+    let probe = serde_json::json!({"root": root(&d), "reads": [{"file": "a.ts"}]}).to_string();
+    batchx_env(&["probe"], &probe, &env);
+    let (code, out, err) = batchx_env(&["stats", "--json"], "", &env);
+    assert_eq!(code, 0, "{err}");
+    let s: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(s["calls"], 3, "{s}");
+    assert_eq!(s["apply"]["outcomes"]["aborted"], 1, "{s}");
+    assert_eq!(s["apply"]["outcomes"]["applied"], 1, "{s}");
+    assert_eq!(s["apply"]["error_kinds"][0]["kind"], "count_mismatch");
+    assert_eq!(s["apply"]["normalized"], 1);
+    assert!(s["apply"]["bytes_resent_after_failure"].as_u64().unwrap() > 50);
+    assert_eq!(s["by_agent"][0]["agent"], "cli:test");
+    let log = fs::read_to_string(state.path().join("batchx/calls.jsonl")).unwrap();
+    assert!(!log.contains("a.ts") && !log.contains("x();"), "{log}");
+    let (_, text, _) = batchx_env(&["stats"], "", &env);
+    assert!(
+        text.contains("apply outcomes: ") && text.contains("count_mismatch"),
+        "{text}"
+    );
+
+    let quiet = tempfile::tempdir().unwrap();
+    let off = [
+        ("XDG_STATE_HOME", quiet.path().to_str().unwrap()),
+        ("BATCHX_TELEMETRY", "0"),
+    ];
+    batchx_env(&["apply"], &good, &off);
+    assert!(!quiet.path().join("batchx/calls.jsonl").exists());
 }

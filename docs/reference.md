@@ -134,9 +134,11 @@ names a long block by its first and last line instead of retyping it:
 `from` is a candidate end, and `lines` (how many lines the block covers) picks the one that spans
 that many lines, so a closer like `}` that also occurs earlier no longer ends the range early and a
 count that fits none is refused (measured in `bench/`, F8). `lines` can be left out when `to`
-occurs exactly once after `from` and the block is at most 40 lines; an ambiguous `to`, or a longer
-span, is refused with the candidate end lines listed, so a miscount or an overrun never edits
-silently.
+occurs exactly once after `from`, whatever the length; a block longer than 40 lines is reported
+in `notes` so an overrun is visible. When `to` repeats, `lines` picks the end; an ambiguous `to`
+without `lines` is refused with the candidate end lines listed. A `lines` that is off by a few
+(10%, at least 2) is accepted when exactly one candidate end is that close, and `notes` says how
+many lines were replaced; anything further off is refused.
 
 ### JSON edits, new files and rollback
 
@@ -238,6 +240,11 @@ entry with an operation; the tag covers the original file, before any operation 
   `--`), capped at about 3 KB. A failed `verify` returns them too, so the fix after a red check
   needs no probe: copy `after_tags` into `if_match` and the tags from `after_lines` into the next
   hashline ops.
+- `count` is a number or `"all"` (every occurrence, at least one). `max_matches` accepts
+  `1..=max_matches` matches on a literal op too. `"word": true` matches a literal `old` as a whole
+  word (`\b` on each end that is a word character, so `use` leaves `user` alone and `foo(` still
+  anchors) and replaces every occurrence unless `count` says otherwise: the op for renaming an
+  identifier without counting.
 - A regex op uses `{"old":"foo[0-9]+","new":"bar","regex":true,"count":2}`. Supply exactly
   one positive bound: `count` for an exact match count or `max_matches` for `1..=max_matches`.
   Zero-width matches are refused; `new` is literal, even if it contains `$1`.
@@ -298,14 +305,21 @@ Diff two configs without printing their secrets:
 batchx diff-safe ~/.config/tool/config.toml ./config.example.toml
 ```
 
+## Call log and `batchx stats`
+
+Every `probe` and `apply` appends one JSON line to `<state>/batchx/calls.jsonl` (rotated at 4 MB, mode 0600): time, tool, caller (`mcp:<client name>`, or `cli`, `cli:<BATCHX_AGENT>`, `cli:claude-code`), duration, request and reply bytes, status, error kinds, and for `apply` whether the request was normalized or resumed and how long `verify` took. It holds no paths, file contents or request text. `BATCHX_TELEMETRY=0` turns it off. `batchx stats [--days N] [--json]` reports calls per caller and tool, outcome mix, the most common error kinds and the payload bytes re-sent after failed applies, which is where agent time goes.
+
 ## Exit codes
 
-`0` ok · `1` bad request or write/IO error (inspect `files_written`, `rolled_back`, `not_reverted` on `write_failed`) · `2` validation aborted before writes · `3` verify failed (default: keep edits; with `revert`, inspect `reverted` and `not_reverted`)
+`0` ok · `1` bad request or write/IO error (inspect `files_written`, `rolled_back`, `not_reverted` on `write_failed`) · `2` validation aborted before writes · `3` verify failed (default: keep edits; with `revert`, inspect `reverted` and `not_reverted`) · `4` partial (`partial: true`: some files written, the rest in `skipped`)
 
 ## apply semantics
 
 - Ops run in order per file; several entries for the same file merge into one buffer.
-- `count` (default 1) must equal the exact number of matches.
+- `count` (default 1) must equal the exact number of matches, or be `"all"`.
+- **Lenient request shapes.** A few near misses have one obvious meaning and are read instead of rejected, and the reply lists what was changed in `notes`: `verify` as a string, `path`/`file_path` for `file`, op fields (`old`, `new`, `count`, ...) written on the edit itself, a top-level `file` plus `ops` without `edits`, a single `edits`/`ops` object, `old_string`/`new_string`, and numeric strings for `count`/`lines`. Anything else is still a loud error.
+- **Retry without resending.** A call that aborts before any write, or fails `verify` and is fully reverted, returns `retry` (12 hex characters; the last 8 requests are kept under `<state>/batchx/retry`, 2 MB each). Each error carries `at`, the JSON Pointer of the failing op. `{"resume": "<retry>", "patch": [{"set": "/edits/0/ops/2/count", "value": 5}, {"delete": "/verify/0"}]}` re-runs the stored request with those changes; `/-` appends to an array, and any other top-level field in the new request replaces the stored one. A `verify_failed` with edits kept returns no `retry`, since resuming would apply them twice.
+- **`partial: true`** writes the files whose edits all check out and lists the rest in `skipped` (status `partial`, exit 4). With nothing good to write it still aborts. Without it, one bad op aborts the batch as before.
 - LF anchors on a pure-CRLF file are converted so the file keeps CRLF.
 - Blocked: paths outside `root`, `.git/` internals, secret files (`.env*` except `.example/.sample/.template/.dist`, private keys, credentials, agent configs), binary and non-UTF-8 files.
 - Unknown JSON fields are rejected, so a typo (`n` for `count`) fails loudly.

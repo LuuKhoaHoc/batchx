@@ -5,9 +5,9 @@
 pub const APPLY: &str = r##"{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "batchx apply request (JSON on stdin)",
-  "description": "Supply one or more nonempty arrays. Ops run per file in edits, each, replace order regardless of JSON key order.",
+  "description": "Supply one or more nonempty arrays, or `resume` a failed apply. Ops run per file in edits, each, replace order regardless of JSON key order. A few near-miss shapes are read leniently (a string `verify`, `path` for `file`, op fields on the edit, a top-level `file`+`ops`) and the reply says so.",
   "type": "object",
-  "anyOf": [{"required": ["edits"]}, {"required": ["each"]}, {"required": ["replace"]}],
+  "anyOf": [{"required": ["edits"]}, {"required": ["each"]}, {"required": ["replace"]}, {"required": ["resume"]}],
   "additionalProperties": false,
   "properties": {
     "root": { "type": "string", "description": "Directory every path is resolved in (default: the current directory); nothing outside it is touched" },
@@ -33,6 +33,9 @@ pub const APPLY: &str = r##"{
     "dry_run": { "type": "boolean", "default": false, "description": "Check every op and return a diff; write nothing" },
     "diff": { "type": "boolean", "default": false, "description": "Include the unified diff in the result" },
     "journal": { "type": "boolean", "default": false, "description": "Keep a private, compressed snapshot for batchx undo" },
+    "partial": { "type": "boolean", "default": false, "description": "Write the files whose edits check out and list the rest in `skipped` (status partial, exit 4), instead of aborting the whole batch for one bad op" },
+    "resume": { "type": "string", "pattern": "^[0-9a-f]{12}$", "description": "The `retry` id of an apply that aborted or was fully reverted. Re-runs that request; combine with `patch` and any top-level field to replace it" },
+    "patch": { "type": "array", "description": "With `resume`: changes to the stored request, each {\"set\": pointer, \"value\": v} or {\"delete\": pointer}. `at` in an error is the pointer of the failing op; `/-` appends to an array", "items": { "type": "object", "additionalProperties": false, "properties": { "set": {"type": "string"}, "value": {}, "delete": {"type": "string"} } } },
     "return_hashlines": { "type": "boolean", "default": false, "description": "Also return after_lines: the lines around each changed hunk as `N:hash|text` rows (hunks split by `--`), ready for the next hashline edit. Every success already returns after_tags, the new if_match of each written file" },
     "durable": { "type": "boolean", "default": false, "description": "fsync every file before reporting success (slower)" }
   },
@@ -72,7 +75,8 @@ pub const APPLY: &str = r##"{
       "properties": {
         "old": { "type": "string", "description": "Literal text, or a Rust regex pattern when regex is true" },
         "regex": { "type": "boolean", "description": "Require exactly count or 1..max_matches nonempty matches. Replacement is literal." },
-        "max_matches": { "type": "integer", "minimum": 1 },
+        "max_matches": { "type": "integer", "minimum": 1, "description": "Accept 1..=max_matches matches instead of an exact count (literal or regex)" },
+        "word": { "type": "boolean", "default": false, "description": "Match literal `old` as a whole word (identifier rename): \\b on each word-character end. Replaces every occurrence unless `count` says otherwise" },
         "at_hash": { "type": "string", "description": "Line token `N:hash` from a probe with hashlines: true, without the pipe. Needs the file's if_match. One file's hashline ops may come in any order but must not touch the same lines" },
         "from_hash": { "type": "string", "description": "First line token in a range, inclusive" },
         "to_hash": { "type": "string", "description": "Last line token in a range, inclusive" },
@@ -81,16 +85,16 @@ pub const APPLY: &str = r##"{
         "new": { "type": "string", "description": "Replacement for `old`, or for the from..to range" },
         "before": { "type": "string", "description": "Insert this text immediately before `old` (`old` stays untouched)" },
         "after": { "type": "string", "description": "Insert this text immediately after `old` (`old` stays untouched)" },
-        "count": { "type": "integer", "minimum": 1, "default": 1, "description": "How many places `old` must match" },
+        "count": { "anyOf": [{"type": "integer", "minimum": 1}, {"const": "all"}], "default": 1, "description": "How many places `old` must match: a number, or \"all\" for every occurrence (at least one)" },
         "from": { "type": "string", "description": "Start of a block; matches exactly once" },
-        "to": { "type": "string", "description": "End of the block (inclusive): a match after `from`. If it occurs more than once, `lines` says which" },
-        "lines": { "type": "integer", "minimum": 1, "description": "Line count of the from..to block. Required when `to` repeats after `from` or the block is over 40 lines; the `to` whose span matches is used" },
+        "to": { "type": "string", "description": "End of the block (inclusive): a match after `from`. A `to` that occurs once after `from` needs no `lines`, however long the block; if it repeats, `lines` says which" },
+        "lines": { "type": "integer", "minimum": 1, "description": "Line count of the from..to block. Only needed when `to` repeats after `from`; the `to` whose span matches is used (a count off by a few is accepted when one end is that close)" },
         "set": { "type": "string", "description": "JSON Pointer (RFC 6901) of a member to set or add; `/-` appends to an array. Missing parents are created" },
         "value": { "anyOf": [{"type":"object"},{"type":"array"},{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"}], "description": "Any JSON value (null included) for `set`" },
         "delete": { "type": "string", "description": "JSON Pointer of a member or array item to remove" }
       },
       "oneOf": [
-        { "required": ["old", "new"], "properties": {"regex":{"const":false}}, "not":{"required":["max_matches"]} },
+        { "required": ["old", "new"], "properties": {"regex":{"const":false}} },
         { "required": ["old", "new", "regex"], "properties": {"regex":{"const":true}}, "oneOf":[{"required":["count"]},{"required":["max_matches"]}] },
         { "required": ["at_hash", "new"] },
         { "required": ["at_hash", "insert_before"] },

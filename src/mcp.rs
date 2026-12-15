@@ -4,7 +4,7 @@
 //! `roots/list` plus any `--allow-root`, else the server's working directory. A tool call may name one of those roots (or
 //! a directory inside one) with `root`; it can never reach outside them.
 use crate::surface::{self, Surface};
-use crate::{apply, diff_safe, journal, probe, schema};
+use crate::{apply, diff_safe, journal, probe, schema, telemetry};
 use anyhow::{bail, ensure, Context, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -59,6 +59,8 @@ struct Server {
     /// Tool calls that arrived before the first `roots/list` answer.
     deferred: Vec<String>,
     listed: Value,
+    /// `mcp:<client name>` from `initialize`, for the call log.
+    agent: String,
 }
 
 type ToolOutput = (String, Option<Value>, bool);
@@ -164,6 +166,7 @@ impl Server {
             next_id: 0,
             deferred: Vec::new(),
             listed: json!({"tools":listed}),
+            agent: "mcp".into(),
         })
     }
 
@@ -266,12 +269,31 @@ impl Server {
                 );
                 let raw = serde_json::to_string(&args)?;
                 if name == "probe" {
-                    let result = probe::collect(&raw)?;
-                    return Ok((result.text(), None, false));
+                    let tel = telemetry::start("probe", &self.agent, raw.len());
+                    return match probe::collect(&raw) {
+                        Ok(result) => {
+                            let text = result.text();
+                            tel.finish(Some(&text), None);
+                            Ok((text, None, false))
+                        }
+                        Err(e) => {
+                            tel.finish(None, Some(&format!("{e:#}")));
+                            Err(e)
+                        }
+                    };
                 }
+                let tel = telemetry::start("apply", &self.agent, raw.len());
                 let mut out = Vec::new();
-                let code = apply::run(&raw, &mut out)?;
-                json_output(out, code)
+                match apply::run(&raw, &mut out) {
+                    Ok(code) => {
+                        tel.finish(Some(&String::from_utf8_lossy(&out)), None);
+                        json_output(out, code)
+                    }
+                    Err(e) => {
+                        tel.finish(None, Some(&format!("{e:#}")));
+                        Err(e)
+                    }
+                }
             }
             "diff_safe" => {
                 let args: DiffArgs =
@@ -361,6 +383,16 @@ impl Server {
                 };
                 self.initialized = true;
                 self.client_roots = params["capabilities"]["roots"].is_object();
+                if let Some(name) = params["clientInfo"]["name"].as_str() {
+                    let name: String = name
+                        .chars()
+                        .filter(|c| c.is_ascii_alphanumeric() || "-_.".contains(*c))
+                        .take(40)
+                        .collect();
+                    if !name.is_empty() {
+                        self.agent = format!("mcp:{name}");
+                    }
+                }
                 json!({"protocolVersion": if VERSIONS.contains(&version) { version } else { VERSIONS[0] },
                     "capabilities":{"tools":{}}, "serverInfo":{"name":"batchx", "version":env!("CARGO_PKG_VERSION")}})
             }

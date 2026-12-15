@@ -72,6 +72,14 @@ pub struct Record {
     pub created_dirs: Vec<PathBuf>,
 }
 
+/// `<state>/batchx`: the parent of the undo journal, the retry store and the call log.
+pub fn state_root() -> Result<PathBuf> {
+    Ok(base()?
+        .parent()
+        .context("state directory has no parent")?
+        .to_path_buf())
+}
+
 fn base() -> Result<PathBuf> {
     let home = || {
         std::env::var_os(if cfg!(windows) {
